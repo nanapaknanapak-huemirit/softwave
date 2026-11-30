@@ -1,4 +1,4 @@
-import { PART_ORDER, PART_LABELS, PART_COLORS } from "./composer.js";
+import { PART_ORDER, PART_LABELS, PART_COLORS, activeParts } from "./composer.js";
 import { PRESETS, PRESET_CATEGORIES, PRESET_ORDER } from "./presets.js";
 import { SECTION_TYPES, lineStats, sectionLabel } from "./songwriter.js";
 import { clamp } from "./util.js";
@@ -59,10 +59,10 @@ export function updatePresetSelection(container, activeId) {
   }
 }
 
-export function renderMixer(container, mix, onChange) {
+export function renderMixer(container, mix, onChange, parts = PART_ORDER) {
   if (!container) return;
   container.textContent = "";
-  for (const part of PART_ORDER) {
+  for (const part of parts) {
     const state = mix?.[part] || { volume: 0.5, muted: false, solo: false };
     const strip = document.createElement("div");
     strip.className = "mix-strip";
@@ -134,9 +134,9 @@ export function renderMixer(container, mix, onChange) {
   updateMixer(container, mix);
 }
 
-export function updateMixer(container, mix) {
+export function updateMixer(container, mix, parts = PART_ORDER) {
   if (!container || !mix) return;
-  for (const part of PART_ORDER) {
+  for (const part of parts) {
     const strip = container.querySelector(`[data-part="${part}"]`);
     if (!strip) continue;
     const state = mix[part] || { volume: 0.5, muted: false, solo: false };
@@ -220,13 +220,14 @@ export function drawArrangement(canvas, arrangement, beat = 0) {
 
   const totalBeats = Math.max(1, arrangement.totalBeats);
   const beatToX = (value) => pad.left + (clamp(value, 0, totalBeats) / totalBeats) * plotWidth;
-  const laneHeight = plotHeight / PART_ORDER.length;
+  const parts = activeParts(arrangement);
+  const laneHeight = plotHeight / parts.length;
 
-  for (const part of PART_ORDER) {
-    const laneTop = pad.top + PART_ORDER.indexOf(part) * laneHeight;
+  for (const part of parts) {
+    const laneTop = pad.top + parts.indexOf(part) * laneHeight;
     ctx.fillStyle = laneFill;
     ctx.fillRect(pad.left, laneTop + 2, plotWidth, laneHeight - 4);
-    if (PART_ORDER.indexOf(part) > 0) {
+    if (parts.indexOf(part) > 0) {
       ctx.strokeStyle = laneLine;
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -280,7 +281,7 @@ export function drawArrangement(canvas, arrangement, beat = 0) {
   }
 
   const ranges = {};
-  for (const part of PART_ORDER) {
+  for (const part of parts) {
     if (part === "drums") continue;
     const notes = arrangement.parts[part] || [];
     let min = Infinity;
@@ -292,8 +293,8 @@ export function drawArrangement(canvas, arrangement, beat = 0) {
     ranges[part] = { min, max };
   }
 
-  for (const part of PART_ORDER) {
-    const laneTop = pad.top + PART_ORDER.indexOf(part) * laneHeight;
+  for (const part of parts) {
+    const laneTop = pad.top + parts.indexOf(part) * laneHeight;
     const notes = arrangement.parts[part] || [];
     ctx.fillStyle = PART_COLORS[part];
     if (part === "drums") {

@@ -5,6 +5,7 @@ import {
   DEFAULT_SETTINGS,
   DRAFTS_KEY,
   STORAGE_KEY,
+  applyGuideAutoMute,
   arrangementOptions,
   decodeHash,
   defaultMix,
@@ -70,6 +71,24 @@ test("normalizeSettings defaults are stable", () => {
   assert.equal(settings.bars, DEFAULT_SETTINGS.bars);
   assert.equal(settings.loop, true);
   assert.equal(settings.master, 0.85);
+  assert.equal(settings.voice, "female");
+  assert.equal(settings.voiceVibrato, 0.35);
+  assert.equal(settings.voiceBreath, 0.3);
+  assert.equal(settings.choirSize, 4);
+});
+
+test("normalizeSettings repairs voice controls", () => {
+  const settings = normalizeSettings({
+    voice: "choir",
+    voiceVibrato: 7,
+    voiceBreath: -2,
+    choirSize: 12
+  });
+  assert.equal(settings.voice, "choir");
+  assert.equal(settings.voiceVibrato, 1);
+  assert.equal(settings.voiceBreath, 0);
+  assert.equal(settings.choirSize, 5);
+  assert.equal(normalizeSettings({ voice: "robot" }).voice, "female");
 });
 
 test("normalizeSettings validates lyrics mode and caps lyrics", () => {
@@ -81,6 +100,48 @@ test("normalizeSettings validates lyrics mode and caps lyrics", () => {
   assert.equal(settings.lyrics.length, 2000);
 
   assert.equal(normalizeSettings({ mode: "nonsense" }).mode, "instrumental");
+});
+
+test("guideAutoMuted persists locally but stays out of share links", () => {
+  const settings = normalizeSettings({ guideAutoMuted: true });
+  assert.equal(settings.guideAutoMuted, true);
+  assert.equal(normalizeSettings({ guideAutoMuted: "yes" }).guideAutoMuted, true);
+  assert.equal(normalizeSettings().guideAutoMuted, false);
+
+  const store = memoryStore();
+  assert.equal(saveSettings(settings, store), true);
+  assert.equal(loadSettings(store).guideAutoMuted, true);
+
+  const decoded = decodeHash(`#${encodeHash(settings)}`);
+  assert.equal(decoded.guideAutoMuted, undefined);
+});
+
+test("applyGuideAutoMute ducks the melody only while a voice sings lyrics", () => {
+  const base = normalizeSettings({ presetId: "lofi", lyrics: "one two three" });
+  const sung = applyGuideAutoMute({ ...base, mode: "lyrics", voice: "choir" });
+  assert.equal(sung.guideAutoMuted, true);
+  assert.equal(sung.mix.melody.muted, true);
+
+  const restored = applyGuideAutoMute({ ...sung, voice: "none" });
+  assert.equal(restored.guideAutoMuted, false);
+  assert.equal(restored.mix.melody.muted, false);
+
+  const instrumental = applyGuideAutoMute({ ...sung, mode: "instrumental" });
+  assert.equal(instrumental.guideAutoMuted, false);
+  assert.equal(instrumental.mix.melody.muted, false);
+
+  const empty = applyGuideAutoMute({ ...base, lyrics: "", mode: "lyrics", voice: "male" });
+  assert.equal(empty.guideAutoMuted, false);
+  assert.equal(empty.mix.melody.muted, false);
+
+  const manual = applyGuideAutoMute({
+    ...base,
+    mode: "lyrics",
+    voice: "male",
+    mix: { ...base.mix, melody: { ...base.mix.melody, muted: true } }
+  });
+  assert.equal(manual.guideAutoMuted, false);
+  assert.equal(manual.mix.melody.muted, true);
 });
 
 test("defaultMix includes every part", () => {
@@ -122,6 +183,7 @@ test("arrangementOptions maps auto scale to null", () => {
   assert.equal(options.scale, null);
   assert.equal(options.bars, 24);
   assert.equal(options.variation, 4);
+  assert.equal(options.voice, "female");
 
   const major = arrangementOptions({ prompt: "x", presetId: "chill", scale: "major" });
   assert.equal(major.scale, "major");
@@ -154,17 +216,25 @@ test("encodeHash and decodeHash round-trip shareable fields", () => {
   assert.equal(decoded.variation, "2");
 });
 
-test("lyrics mode round-trips through the share link", () => {
+test("lyrics mode and voice settings round-trip through the share link", () => {
   const settings = normalizeSettings({
     prompt: "neon night",
     mode: "lyrics",
     lyrics: "one two three\nfour five",
     presetId: "synthwave",
-    bars: 16
+    bars: 16,
+    voice: "choir",
+    voiceVibrato: 0.6,
+    voiceBreath: 0.2,
+    choirSize: 5
   });
   const decoded = decodeHash(`#${encodeHash(settings)}`);
   assert.equal(decoded.mode, "lyrics");
   assert.equal(decoded.lyrics, "one two three\nfour five");
+  assert.equal(decoded.voice, "choir");
+  assert.equal(decoded.voiceVibrato, "0.60");
+  assert.equal(decoded.voiceBreath, "0.20");
+  assert.equal(decoded.choirSize, "5");
 
   const instrumental = normalizeSettings({ prompt: "rain", mode: "instrumental" });
   const plain = decodeHash(`#${encodeHash(instrumental)}`);

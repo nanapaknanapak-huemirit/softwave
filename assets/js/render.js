@@ -12,7 +12,7 @@ export async function renderArrangement(arrangement, options = {}) {
   const ctx = new Offline(2, Math.ceil(duration * sampleRate), sampleRate);
   const mix = buildMix(ctx, arrangement.preset);
   applyMix(arrangement.mix, mix.parts, { immediate: true });
-  const kit = new Kit(ctx, arrangement.preset, arrangement.secondsPerBeat);
+  const kit = new Kit(ctx, arrangement.preset, arrangement.secondsPerBeat, arrangement.voice);
   const registry = [];
   const start = 0.05;
 

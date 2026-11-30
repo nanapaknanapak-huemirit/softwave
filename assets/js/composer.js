@@ -10,14 +10,16 @@ import {
 import { NOTE_NAMES, clamp } from "./util.js";
 import { getPreset, makeTitle } from "./presets.js";
 import { analyzeLyrics, buildLyricRhythm, melodyFingerprint, planLyricPhrases } from "./lyrics.js";
+import { normalizeVoiceSettings } from "./voice.js";
 
-export const PART_ORDER = ["pad", "bass", "arp", "melody", "drums"];
+export const PART_ORDER = ["pad", "bass", "arp", "melody", "vocals", "drums"];
 
 export const PART_LABELS = {
   pad: "Pad",
   bass: "Bass",
   arp: "Arp",
   melody: "Melody",
+  vocals: "Vocals",
   drums: "Drums"
 };
 
@@ -26,8 +28,13 @@ export const PART_COLORS = {
   bass: "#2f6c91",
   arp: "#2f7a63",
   melody: "#a24e32",
+  vocals: "#9b5f9e",
   drums: "#a86b1f"
 };
+
+export function activeParts(arrangement) {
+  return PART_ORDER.filter((part) => part !== "vocals" || arrangement?.mode === "lyrics");
+}
 
 const DRUM_TYPES = ["kick", "snare", "hat", "clap", "perc", "tom", "crash"];
 
@@ -115,7 +122,11 @@ export function buildArrangement(options = {}) {
     prompt = "",
     variation = 0,
     mode = "instrumental",
-    lyrics = ""
+    lyrics = "",
+    voice = "female",
+    voiceVibrato = 0.35,
+    voiceBreath = 0.3,
+    choirSize = 4
   } = options;
 
   const preset = getPreset(presetId);
@@ -133,7 +144,13 @@ export function buildArrangement(options = {}) {
     intensity: clamp(section.intensity + rng.float(-0.04, 0.04), 0.15, 1)
   }));
 
-  const parts = { pad: [], bass: [], arp: [], melody: [], drums: [] };
+  const voiceSettings = normalizeVoiceSettings({
+    voice,
+    vibrato: voiceVibrato,
+    breath: voiceBreath,
+    choirSize
+  });
+  const parts = { pad: [], bass: [], arp: [], melody: [], vocals: [], drums: [] };
   const progression = preset.progression;
   const chordAt = (globalBar) => progression[globalBar % progression.length];
 
@@ -164,6 +181,12 @@ export function buildArrangement(options = {}) {
   }
   composeDrums(parts.drums, sections, preset, beatsPerBar, rng.fork("drums"));
 
+  if (lyricsMode && voiceSettings.voice !== "none") {
+    for (const note of parts.melody) {
+      parts.vocals.push({ ...note, part: "vocals" });
+    }
+  }
+
   for (const name of PART_ORDER) {
     parts[name].sort((a, b) => {
       if (a.beat !== b.beat) return a.beat - b.beat;
@@ -180,6 +203,7 @@ export function buildArrangement(options = {}) {
     mode: lyricsMode ? "lyrics" : "instrumental",
     lyrics: lyricsMode ? lyricsText : "",
     lyricsMeta: lyricsResult,
+    voice: voiceSettings,
     melodyOriginal: lyricsMode,
     presetId: preset.id,
     presetName: preset.name,
@@ -205,7 +229,7 @@ function defaultMix(preset) {
   const mix = {};
   for (const part of PART_ORDER) {
     mix[part] = {
-      volume: preset.levels?.[part] ?? 0.5,
+      volume: preset.levels?.[part] ?? (part === "vocals" ? 0.48 : 0.5),
       muted: false,
       solo: false
     };
@@ -426,7 +450,9 @@ function composeLyricMelody(part, sections, preset, key, scale, beatsPerBar, cho
         beat: slot.startBar * beatsPerBar + note.beat,
         dur: Math.max(0.15, note.dur * preset.melody.gate),
         midi,
-        velocity
+        velocity,
+        vowel: note.vowel,
+        syllable: note.syllable
       });
     }
   }
@@ -603,15 +629,18 @@ function applySwing(beat, swing) {
 
 export function flatten(arrangement) {
   const events = [];
-  for (const name of ["pad", "bass", "arp", "melody"]) {
-    for (const note of arrangement.parts[name]) {
-      events.push({
+  for (const name of ["pad", "bass", "arp", "melody", "vocals"]) {
+    for (const note of arrangement.parts[name] || []) {
+      const event = {
         part: name,
         beat: note.beat,
         dur: note.dur,
         midi: note.midi,
         velocity: note.velocity
-      });
+      };
+      if (note.vowel) event.vowel = note.vowel;
+      if (note.syllable) event.syllable = note.syllable;
+      events.push(event);
     }
   }
   for (const hit of arrangement.parts.drums) {

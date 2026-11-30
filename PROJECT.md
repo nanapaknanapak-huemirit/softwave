@@ -2,7 +2,7 @@
 
 ## Goal
 
-Build a simpler, local alternative to prompt-driven music services: one prompt box in, one original sketch out — instrumental or a melody guide for your own lyrics — with no account, upload or API key. The result should feel immediate, sound intentional and be reproducible from a seed.
+Build a simpler, local alternative to prompt-driven music services: one prompt box in, one original sketch out — instrumental, a melody guide for your own lyrics, or an optional formant-vocal version of that guide — with no account, upload or API key. The result should feel immediate, sound intentional and be reproducible from a seed.
 
 ## Audience
 
@@ -17,9 +17,10 @@ In scope:
 - One prompt field with 18 preset chips grouped into subgenres, atmospheres and functional music, plus key, scale, tempo and length controls.
 - Deterministic composition: sections, chords, bass, arpeggio, melody and drums.
 - A lyrics mode that turns lines and syllables into an original, syllable-aligned guide melody.
+- Optional local formant vocals on that guide: soft female, male or choir, with vibrato, breath and choir-size controls and a dedicated vocals lane. The controls are always visible; selecting a voice switches to lyrics mode, and the melody guide is ducked automatically while a voice sings.
 - A songwriter for composing original lyrics: sections, per-line syllable counts, offline rhyme hints and named local drafts.
 - Real-time playback with play/pause, stop, seek, loop and a master volume.
-- A five-lane arrangement timeline and a mixer with volume, mute and solo.
+- A dynamic arrangement timeline and mixer (five instrumental lanes, plus vocals in lyrics mode) with volume, mute and solo.
 - WAV (16-bit stereo) and MIDI (Type-1) export.
 - Persistence of settings, mix, prompt and lyrics; a share link using URL parameters.
 - Installable PWA shell with offline caching.
@@ -27,7 +28,7 @@ In scope:
 
 Out of scope:
 
-- Neural audio generation, synthesized singing, voice cloning or covers.
+- Neural audio generation, intelligible singing, voice cloning, covers or sampled vocal libraries. The built-in voices are formant vowel guides, not a singer.
 - Accounts, cloud storage, collaboration or a backend.
 - Mobile-native apps or DAW plugin formats.
 - Sample libraries or downloaded instruments.
@@ -42,7 +43,7 @@ Out of scope:
 
 ## Architecture
 
-Vanilla ES modules, zero runtime dependencies. Pure modules (`seed`, `theory`, `presets`, `lyrics`, `songwriter`, `rhymes`, `composer`, `export`, `state`) are testable in Node. Browser-only modules (`app`, `ui`, `engine`, `render`, `instruments`, `effects`) are kept thin and deterministic where possible.
+Vanilla ES modules, zero runtime dependencies. Pure modules (`seed`, `theory`, `presets`, `lyrics`, `voice`, `songwriter`, `rhymes`, `composer`, `export`, `state`) are testable in Node. Browser-only modules (`app`, `ui`, `engine`, `render`, `instruments`, `effects`) are kept thin and deterministic where possible.
 
 The app follows the AI-Studio convention: deployable app at the project root, numbered production docs around it, and no changes to `.opencode/`, agents or pipelines.
 
@@ -55,13 +56,16 @@ The app follows the AI-Studio convention: deployable app at the project root, nu
 - [x] A new track can be generated from a prompt and a preset.
 - [x] The preset palette is grouped and every preset builds a valid arrangement.
 - [x] Lyrics mode produces a deterministic, syllable-aligned guide melody.
+- [x] Formant voices sing lyric vowels with female, male and choir presets plus vibrato, breath and choir size.
+- [x] The vocal selector is always reachable, switches to lyrics mode on selection and ducks the melody guide automatically while a voice sings.
 - [x] The songwriter builds sections, counts syllables, suggests offline rhymes and saves named drafts.
 - [x] The same seed and options rebuild the same notes.
 - [x] Melody generation uses no corpus, lookup, sampling or network call.
 - [x] Play/pause, stop, seek, loop and master volume work in the transport code.
 - [x] Mixer changes update the live mix and the exported mix.
+- [x] The vocals lane appears only in lyrics mode and adds a sixth MIDI track when vocals are enabled.
 - [x] WAV and MIDI encoders produce structurally valid files in tests.
 - [x] Settings survive a reload via `localStorage`.
 - [x] Share links round-trip prompt, seed, mode, lyrics and musical settings.
 - [x] App shell, manifest, icons and service worker are present and checked.
-- [ ] Human passes playback, export and PWA checks in Chrome/Firefox.
+- [ ] Human passes playback, vocal timbre, export and PWA checks in Chrome/Firefox.

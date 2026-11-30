@@ -72,12 +72,13 @@ export function buildMix(ctx, preset, destination = ctx.destination) {
   delayReturn.connect(compressor);
 
   const parts = {};
-  for (const name of ["pad", "bass", "arp", "melody", "drums"]) {
+  for (const name of ["pad", "bass", "arp", "melody", "vocals", "drums"]) {
     const gain = track(ctx.createGain());
     gain.gain.value = 1;
     gain.connect(dry);
 
-    const reverbAmount = name === "drums" ? 0 : name === "bass" ? 0.2 : name === "pad" ? 0.7 : 0.5;
+    const reverbAmount =
+      name === "drums" ? 0 : name === "bass" ? 0.2 : name === "pad" ? 0.7 : name === "vocals" ? 0.55 : 0.5;
     if (reverbAmount > 0) {
       const send = track(ctx.createGain());
       send.gain.value = reverbAmount;
@@ -85,7 +86,8 @@ export function buildMix(ctx, preset, destination = ctx.destination) {
       send.connect(reverbSend);
     }
 
-    const delayAmount = name === "drums" || name === "bass" ? 0 : name === "pad" ? 0.25 : 0.45;
+    const delayAmount =
+      name === "drums" || name === "bass" ? 0 : name === "pad" ? 0.25 : name === "vocals" ? 0.28 : 0.45;
     if (delayAmount > 0) {
       const send = track(ctx.createGain());
       send.gain.value = delayAmount;

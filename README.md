@@ -1,6 +1,6 @@
 # Softwave
 
-A local, private instrumental sketch studio. Type a mood, press **Generate**, and Softwave composes a short track with chords, bass, arpeggio, melody and drums — then plays it in the browser and exports WAV or MIDI. Switch to **Lyrics melody** to write your own lyrics in a structured songwriter, then turn them into a syllable-aligned, original guide melody.
+A local, private music sketch studio. Type a mood, press **Generate**, and Softwave composes a short track with chords, bass, arpeggio, melody and drums — then plays it in the browser and exports WAV or MIDI. Switch to **Lyrics melody** to write your own lyrics in a structured songwriter, turn them into a syllable-aligned original guide, and optionally sing the vowels with a local formant voice: soft female, male or choir.
 
 **Live site:** https://nanapaknanapak-huemirit.github.io/softwave/
 
@@ -8,7 +8,7 @@ Softwave is **not** a neural clone of a hosted music service. It is a seeded alg
 
 ## Status
 
-`beta` — scaffold, composition engine, Web Audio playback, arrangement timeline, mixer, persistence, sharing, the lyric songwriter, the lyrics melody guide and WAV/MIDI export are implemented. Unit tests, the static check and the production build pass. Browser audio and visual rendering still need a human pass; see `05-review/review.md`.
+`beta` — scaffold, composition engine, Web Audio playback, arrangement timeline, mixer, persistence, sharing, the lyric songwriter, the lyrics melody guide, formant vocal guides and WAV/MIDI export are implemented. Unit tests, the static check and the production build pass. Browser audio and visual rendering still need a human pass; see `05-review/review.md`.
 
 ## Preset palette
 
@@ -18,14 +18,20 @@ Eighteen presets are grouped into three categories:
 - **Atmospheres / Mood aesthetics** — Ambient, Cinematic, Uplifting, Dreamy, Melancholic, Suspense.
 - **Functional music** — Focus, Sleep, Meditation, Workout, Gaming.
 
-## Lyrics melody guide
+## Lyrics, guide melody and formant vocals
 
-Lyrics mode does not synthesize a singer. It composes an original guide melody in the existing melody lane:
+Lyrics mode composes an original guide melody and can optionally sing its vowels with a lightweight formant synthesizer:
 
 - One note per syllable, with word-initial syllables and strong beats favouring chord tones.
 - Two bars per line, falling back to one bar per line when the arrangement is crowded.
 - A separate RNG fork derived from the lyrics, so different words produce different melodies and the same inputs stay reproducible.
 - An eight-character melody fingerprint for provenance.
+- Voice presets: **No vocals**, **Soft female**, **Male voice** and **Choir** (3–5 voices), with vibrato, breath and choir-size controls.
+- The vocal controls stay visible in both modes. Choosing a voice while instrumental switches to Lyrics melody and focuses the lyric editor, so the singer is reachable on first load.
+- When a voice sings lyrics, the melody guide is muted automatically so the vocal leads; unmute **Melody** in the mixer to hear both, and the guide is restored when the voice is set to **No vocals** or the mode returns to Instrumental.
+- A dedicated **Vocals** lane in the timeline and mixer, plus a conditional sixth MIDI track on channel 4 (`Voice Oohs`).
+
+This is not neural singing or voice cloning. `voice.js` maps the vowels of each syllable to formant frequencies, so the result is a wordless-but-vowel-shaped vocal guide. Diction is approximate: consonants and phoneme timing are not modelled, and Dutch/English spellings are approximated heuristically. The vocals lane is hidden in instrumental mode.
 
 Originality is structural: no melody corpus, no lookup, no sampling and no network call. This guarantees algorithmic generation, not legal clearance against coincidental similarity; the user remains responsible for final clearance.
 
@@ -65,11 +71,12 @@ The app is plain ES modules and static files. Opening `index.html` directly also
 
 1. **Prompt + preset + controls** become a seed and a set of arrangement options.
 2. **`composer.js`** plans sections (intro / A / B / A′ / outro), chooses chord progressions, writes a motif-based melody, bass pattern, arpeggio and 16-step drums.
-3. **`lyrics.js`** parses lyric lines and syllables and builds a quantized rhythm for the guide melody.
-4. **`theory.js`** supplies scales, chord spelling, voice leading and pitch helpers.
-5. **`instruments.js` + `effects.js`** render the parts with subtractive synths, noise drums, reverb, delay and a compressor.
-6. **`engine.js`** schedules events with a 25 ms lookahead transport; **`render.js`** replays the same graph in an `OfflineAudioContext` for export.
-7. **`export.js`** writes a 16-bit stereo WAV or a Type-1 MIDI file.
+3. **`lyrics.js`** parses lyric lines and syllables, attaches vowel tokens and builds a quantized rhythm for the guide melody.
+4. **`voice.js`** maps vowels to formant tables, normalizes voice settings and plans choirs.
+5. **`theory.js`** supplies scales, chord spelling, voice leading and pitch helpers.
+6. **`instruments.js` + `effects.js`** render the parts with subtractive synths, formant vocals, noise drums, reverb, delay and a compressor.
+7. **`engine.js`** schedules events with a 25 ms lookahead transport; **`render.js`** replays the same graph in an `OfflineAudioContext` for export.
+8. **`export.js`** writes a 16-bit stereo WAV or a Type-1 MIDI file.
 
 The same seed, prompt, preset, lyrics and variation always produce the same notes. The share link stores those values in the URL fragment; nothing is sent to a server.
 
@@ -85,6 +92,7 @@ The same seed, prompt, preset, lyrics and variation always produce the same note
 | Seek | timeline slider, `←` / `→` (hold `Shift` for 4 beats) |
 | Export | WAV / MIDI buttons, `W` / `M` |
 | Composition mode | Instrumental / Lyrics melody toggle |
+| Vocal guide | Voice preset, vibrato, breath and choir size (always visible; a voice switches to Lyrics melody) |
 | Shortcuts | header button or footer link |
 
 Keyboard shortcuts pause while you are typing in the prompt, lyrics, seed or a slider.
@@ -101,7 +109,7 @@ softwave/
 │   ├── css/studio.css         layout and studio components
 │   ├── favicon.svg
 │   ├── icons/                 generated PNG icons + OG image
-│   └── js/                    app, state, ui, composer, lyrics, songwriter, rhymes, synth, engine, export
+│   └── js/                    app, state, ui, composer, lyrics, voice, songwriter, rhymes, synth, engine, export
 ├── scripts/                   serve, check, build, icon generation
 ├── tests/                     Node test runner suites
 ├── 01-concept/                brief and scope
@@ -115,7 +123,7 @@ softwave/
 ## Privacy
 
 - No accounts, uploads, analytics, API keys or third-party scripts.
-- Tracks and lyric melodies are generated deterministically in the page.
+- Tracks, lyric melodies and formant vocals are generated deterministically in the page.
 - Settings, mix, the last prompt and lyrics live in `localStorage` under `softwave:v1`.
 - Named lyric drafts live in `localStorage` under `softwave:lyrics-drafts:v1`.
 - The service worker caches the app shell locally.
@@ -129,7 +137,7 @@ npm run check
 npm run build
 ```
 
-`npm run check` validates local references, duplicate ids, module imports, manifest icons, the service-worker shell, required docs and package scripts, and rejects runtime network APIs. The WAV/MIDI encoders, composer, lyrics parser, songwriter model, rhyme bank and preset palette are covered by unit tests.
+`npm run check` validates JS syntax, local references, duplicate ids, module imports, manifest icons, the service-worker shell, required docs and package scripts, and rejects runtime network APIs. The WAV/MIDI encoders, composer, lyrics parser, voice/formant helpers, songwriter model, rhyme bank and preset palette are covered by unit tests.
 
 ## License
 

@@ -73,7 +73,7 @@ test("encodeMidi writes a type-1 file with five instrument tracks", () => {
   assert.ok(bytes.length > 200);
 });
 
-test("encodeMidi labels the lyric guide track", () => {
+test("encodeMidi adds a vocal track in lyrics mode", () => {
   const arrangement = buildArrangement({
     seed: "lyric midi",
     prompt: "lyric midi",
@@ -84,9 +84,23 @@ test("encodeMidi labels the lyric guide track", () => {
   });
   const bytes = encodeMidi(arrangement);
   const text = Buffer.from(bytes).toString("latin1");
-  assert.equal((text.match(/MTrk/g) || []).length, 6);
+  assert.equal((text.match(/MTrk/g) || []).length, 7);
   assert.ok(text.includes("Vocal Melody"));
+  assert.ok(text.includes("Vocals"));
   assert.ok(bytes.length > 200);
+
+  const silent = buildArrangement({
+    seed: "lyric midi",
+    prompt: "lyric midi",
+    presetId: "chill",
+    bars: 8,
+    mode: "lyrics",
+    lyrics: "hello world",
+    voice: "none"
+  });
+  const silentText = Buffer.from(encodeMidi(silent)).toString("latin1");
+  assert.equal((silentText.match(/MTrk/g) || []).length, 6);
+  assert.ok(!silentText.includes("Vocals"));
 });
 
 test("blob helpers expose the right MIME types", () => {

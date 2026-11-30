@@ -56,7 +56,8 @@ Scale, key, tempo and length can override the preset. `auto` keeps the preset's 
 
 ## Lyrics melody guide
 
-- Lyrics mode is a melody guide, not a vocal synthesizer. The existing melody lane becomes the guide so playback, mixing, WAV and MIDI keep working.
+- Lyrics mode writes an original guide melody. The melody lane stays the guide so playback, mixing, WAV and MIDI keep working even with vocals disabled.
+- When a voice is enabled, the guide notes are copied into a separate vocals lane so the singer can be balanced, muted or exported independently.
 - `lyrics.js` splits the text into non-empty lines and estimates syllables with a vowel-group heuristic. Hyphenated words are summed; the UI shows the live line and syllable count.
 - Each lyric line gets a two-bar phrase. When the arrangement has too many lines for two bars each, the planner falls back to one bar per line and reports the extra lines that do not fit.
 - Phrases start after the intro and finish before the outro, so the guide sits inside the arrangement.
@@ -65,6 +66,19 @@ Scale, key, tempo and length can override the preset. `auto` keeps the preset's 
 - The lyric RNG is a fork seeded from the preset and a hash of the words, so different lyrics or presets produce different melodies while the same inputs and seed stay reproducible.
 - Originality is structural: there is no melody corpus, no lookup, no sampling and no network call. The arrangement exposes an eight-character melody fingerprint derived from the seed, lyrics and melodic intervals. This guarantees algorithmic generation; it is not a legal guarantee against coincidental similarity, and the user remains responsible for final clearance.
 - Syllable counting is approximate for irregular English words. The hint is a guide, not a pronunciation dictionary.
+
+## Formant vocal guide
+
+- `voice.js` maps each syllable to one vowel-ish token. Common Dutch and English spellings are approximated (`ooi` → o, `ui` → u, `eu` → u, `ie` → i, `ou` → o, `y` → i); unknown or silent syllables fall back to a schwa.
+- Each vowel has a female and male table with three formant frequencies, gains and Q values. The male profile also drops an octave.
+- The synth uses a sawtooth source plus a sine body through three band-pass formants, then adds breath noise, a delayed vibrato LFO and a short envelope.
+- The **Choir** preset stacks 3–5 voices: detuned female and male copies, panned and delayed slightly. Choir size, vibrato and breath are normalized and clamped. Per-voice level is scaled by `sqrt(3 / size)` so the combined choir loudness stays close to the solo presets as the size changes.
+- A makeup-gain stage lifts the formant voice so a vocal-only render peaks near 0.25–0.33 with an RMS around 0.04, comparable to the melody guide and clearly audible in the mix without clipping the master compressor.
+- The vocal controls are always visible. Selecting a voice while in Instrumental mode switches to Lyrics melody and focuses the lyric editor; selecting **No vocals** leaves the mode unchanged.
+- While a voice sings non-empty lyrics, the melody guide is muted automatically and the persisted `guideAutoMuted` flag records that the mute was automatic. Setting the voice to **No vocals**, returning to Instrumental mode, or clearing the lyrics restores the guide. If the user touches the Melody mute/solo controls, the flag clears so the app stops overriding that choice.
+- Consonants, phoneme timing and coarticulation are not modelled. This is a vowel guide, not intelligible singing, and it is deliberately not a neural voice.
+- The vocals lane exists only in lyrics mode, even when the voice is set to **No vocals**, so the layout does not jump when the user enables a voice. Instrumental mode hides the lane entirely.
+- MIDI adds a sixth track (channel 4, program 53, `Vocals`) only when lyrics are present and a voice is enabled; the melody guide remains track four.
 
 ## Rhythm
 
@@ -80,6 +94,7 @@ Scale, key, tempo and length can override the preset. `auto` keeps the preset's 
 - Bass: body oscillator plus a sine sub, filtered.
 - Arp: short plucked envelope with a filter sweep.
 - Lead: filtered oscillator with a slow vibrato LFO on longer notes.
+- Vocals: sawtooth plus body sine through three band-pass formants, breath noise, vibrato and a stereo panner; the choir stacks detuned female/male copies.
 - Drums: sine kick, noise snare/clap/hat/perc/crash and a pitched tom.
 - Effects: convolution reverb from a generated impulse, tempo-aware delay send, high-pass, compressor and master gain.
 

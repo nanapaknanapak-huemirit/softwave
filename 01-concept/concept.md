@@ -2,7 +2,7 @@
 
 ## One line
 
-A pastel, single-page sketch studio that turns a short mood prompt into a complete instrumental loop — or a syllable-aligned melody guide for your lyrics — in seconds.
+A pastel, single-page sketch studio that turns a short mood prompt into a complete instrumental loop — or a syllable-aligned melody guide, optionally sung by a local formant voice, for your lyrics — in seconds.
 
 ## Problem
 
@@ -17,10 +17,11 @@ Softwave writes music instead of generating audio with a neural network. A seede
 1. Type a mood (or leave the poetic placeholder).
 2. Pick a preset chip from the subgenre, atmosphere or functional groups; adjust key, scale, tempo or length if wanted.
 3. Optionally switch to **Lyrics melody** and paste one lyric line per row.
-4. Press **Generate**. The track appears with a title, timeline and stats, and starts playing.
-5. Reroll for another variation of the same seed.
-6. Balance the five lanes in the mixer.
-7. Export WAV or MIDI, or copy a share link that reproduces the track and lyrics.
+4. Pick a vocal guide — none, soft female, male or choir — and tune vibrato, breath and choir size. The controls stay visible in both modes; picking a voice switches to Lyrics melody, and the melody guide ducks automatically so the voice leads.
+5. Press **Generate**. The track appears with a title, timeline and stats, and starts playing.
+6. Reroll for another variation of the same seed.
+7. Balance the lanes in the mixer, including the conditional vocals lane.
+8. Export WAV or MIDI, or copy a share link that reproduces the track, lyrics and voice settings.
 
 ## What makes it "simpler than Suno"
 
@@ -29,8 +30,9 @@ Softwave writes music instead of generating audio with a neural network. A seede
 - A curated palette of 18 presets, grouped into subgenres, atmospheres and functional music, instead of an unbounded genre list.
 - Deterministic: the same link always returns the same composition.
 - Lyrics become an original, syllable-aligned melody guide — not sampled or looked up from another creator.
+- A small formant synth can voice the guide's vowels on-device, with no models, samples or network calls.
 - Exports are playable in any DAW.
 
 ## Non-goals
 
-Synthesized singing, voice cloning, covers, a social feed or a marketplace. Softwave can write a melody guide for your words, but it does not sing them. It is a sketchbook, not a production suite.
+Neural singing, intelligible diction, voice cloning, covers, a social feed or a marketplace. The built-in voices are vowel-shaped formant guides; they do not articulate consonants or replace a human singer. Softwave is a sketchbook, not a production suite.

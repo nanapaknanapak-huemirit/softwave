@@ -1,4 +1,7 @@
 import { clamp, midiToFreq } from "./util.js";
+import { choirPlan, formantsFor, normalizeVoiceSettings, voiceProfile } from "./voice.js";
+
+const VOICE_MAKEUP = 5.4;
 
 function applyAmp(param, time, peak, env, hold) {
   const attack = Math.max(0.005, env.attack ?? 0.01);
@@ -64,10 +67,11 @@ function makeNoiseBuffer(ctx) {
 }
 
 export class Kit {
-  constructor(ctx, preset, secondsPerBeat) {
+  constructor(ctx, preset, secondsPerBeat, voice = {}) {
     this.ctx = ctx;
     this.preset = preset;
     this.secondsPerBeat = secondsPerBeat;
+    this.voice = normalizeVoiceSettings(voice);
     this.noiseBuffer = makeNoiseBuffer(ctx);
   }
 
@@ -82,6 +86,8 @@ export class Kit {
         return this.pluck(event, time, destination, registry);
       case "melody":
         return this.lead(event, time, destination, registry);
+      case "vocals":
+        return this.vocal(event, time, destination, registry);
       case "drums":
         return this.drum(event.type, time, event.velocity, destination, registry);
       default:
@@ -232,6 +238,119 @@ export class Kit {
     osc.stop(end + 0.02);
     if (lfo) lfo.stop(end + 0.02);
     finish(registry, sources, [filter, gain, lfoGain].filter(Boolean));
+  }
+
+  vocal(event, time, destination, registry) {
+    if (!destination || this.voice.voice === "none") return;
+    const hold = Math.max(0.16, Number(event.dur) * this.secondsPerBeat);
+    const vowel = event.vowel || "schwa";
+    const plans =
+      this.voice.voice === "choir" ? choirPlan(this.voice.choirSize) : [voiceProfile(this.voice.voice)];
+    for (let index = 0; index < plans.length; index += 1) {
+      this.renderVoice(event, time, destination, registry, this.voice, plans[index], index, hold, vowel);
+    }
+  }
+
+  renderVoice(event, time, destination, registry, settings, plan, index, hold, vowel) {
+    const ctx = this.ctx;
+    const start = time + (plan.delay || 0);
+    const frequency = midiToFreq(event.midi) * Math.pow(2, (plan.octaveShift || 0) / 12);
+    const formants = formantsFor(vowel, plan.formantType || "female");
+    const level = plan.level ?? 1;
+
+    const gain = ctx.createGain();
+    const makeup = ctx.createGain();
+    makeup.gain.setValueAtTime(VOICE_MAKEUP, start);
+    const sum = ctx.createGain();
+    sum.gain.setValueAtTime(0.7, start);
+    const sources = [];
+    const nodes = [sum, gain, makeup];
+    gain.connect(makeup);
+
+    if (typeof ctx.createStereoPanner === "function" && plan.pan) {
+      const panner = ctx.createStereoPanner();
+      panner.pan.setValueAtTime(clamp(plan.pan, -1, 1), start);
+      makeup.connect(panner);
+      panner.connect(destination);
+      nodes.push(panner);
+    } else {
+      makeup.connect(destination);
+    }
+
+    const osc = ctx.createOscillator();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(frequency, start);
+    osc.detune.setValueAtTime(plan.detune || 0, start);
+    const sourceGain = ctx.createGain();
+    sourceGain.gain.setValueAtTime(0.55, start);
+    osc.connect(sourceGain);
+    sourceGain.connect(sum);
+    osc.start(start);
+    sources.push(osc);
+    nodes.push(sourceGain);
+
+    const body = ctx.createOscillator();
+    body.type = "sine";
+    body.frequency.setValueAtTime(frequency, start);
+    const bodyGain = ctx.createGain();
+    bodyGain.gain.setValueAtTime(0.18, start);
+    body.connect(bodyGain);
+    bodyGain.connect(gain);
+    body.start(start);
+    sources.push(body);
+    nodes.push(bodyGain);
+
+    for (const formant of formants) {
+      const filter = ctx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.setValueAtTime(formant.frequency, start);
+      filter.Q.setValueAtTime(formant.q, start);
+      const formantGain = ctx.createGain();
+      formantGain.gain.setValueAtTime(formant.gain, start);
+      sum.connect(filter);
+      filter.connect(formantGain);
+      formantGain.connect(gain);
+      nodes.push(filter, formantGain);
+    }
+
+    if (settings.breath > 0) {
+      const noise = ctx.createBufferSource();
+      noise.buffer = this.noiseBuffer;
+      noise.loop = true;
+      const filter = ctx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.setValueAtTime(1500, start);
+      filter.Q.setValueAtTime(0.7, start);
+      const noiseGain = ctx.createGain();
+      noiseGain.gain.setValueAtTime(settings.breath * 0.11, start);
+      noise.connect(filter);
+      filter.connect(noiseGain);
+      noiseGain.connect(gain);
+      noise.start(start);
+      sources.push(noise);
+      nodes.push(filter, noiseGain);
+    }
+
+    if (settings.vibrato > 0 && hold > 0.22) {
+      const lfo = ctx.createOscillator();
+      lfo.type = "sine";
+      lfo.frequency.setValueAtTime(4.9 + index * 0.17, start);
+      const lfoGain = ctx.createGain();
+      const depth = (4 + settings.vibrato * 26) * (settings.voice === "choir" ? 0.7 : 1);
+      lfoGain.gain.setValueAtTime(0, start);
+      lfoGain.gain.linearRampToValueAtTime(depth, start + Math.min(0.28, hold * 0.45));
+      lfo.connect(lfoGain);
+      lfoGain.connect(osc.detune);
+      lfo.start(start);
+      sources.push(lfo);
+      nodes.push(lfoGain);
+    }
+
+    const env = { attack: 0.045, decay: 0.12, sustain: 0.72, release: 0.22 };
+    const peak = clamp((event.velocity || 0.7) * level * 0.32, 0.0001, 1);
+    const end = applyAmp(gain.gain, start, peak, env, hold);
+    for (const source of sources) source.stop(end + 0.03);
+    finish(registry, sources, nodes);
   }
 
   drum(type, time, velocity, destination, registry) {

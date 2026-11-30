@@ -1,4 +1,5 @@
 import { hashString } from "./seed.js";
+import { syllableVowels } from "./voice.js";
 
 function stripWord(value) {
   return String(value || "")
@@ -34,13 +35,20 @@ export function analyzeLine(line) {
   const text = String(line ?? "").trim();
   const words = text.split(/\s+/).filter(Boolean);
   const stress = [];
+  const vowels = [];
+  const syllableTokens = [];
   let syllables = 0;
   for (const word of words) {
     const count = countSyllables(word);
+    const details = syllableVowels(word, count);
     syllables += count;
-    for (let i = 0; i < count; i += 1) stress.push(i === 0);
+    for (let i = 0; i < count; i += 1) {
+      stress.push(i === 0);
+      vowels.push(details[i]?.vowel ?? "schwa");
+      syllableTokens.push(details[i]?.token ?? "");
+    }
   }
-  return { text, words, syllables, stress };
+  return { text, words, syllables, stress, vowels, syllableTokens };
 }
 
 export function analyzeLyrics(input) {
@@ -105,7 +113,9 @@ export function buildLyricRhythm(line, beats, rng) {
     notes.push({
       beat,
       dur,
-      stress: Boolean(line?.stress?.[i])
+      stress: Boolean(line?.stress?.[i]),
+      vowel: line?.vowels?.[i] ?? "schwa",
+      syllable: line?.syllableTokens?.[i] ?? ""
     });
   }
 

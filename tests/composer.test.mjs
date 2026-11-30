@@ -56,9 +56,13 @@ test("buildArrangement is deterministic for the same seed", () => {
   assert.notDeepEqual(a.parts, other.parts);
 });
 
-test("every lane is populated for a 16-bar lo-fi sketch", () => {
+test("every instrumental lane is populated for a 16-bar lo-fi sketch", () => {
   const arrangement = buildArrangement(OPTIONS);
   for (const part of PART_ORDER) {
+    if (part === "vocals") {
+      assert.equal(arrangement.parts[part].length, 0, "vocals stay empty without lyrics");
+      continue;
+    }
     assert.ok(arrangement.parts[part].length > 0, `${part} should have notes`);
   }
   assert.ok(countNotes(arrangement) > 100);
@@ -111,7 +115,25 @@ test("lyrics mode writes an original, deterministic guide melody", () => {
     assert.ok(note.beat >= 16, "lyrics start after the intro");
     assert.ok(note.beat < 48, "lyrics finish before the outro");
     assert.ok(note.dur > 0);
+    assert.ok(note.vowel);
+    assert.ok(note.syllable);
   }
+  assert.equal(a.voice.voice, "female");
+  assert.equal(a.parts.vocals.length, a.parts.melody.length);
+  for (const note of a.parts.vocals) {
+    assert.equal(note.part, "vocals");
+    assert.ok(note.vowel);
+    assert.ok(note.syllable);
+  }
+
+  const male = buildArrangement({ ...options, voice: "male", voiceVibrato: 1.4, choirSize: 9 });
+  assert.equal(male.voice.voice, "male");
+  assert.equal(male.voice.vibrato, 1);
+  assert.equal(male.voice.choirSize, 5);
+  assert.equal(male.parts.vocals.length, male.parts.melody.length);
+
+  const silent = buildArrangement({ ...options, voice: "none" });
+  assert.equal(silent.parts.vocals.length, 0);
 
   const other = buildArrangement({ ...options, lyrics: "nine ten\neleven twelve" });
   assert.notDeepEqual(a.parts.melody, other.parts.melody);

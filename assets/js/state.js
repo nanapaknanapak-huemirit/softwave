@@ -2,6 +2,7 @@ import { PART_ORDER, normalizeBars } from "./composer.js";
 import { PRESETS, getPreset } from "./presets.js";
 import { SCALES } from "./theory.js";
 import { clamp } from "./util.js";
+import { VOICE_IDS, normalizeVoiceSettings } from "./voice.js";
 
 export const STORAGE_KEY = "softwave:v1";
 
@@ -18,6 +19,11 @@ export const DEFAULT_SETTINGS = Object.freeze({
   seed: "",
   loop: true,
   master: 0.85,
+  voice: "female",
+  voiceVibrato: 0.35,
+  voiceBreath: 0.3,
+  choirSize: 4,
+  guideAutoMuted: false,
   mix: null
 });
 
@@ -31,7 +37,7 @@ export function defaultMix(presetId) {
   const mix = {};
   for (const part of PART_ORDER) {
     mix[part] = {
-      volume: clamp(preset.levels?.[part] ?? 0.5, 0, 1),
+      volume: clamp(preset.levels?.[part] ?? (part === "vocals" ? 0.48 : 0.5), 0, 1),
       muted: false,
       solo: false
     };
@@ -69,6 +75,12 @@ export function normalizeSettings(raw = {}) {
   const key = ((Math.round(toNumber(source.key, 0)) % 12) + 12) % 12;
   const variation = clamp(Math.round(toNumber(source.variation, 0)), 0, 9999);
   const master = clamp(toNumber(source.master, DEFAULT_SETTINGS.master), 0, 1);
+  const voiceSettings = normalizeVoiceSettings({
+    voice: source.voice,
+    vibrato: source.voiceVibrato,
+    breath: source.voiceBreath,
+    choirSize: source.choirSize
+  });
 
   return {
     prompt: String(source.prompt ?? "").slice(0, 280),
@@ -83,8 +95,35 @@ export function normalizeSettings(raw = {}) {
     seed: String(source.seed ?? "").slice(0, 80),
     loop: source.loop === undefined ? true : Boolean(source.loop),
     master,
+    voice: VOICE_IDS.includes(voiceSettings.voice) ? voiceSettings.voice : "female",
+    voiceVibrato: voiceSettings.vibrato,
+    voiceBreath: voiceSettings.breath,
+    choirSize: voiceSettings.choirSize,
+    guideAutoMuted: Boolean(source.guideAutoMuted),
     mix: normalizeMix(source.mix, presetId)
   };
+}
+
+export function applyGuideAutoMute(settings) {
+  const normalized = normalizeSettings(settings);
+  const hasLyrics = normalized.lyrics.trim().length > 0;
+  const shouldDuck = normalized.mode === "lyrics" && normalized.voice !== "none" && hasLyrics;
+  if (shouldDuck) {
+    if (normalized.guideAutoMuted || normalized.mix.melody.muted) return normalized;
+    return normalizeSettings({
+      ...normalized,
+      guideAutoMuted: true,
+      mix: { ...normalized.mix, melody: { ...normalized.mix.melody, muted: true } }
+    });
+  }
+  if (normalized.guideAutoMuted) {
+    return normalizeSettings({
+      ...normalized,
+      guideAutoMuted: false,
+      mix: { ...normalized.mix, melody: { ...normalized.mix.melody, muted: false } }
+    });
+  }
+  return normalized;
 }
 
 export function deriveSeed(settings) {
@@ -106,7 +145,11 @@ export function arrangementOptions(settings) {
     tempo: normalized.tempo,
     bars: normalized.bars,
     prompt: normalized.prompt,
-    variation: normalized.variation
+    variation: normalized.variation,
+    voice: normalized.voice,
+    voiceVibrato: normalized.voiceVibrato,
+    voiceBreath: normalized.voiceBreath,
+    choirSize: normalized.choirSize
   };
 }
 
@@ -199,6 +242,10 @@ export function encodeHash(settings) {
   params.set("tempo", String(normalized.tempo));
   params.set("bars", String(normalized.bars));
   params.set("variation", String(normalized.variation));
+  params.set("voice", normalized.voice);
+  params.set("vibrato", normalized.voiceVibrato.toFixed(2));
+  params.set("breath", normalized.voiceBreath.toFixed(2));
+  params.set("choir", String(normalized.choirSize));
   return params.toString();
 }
 
@@ -253,6 +300,22 @@ export function decodeHash(hash) {
   }
   if (params.has("seed")) {
     partial.seed = params.get("seed");
+    found = true;
+  }
+  if (params.has("voice")) {
+    partial.voice = params.get("voice");
+    found = true;
+  }
+  if (params.has("vibrato")) {
+    partial.voiceVibrato = params.get("vibrato");
+    found = true;
+  }
+  if (params.has("breath")) {
+    partial.voiceBreath = params.get("breath");
+    found = true;
+  }
+  if (params.has("choir")) {
+    partial.choirSize = params.get("choir");
     found = true;
   }
   if (params.has("loop")) {

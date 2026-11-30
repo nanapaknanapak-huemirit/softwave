@@ -1,4 +1,4 @@
-const CACHE = "softwave-shell-v4";
+const CACHE = "softwave-shell-v6";
 const SHELL = [
   "./",
   "index.html",
@@ -25,7 +25,8 @@ const SHELL = [
   "assets/js/state.js",
   "assets/js/theory.js",
   "assets/js/ui.js",
-  "assets/js/util.js"
+  "assets/js/util.js",
+  "assets/js/voice.js"
 ];
 
 self.addEventListener("install", (event) => {

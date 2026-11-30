@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
@@ -43,6 +44,7 @@ const required = [
   "assets/css/studio.css",
   "assets/js/app.js",
   "assets/js/lyrics.js",
+  "assets/js/voice.js",
   "assets/js/rhymes.js",
   "assets/js/songwriter.js",
   "assets/js/state.js",
@@ -111,6 +113,11 @@ for (const file of jsFiles) {
   }
   if (/(?:from|import)\s*\(\s*["'`]https?:/.test(source)) {
     fail(`Remote module import found in ${file.replace(root + "/", "")}; the studio must stay on-device.`);
+  }
+  const syntax = spawnSync(process.execPath, ["--check", file], { encoding: "utf8" });
+  if (syntax.status !== 0) {
+    const detail = (syntax.stderr || "").split("\n").find((line) => line.includes("Error")) || "syntax error";
+    fail(`Syntax error in ${file.replace(root + "/", "")}: ${detail.trim()}`);
   }
 }
 

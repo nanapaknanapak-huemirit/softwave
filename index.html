@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Softwave — an instrumental sketch studio</title>
-  <meta name="description" content="Softwave turns a few words into an original instrumental track — composed, played and exported entirely in your browser.">
+  <title>Softwave — a local music sketch studio</title>
+  <meta name="description" content="Softwave turns a few words into an original track with optional formant vocals — composed, played and exported entirely in your browser.">
   <meta name="theme-color" content="#f7f2ea">
   <meta name="color-scheme" content="light dark">
   <meta property="og:title" content="Softwave — a little music from a few words">
-  <meta property="og:description" content="A local, private, browser-based instrumental music generator. Type a mood, press play, export WAV or MIDI.">
+  <meta property="og:description" content="A local, private, browser-based music generator. Type a mood, add lyrics, optionally sing them with formant voices, then export WAV or MIDI.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="assets/icons/og.png">
   <meta name="twitter:card" content="summary_large_image">
@@ -24,7 +24,7 @@
       "name": "Softwave",
       "applicationCategory": "MultimediaApplication",
       "operatingSystem": "Any modern browser",
-      "description": "A local, private, browser-based instrumental music generator with WAV and MIDI export.",
+      "description": "A local, private, browser-based music generator with optional formant vocals and WAV/MIDI export.",
       "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
     }
   </script>
@@ -65,7 +65,7 @@
       <div class="hero-copy">
         <p class="eyebrow"><span class="pulse-dot"></span>Local · private · instant</p>
         <h1>Describe a mood.<br><em>Get a little track.</em></h1>
-        <p class="hero-lede">Softwave composes an original sketch from a short prompt: chords, melody, bass and drums, arranged and mixed in your browser. Add lyrics for a syllable-aligned melody guide. No account, no upload, no API key.</p>
+        <p class="hero-lede">Softwave composes an original sketch from a short prompt: chords, melody, bass and drums, arranged and mixed in your browser. Add lyrics for a syllable-aligned guide, then hand the vowels to a local formant voice — soft female, male or choir. No account, no upload, no API key.</p>
         <div class="hero-stats">
           <div><span id="preset-count">18</span><p>presets</p></div>
           <div><span>0</span><p>dependencies</p></div>
@@ -104,6 +104,38 @@
           </div>
         </div>
 
+        <div class="field-block vocal-guide" id="voice-panel">
+          <span class="field-label">Vocal guide <span class="field-hint">formant voices · stays on this device</span></span>
+          <div class="control-grid">
+            <label class="field" for="voice-select">
+              <span class="field-label">Voice</span>
+              <select id="voice-select">
+                <option value="female">Soft female</option>
+                <option value="male">Male voice</option>
+                <option value="choir">Choir</option>
+                <option value="none">No vocals</option>
+              </select>
+            </label>
+            <label class="field" for="choir-size">
+              <span class="field-label">Choir size</span>
+              <select id="choir-size">
+                <option value="3">3 voices</option>
+                <option value="4">4 voices</option>
+                <option value="5">5 voices</option>
+              </select>
+            </label>
+            <label class="field field-range" for="voice-vibrato">
+              <span class="field-label">Vibrato <output id="voice-vibrato-output" for="voice-vibrato">35%</output></span>
+              <input id="voice-vibrato" type="range" min="0" max="100" step="1" value="35">
+            </label>
+            <label class="field field-range" for="voice-breath">
+              <span class="field-label">Breath <output id="voice-breath-output" for="voice-breath">30%</output></span>
+              <input id="voice-breath" type="range" min="0" max="100" step="1" value="30">
+            </label>
+          </div>
+          <p class="voice-hint" id="voice-hint">Pick a voice to switch to Lyrics melody and sing your text.</p>
+        </div>
+
         <label class="field" for="prompt-input">
           <span class="field-label">Prompt</span>
           <textarea id="prompt-input" rows="3" maxlength="280" placeholder="rainy late-night study, soft piano, brushed drums" spellcheck="false"></textarea>
@@ -133,7 +165,7 @@
           </label>
         </div>
         <p class="lyrics-hint" id="lyrics-hint" hidden>0 lines · 0 syllables</p>
-        <p class="lyrics-note" id="lyrics-note" hidden>Original melody generated on-device from your lyrics and seed. Nothing is looked up or sampled.</p>
+        <p class="lyrics-note" id="lyrics-note" hidden>Formant vocals sing the vowels of each syllable on-device. Word diction is approximate; no samples, voice cloning or network calls.</p>
 
         <div class="prompt-actions">
           <button class="button button-solid button-large" type="button" id="generate-btn">
@@ -212,7 +244,7 @@
         </div>
 
         <div class="canvas-wrap">
-          <canvas id="arrangement-canvas" aria-label="Arrangement timeline with five instrument lanes"></canvas>
+          <canvas id="arrangement-canvas" aria-label="Arrangement timeline with instrument lanes"></canvas>
           <p class="canvas-hint" id="canvas-hint">Space to play · the timeline updates as it loops</p>
         </div>
 
@@ -221,6 +253,7 @@
           <span><i class="legend-dot" style="--dot:#2f6c91"></i>Bass</span>
           <span><i class="legend-dot" style="--dot:#2f7a63"></i>Arp</span>
           <span><i class="legend-dot" style="--dot:#a24e32"></i>Melody</span>
+          <span id="legend-vocals" hidden><i class="legend-dot" style="--dot:#9b5f9e"></i>Vocals</span>
           <span><i class="legend-dot" style="--dot:#a86b1f"></i>Drums</span>
         </div>
       </section>
@@ -252,7 +285,7 @@
         <p class="status-line" id="export-status" aria-live="polite">Ready when you are.</p>
         <ul class="export-notes">
           <li><strong>WAV</strong> · 16-bit stereo, 44.1 kHz, with a short tail</li>
-          <li><strong>MIDI</strong> · 5 tracks, drums on channel 10</li>
+          <li><strong>MIDI</strong> · 5 tracks, or 6 with vocals; drums on channel 10</li>
           <li><strong>Private</strong> · everything stays in this browser</li>
         </ul>
       </section>
@@ -288,7 +321,7 @@
   <footer class="site-footer">
     <div>
       <span class="brand-word brand-word-small">Soft<em>wave</em></span>
-      <p>A local instrumental sketchbook. Made for the browser, not the cloud.</p>
+      <p>A local music sketchbook. Made for the browser, not the cloud.</p>
     </div>
     <div class="footer-meta">
       <span>No accounts · No uploads · No keys</span>

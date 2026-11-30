@@ -1,7 +1,7 @@
 {
-  "name": "Softwave — instrumental sketch studio",
+  "name": "Softwave — local music sketch studio",
   "short_name": "Softwave",
-  "description": "Turn a few words into an original instrumental track, composed and played entirely in your browser.",
+  "description": "Turn a few words into an original track with optional formant vocals, composed and played entirely in your browser.",
   "id": "./",
   "start_url": "./",
   "scope": "./",

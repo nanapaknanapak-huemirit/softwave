@@ -6,3 +6,5 @@
 - **0.3.1** — 2026-11-25: balanced the studio columns, grouped player/mixer/export in the side column, fixed mixer label spacing and kept two-column presets down to 360 px.
 - **0.3.2** — 2026-11-26: network-first service worker (v3) with cache-bypassing install, automatic reload on update and defensive guards so a stale cached page can no longer hide the lyrics mode.
 - **0.4.0** — 2026-11-26: offline lyric songwriter with sections, live syllable counts, an original English rhyme bank with clickable hints, raw-text paste and named local drafts.
+- **0.5.0** — 2026-11-27: local formant vocal guides (soft female, male, choir), vibrato/breath/choir-size controls, a conditional vocals lane, voice-aware timeline/mixer/MIDI export, share/persistence support, voice tests, JS syntax checking and service-worker v5.
+- **0.6.0** — 2026-11-29: always-visible vocal controls, auto-switch to lyrics mode when a voice is chosen, automatic melody-guide ducking with a persisted flag and manual override, calibrated vocal makeup gain and balanced choir levels, guide-duck/choir tests and service-worker v6.

@@ -1,4 +1,4 @@
-import { PART_LABELS, PART_ORDER, buildArrangement } from "./composer.js";
+import { PART_LABELS, PART_ORDER, activeParts, buildArrangement } from "./composer.js";
 import { Transport } from "./engine.js";
 import { midiBlob, wavBlob } from "./export.js";
 import { lyricSummary } from "./lyrics.js";
@@ -6,6 +6,7 @@ import { PRESETS, PRESET_ORDER } from "./presets.js";
 import { renderArrangement } from "./render.js";
 import { SCALE_LABELS, SCALE_IDS } from "./theory.js";
 import {
+  applyGuideAutoMute,
   arrangementOptions,
   decodeHash,
   defaultMix,
@@ -33,6 +34,7 @@ import {
   textToDraft
 } from "./songwriter.js";
 import { NOTE_NAMES, $, clamp, downloadBlob, formatBars, formatTime, slugify } from "./util.js";
+import { VOICE_LABELS } from "./voice.js";
 import {
   drawArrangement,
   renderMixer,
@@ -55,6 +57,13 @@ const els = {
   lyricsField: $("#lyrics-field"),
   lyricsHint: $("#lyrics-hint"),
   lyricsNote: $("#lyrics-note"),
+  voice: $("#voice-select"),
+  voiceVibrato: $("#voice-vibrato"),
+  voiceVibratoOut: $("#voice-vibrato-output"),
+  voiceBreath: $("#voice-breath"),
+  voiceBreathOut: $("#voice-breath-output"),
+  choirSize: $("#choir-size"),
+  legendVocals: $("#legend-vocals"),
   songwriter: $("#songwriter"),
   lyricsRaw: $("#lyrics-raw"),
   draftSelect: $("#draft-select"),
@@ -115,6 +124,9 @@ let tempoTimer = 0;
 let seedTimer = 0;
 let promptTimer = 0;
 let lyricsTimer = 0;
+let voiceTimer = 0;
+let mixerPartsKey = "";
+let guideOverride = false;
 let draft = createDraft();
 let drafts = loadDrafts();
 let selectedDraftId = "";
@@ -171,12 +183,25 @@ const persistPrompt = debounceWithTimer(
 const commitLyrics = debounceWithTimer(
   () => {
     captureForm();
+    if (!guideOverride) settings = applyGuideAutoMute(settings);
     generate({ autoplay: transport.playing });
   },
   520,
   () => lyricsTimer,
   (value) => {
     lyricsTimer = value;
+  }
+);
+
+const commitVoice = debounceWithTimer(
+  () => {
+    captureForm();
+    generate({ autoplay: transport.playing });
+  },
+  180,
+  () => voiceTimer,
+  (value) => {
+    voiceTimer = value;
   }
 );
 
@@ -213,8 +238,33 @@ function syncControls() {
   els.loop.classList.toggle("is-on", settings.loop);
   updateModeControls();
   updateLyricsUI();
+  updateVoiceUI();
   updatePresetSelection(els.presets, settings.presetId);
   updateSeedHint();
+}
+
+function updateVoiceUI() {
+  const voice = settings.voice;
+  const vocalsOff = voice === "none";
+  if (els.voice) els.voice.value = voice;
+  if (els.voiceVibrato) {
+    els.voiceVibrato.value = String(Math.round(settings.voiceVibrato * 100));
+    els.voiceVibrato.disabled = vocalsOff;
+  }
+  if (els.voiceVibratoOut) {
+    els.voiceVibratoOut.textContent = `${Math.round(settings.voiceVibrato * 100)}%`;
+  }
+  if (els.voiceBreath) {
+    els.voiceBreath.value = String(Math.round(settings.voiceBreath * 100));
+    els.voiceBreath.disabled = vocalsOff;
+  }
+  if (els.voiceBreathOut) {
+    els.voiceBreathOut.textContent = `${Math.round(settings.voiceBreath * 100)}%`;
+  }
+  if (els.choirSize) {
+    els.choirSize.value = String(settings.choirSize);
+    els.choirSize.disabled = voice !== "choir";
+  }
 }
 
 function updateModeControls() {
@@ -230,7 +280,13 @@ function updateLyricsUI(meta = null) {
   const lyricsMode = settings.mode === "lyrics";
   if (els.lyricsField) els.lyricsField.hidden = !lyricsMode;
   if (els.lyricsHint) els.lyricsHint.hidden = !lyricsMode;
-  if (els.lyricsNote) els.lyricsNote.hidden = !lyricsMode;
+  if (els.lyricsNote) {
+    els.lyricsNote.hidden = !lyricsMode;
+    els.lyricsNote.textContent =
+      settings.voice === "none"
+        ? "Original melody generated on-device from your lyrics and seed. Nothing is looked up or sampled."
+        : "Formant vocals sing the vowels of each syllable on-device. The melody guide is muted automatically so the vocal leads — unmute Melody in the mixer to hear both.";
+  }
   if (!lyricsMode || !els.lyrics) return;
   const summary = lyricSummary(els.lyrics.value);
   let text = `${summary.text} · original melody guide`;
@@ -241,6 +297,15 @@ function updateLyricsUI(meta = null) {
     text = `${summary.text} · ${meta.placedLines} phrase${meta.placedLines === 1 ? "" : "s"} · fingerprint ${meta.fingerprint}${extra}`;
   }
   if (els.lyricsHint) els.lyricsHint.textContent = text;
+}
+
+function focusLyricsEditor() {
+  const firstLine = els.songwriter?.querySelector(".song-line-input");
+  if (firstLine) {
+    firstLine.focus();
+    return;
+  }
+  if (els.lyrics) els.lyrics.focus();
 }
 
 function updateSeedHint() {
@@ -447,7 +512,11 @@ function formValues() {
     key: els.key.value,
     scale: els.scale.value,
     tempo: els.tempo.value,
-    bars: els.bars.value
+    bars: els.bars.value,
+    voice: els.voice ? els.voice.value : settings.voice,
+    voiceVibrato: els.voiceVibrato ? Number(els.voiceVibrato.value) / 100 : settings.voiceVibrato,
+    voiceBreath: els.voiceBreath ? Number(els.voiceBreath.value) / 100 : settings.voiceBreath,
+    choirSize: els.choirSize ? Number(els.choirSize.value) : settings.choirSize
   };
 }
 
@@ -455,6 +524,7 @@ function captureForm() {
   settings = normalizeSettings({ ...settings, ...formValues() });
   updateSeedHint();
   updateLyricsUI();
+  updateVoiceUI();
   els.tempoOut.textContent = `${settings.tempo} BPM`;
   els.variation.textContent = `Variation ${settings.variation}`;
 }
@@ -477,11 +547,15 @@ function updateTrack() {
     `${arrangement.bars} bars`,
     `seed · ${seedTag}`
   ];
+  if (els.legendVocals) els.legendVocals.hidden = arrangement.mode !== "lyrics";
   if (lyricsMode) {
     tags.push(
       `lyrics · ${arrangement.lyricsMeta.syllableCount} syllables`,
       `original · ${arrangement.lyricsMeta.fingerprint}`
     );
+    if (arrangement.voice?.voice && arrangement.voice.voice !== "none") {
+      tags.push(`voice · ${VOICE_LABELS[arrangement.voice.voice] || arrangement.voice.voice}`);
+    }
     updateLyricsUI(arrangement.lyricsMeta);
   }
   renderTags(els.tags, tags);
@@ -520,13 +594,24 @@ function writeHash() {
   }
 }
 
+async function refreshMixer() {
+  const parts = activeParts(arrangement);
+  const key = parts.join(",");
+  if (key !== mixerPartsKey) {
+    mixerPartsKey = key;
+    renderMixer(els.mixer, settings.mix, handleMixChange, parts);
+  } else {
+    updateMixer(els.mixer, settings.mix, parts);
+  }
+}
+
 async function generate({ autoplay = false, announce = true } = {}) {
   const next = buildArrangement(arrangementOptions(settings));
   next.mix = normalizeMix(settings.mix, settings.presetId);
   settings.mix = next.mix;
   arrangement = next;
   updateTrack();
-  updateMixer(els.mixer, settings.mix);
+  refreshMixer();
   setStatus("Ready when you are.");
   dirty = true;
   writeHash();
@@ -574,7 +659,7 @@ function selectPreset(id) {
     mix: defaultMix(id)
   });
   syncControls();
-  updateMixer(els.mixer, settings.mix);
+  updateMixer(els.mixer, settings.mix, activeParts(arrangement));
   generate({ autoplay: wasPlaying });
 }
 
@@ -628,9 +713,13 @@ function handleMixChange(part, patch) {
     { ...settings.mix, [part]: { ...settings.mix[part], ...patch } },
     settings.presetId
   );
+  if (part === "melody" && ("muted" in patch || "solo" in patch)) {
+    guideOverride = true;
+    settings.guideAutoMuted = false;
+  }
   if (arrangement) arrangement.mix = settings.mix;
   transport.setMix(settings.mix);
-  updateMixer(els.mixer, settings.mix);
+  updateMixer(els.mixer, settings.mix, activeParts(arrangement));
   saveSettings(settings);
 }
 
@@ -672,7 +761,8 @@ function exportMidi() {
     const blob = midiBlob(arrangement);
     const name = `${slugify(arrangement.title)}-${arrangement.tempo}bpm.mid`;
     downloadBlob(blob, name);
-    setStatus(`MIDI ready · 5 tracks · ${arrangement.bars} bars`, "ok");
+    const tracks = arrangement.mode === "lyrics" && arrangement.voice?.voice !== "none" ? 6 : 5;
+    setStatus(`MIDI ready · ${tracks} tracks · ${arrangement.bars} bars`, "ok");
     showToast(els.toast, `Downloaded ${name}`, "success");
     els.live.textContent = "MIDI export finished.";
   } catch (error) {
@@ -790,7 +880,8 @@ function bindEvents() {
     const mode = button.dataset.mode === "lyrics" ? "lyrics" : "instrumental";
     if (mode === settings.mode) return;
     captureForm();
-    settings = normalizeSettings({ ...settings, mode });
+    guideOverride = false;
+    settings = applyGuideAutoMute(normalizeSettings({ ...settings, mode }));
     syncControls();
     saveSettings(settings);
     generate({ autoplay: transport.playing });
@@ -800,6 +891,40 @@ function bindEvents() {
     renderWriter();
     updateLyricsUI();
     commitLyrics();
+  });
+  els.voice?.addEventListener("change", () => {
+    captureForm();
+    guideOverride = false;
+    let switched = false;
+    if (settings.voice !== "none" && settings.mode !== "lyrics") {
+      settings = normalizeSettings({ ...settings, mode: "lyrics" });
+      switched = true;
+    }
+    settings = applyGuideAutoMute(settings);
+    syncControls();
+    saveSettings(settings);
+    if (switched) {
+      showToast(els.toast, "Switched to Lyrics melody so the voice can sing your text.", "success");
+      focusLyricsEditor();
+    }
+    generate({ autoplay: transport.playing });
+  });
+  els.voiceVibrato?.addEventListener("input", () => {
+    if (els.voiceVibratoOut) {
+      els.voiceVibratoOut.textContent = `${els.voiceVibrato.value}%`;
+    }
+    commitVoice();
+  });
+  els.voiceBreath?.addEventListener("input", () => {
+    if (els.voiceBreathOut) {
+      els.voiceBreathOut.textContent = `${els.voiceBreath.value}%`;
+    }
+    commitVoice();
+  });
+  els.choirSize?.addEventListener("change", () => {
+    captureForm();
+    saveSettings(settings);
+    generate({ autoplay: transport.playing });
   });
   els.seed.addEventListener("input", () => {
     updateSeedHint();
@@ -825,7 +950,9 @@ function bindEvents() {
     saveSettings(settings);
   });
 
-  renderMixer(els.mixer, settings.mix, handleMixChange);
+  const initialParts = activeParts(arrangement);
+  mixerPartsKey = initialParts.join(",");
+  renderMixer(els.mixer, settings.mix, handleMixChange, initialParts);
 
   els.exportWav.addEventListener("click", exportWav);
   els.exportMidi.addEventListener("click", exportMidi);
@@ -840,9 +967,10 @@ function bindEvents() {
   window.addEventListener("hashchange", () => {
     const shared = decodeHash(location.hash);
     if (!shared) return;
-    settings = normalizeSettings({ ...settings, ...shared });
+    guideOverride = false;
+    settings = applyGuideAutoMute(normalizeSettings({ ...settings, ...shared }));
     syncControls();
-    updateMixer(els.mixer, settings.mix);
+    updateMixer(els.mixer, settings.mix, activeParts(arrangement));
     generate({ autoplay: false, announce: true });
   });
 
@@ -917,7 +1045,7 @@ function frameLoop(timestamp) {
 function applySharedHash() {
   const shared = decodeHash(location.hash);
   if (!shared) return;
-  settings = normalizeSettings({ ...settings, ...shared });
+  settings = applyGuideAutoMute(normalizeSettings({ ...settings, ...shared }));
 }
 
 function registerServiceWorker() {
