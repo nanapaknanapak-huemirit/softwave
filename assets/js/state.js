@@ -24,8 +24,12 @@ export const DEFAULT_SETTINGS = Object.freeze({
   voiceBreath: 0.3,
   choirSize: 4,
   guideAutoMuted: false,
+  melodyEdits: [],
   mix: null
 });
+
+const MAX_MELODY_EDITS = 512;
+const MAX_MELODY_STEP = 12;
 
 function toNumber(value, fallback) {
   const number = Number(value);
@@ -58,6 +62,58 @@ export function normalizeMix(raw, presetId) {
     };
   }
   return base;
+}
+
+export function normalizeMelodyEdits(raw, max = MAX_MELODY_EDITS) {
+  const limit = Math.max(0, Math.min(MAX_MELODY_EDITS, Math.floor(Number(max) || MAX_MELODY_EDITS)));
+  const out = [];
+  if (Array.isArray(raw)) {
+    for (let index = 0; index < Math.min(raw.length, limit); index += 1) {
+      out[index] = clamp(
+        Math.round(toNumber(raw[index], 0)),
+        -MAX_MELODY_STEP,
+        MAX_MELODY_STEP
+      );
+    }
+  } else if (raw && typeof raw === "object") {
+    for (const [key, value] of Object.entries(raw)) {
+      const index = Math.floor(Number(key));
+      if (!Number.isInteger(index) || index < 0 || index >= limit) continue;
+      out[index] = clamp(
+        Math.round(toNumber(value, 0)),
+        -MAX_MELODY_STEP,
+        MAX_MELODY_STEP
+      );
+    }
+    for (let index = 0; index < out.length; index += 1) {
+      if (!Number.isFinite(out[index])) out[index] = 0;
+    }
+  }
+  while (out.length && out[out.length - 1] === 0) out.pop();
+  return out;
+}
+
+export function melodyEditsParam(edits) {
+  const normalized = normalizeMelodyEdits(edits);
+  const parts = [];
+  for (let index = 0; index < normalized.length; index += 1) {
+    if (normalized[index]) parts.push(`${index}.${normalized[index]}`);
+  }
+  return parts.join("~");
+}
+
+export function parseMelodyEdits(value) {
+  if (!value) return [];
+  const out = [];
+  for (const part of String(value).split("~")) {
+    const [indexText, deltaText] = part.split(".");
+    const index = Number(indexText);
+    const delta = Number(deltaText);
+    if (!Number.isInteger(index) || index < 0 || !Number.isFinite(delta)) continue;
+    if (index >= MAX_MELODY_EDITS) continue;
+    out[index] = clamp(Math.round(delta), -MAX_MELODY_STEP, MAX_MELODY_STEP);
+  }
+  return normalizeMelodyEdits(out);
 }
 
 export function normalizeSettings(raw = {}) {
@@ -100,6 +156,7 @@ export function normalizeSettings(raw = {}) {
     voiceBreath: voiceSettings.breath,
     choirSize: voiceSettings.choirSize,
     guideAutoMuted: Boolean(source.guideAutoMuted),
+    melodyEdits: normalizeMelodyEdits(source.melodyEdits),
     mix: normalizeMix(source.mix, presetId)
   };
 }
@@ -149,7 +206,8 @@ export function arrangementOptions(settings) {
     voice: normalized.voice,
     voiceVibrato: normalized.voiceVibrato,
     voiceBreath: normalized.voiceBreath,
-    choirSize: normalized.choirSize
+    choirSize: normalized.choirSize,
+    melodyEdits: normalized.melodyEdits
   };
 }
 
@@ -246,6 +304,8 @@ export function encodeHash(settings) {
   params.set("vibrato", normalized.voiceVibrato.toFixed(2));
   params.set("breath", normalized.voiceBreath.toFixed(2));
   params.set("choir", String(normalized.choirSize));
+  const melody = melodyEditsParam(normalized.melodyEdits);
+  if (melody) params.set("mel", melody);
   return params.toString();
 }
 
@@ -316,6 +376,10 @@ export function decodeHash(hash) {
   }
   if (params.has("choir")) {
     partial.choirSize = params.get("choir");
+    found = true;
+  }
+  if (params.has("mel")) {
+    partial.melodyEdits = parseMelodyEdits(params.get("mel"));
     found = true;
   }
   if (params.has("loop")) {

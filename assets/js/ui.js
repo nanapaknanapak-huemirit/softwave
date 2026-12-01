@@ -1,7 +1,34 @@
 import { PART_ORDER, PART_LABELS, PART_COLORS, activeParts } from "./composer.js";
 import { PRESETS, PRESET_CATEGORIES, PRESET_ORDER } from "./presets.js";
 import { SECTION_TYPES, lineStats, sectionLabel } from "./songwriter.js";
-import { clamp } from "./util.js";
+import { clamp, midiToName } from "./util.js";
+
+const PRESET_EMOJI = {
+  lofi: "☕",
+  ambient: "🌌",
+  cinematic: "🎬",
+  synthwave: "🕹️",
+  chill: "🌴",
+  uplifting: "🌞",
+  citypop: "🌇",
+  downtempo: "🌙",
+  triphop: "💨",
+  vaporwave: "📼",
+  dreamy: "☁️",
+  melancholic: "🌧️",
+  suspense: "🕯️",
+  focus: "🎯",
+  sleep: "😴",
+  meditation: "🧘",
+  workout: "🏃",
+  gaming: "🎮"
+};
+
+const CATEGORY_EMOJI = {
+  subgenre: "🎧",
+  atmosphere: "🌈",
+  functional: "✨"
+};
 
 export function renderPresets(container, activeId, onSelect) {
   if (!container) return;
@@ -16,7 +43,7 @@ export function renderPresets(container, activeId, onSelect) {
 
     const label = document.createElement("p");
     label.className = "preset-group-label";
-    label.textContent = category.name;
+    label.textContent = `${CATEGORY_EMOJI[category.id] || "🎵"} ${category.name}`;
 
     const list = document.createElement("div");
     list.className = "preset-list";
@@ -29,7 +56,13 @@ export function renderPresets(container, activeId, onSelect) {
       button.type = "button";
       button.className = "preset-chip";
       button.dataset.preset = id;
+      button.style.setProperty("--preset-accent", preset.accent || "#7a5cc4");
       button.setAttribute("aria-pressed", "false");
+
+      const emoji = document.createElement("span");
+      emoji.className = "preset-emoji";
+      emoji.setAttribute("aria-hidden", "true");
+      emoji.textContent = PRESET_EMOJI[id] || "🎵";
 
       const name = document.createElement("span");
       name.className = "preset-name";
@@ -39,7 +72,7 @@ export function renderPresets(container, activeId, onSelect) {
       tagline.className = "preset-tagline";
       tagline.textContent = preset.tagline;
 
-      button.append(name, tagline);
+      button.append(emoji, name, tagline);
       button.addEventListener("click", () => onSelect(id));
       list.append(button);
     }
@@ -197,13 +230,13 @@ export function drawArrangement(canvas, arrangement, beat = 0) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, width, height);
 
-  const dark = Boolean(window.matchMedia?.("(prefers-color-scheme: dark)")?.matches);
+  const dark = false;
   const labelColor = dark ? "#a89db8" : "#6d6476";
-  const laneFill = dark ? "rgba(255,255,255,0.05)" : "rgba(42,36,49,0.045)";
-  const laneLine = dark ? "rgba(244,239,248,0.09)" : "rgba(42,36,49,0.08)";
-  const sectionFill = dark ? "rgba(255,255,255,0.032)" : "rgba(42,36,49,0.028)";
+  const laneFill = dark ? "rgba(255,255,255,0.05)" : "rgba(123,92,255,0.055)";
+  const laneLine = dark ? "rgba(244,239,248,0.09)" : "rgba(42,36,49,0.09)";
+  const sectionFill = dark ? "rgba(255,255,255,0.032)" : "rgba(255,95,162,0.05)";
   const gridColor = dark ? "rgba(244,239,248,0.07)" : "rgba(42,36,49,0.07)";
-  const playheadColor = "#d07a3f";
+  const playheadColor = "#ff5fa2";
 
   const pad = { left: 46, right: 12, top: 26, bottom: 10 };
   const plotWidth = Math.max(1, width - pad.left - pad.right);
@@ -454,6 +487,87 @@ export function renderRhymeChips(row, suggestions) {
     box.append(chip);
   }
   box.hidden = false;
+}
+
+export function renderMelodyEditor(container, arrangement, selectedIndex = 0, onSelect = () => {}) {
+  if (!container) return;
+  container.textContent = "";
+  const notes = arrangement?.parts?.melody || [];
+  if (!notes.length) return;
+
+  let low = Infinity;
+  let high = -Infinity;
+  for (const note of notes) {
+    if (note.midi < low) low = note.midi;
+    if (note.midi > high) high = note.midi;
+  }
+  const span = Math.max(7, high - low);
+  const stage = document.createElement("div");
+  stage.className = "melody-grid";
+  stage.style.setProperty("--melody-count", String(notes.length));
+
+  notes.forEach((note, index) => {
+    const noteIndex = Number.isInteger(note.melodyIndex) ? note.melodyIndex : index;
+    const column = document.createElement("div");
+    column.className = "melody-col";
+
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "melody-note";
+    button.dataset.noteIndex = String(noteIndex);
+    button.setAttribute("aria-pressed", String(noteIndex === selectedIndex));
+    button.classList.toggle("is-selected", noteIndex === selectedIndex);
+    const pitch = ((note.midi - low) / span) * 76 + 8;
+    const hue = ((note.midi % 12) / 12) * 300 + 20;
+    button.style.setProperty("--pitch", `${pitch}%`);
+    button.style.setProperty("--note-hue", String(Math.round(hue)));
+    button.setAttribute(
+      "aria-label",
+      `Note ${index + 1}, ${midiToName(note.midi)}, syllable ${note.syllable || note.vowel || "la"}`
+    );
+    button.title = `${midiToName(note.midi)} · tap to select, then Higher or Lower`;
+
+    const pitchLabel = document.createElement("span");
+    pitchLabel.className = "melody-note-pitch";
+    pitchLabel.textContent = midiToName(note.midi);
+
+    const syllable = document.createElement("span");
+    syllable.className = "melody-note-syllable";
+    syllable.textContent = note.syllable || note.vowel || "la";
+
+    button.append(pitchLabel, syllable);
+    button.addEventListener("click", () => onSelect(noteIndex));
+    column.append(button);
+    stage.append(column);
+  });
+
+  container.append(stage);
+}
+
+export function celebrate(count = 42) {
+  if (typeof document === "undefined") return;
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return;
+  let layer = document.getElementById("confetti-layer");
+  if (!layer) {
+    layer = document.createElement("div");
+    layer.id = "confetti-layer";
+    layer.className = "confetti-layer";
+    layer.setAttribute("aria-hidden", "true");
+    document.body.append(layer);
+  }
+  const colors = ["#ff5fa2", "#ffcf5c", "#2fc4a8", "#7b5cff", "#ff8a3d", "#4cc9f0"];
+  for (let index = 0; index < count; index += 1) {
+    const piece = document.createElement("span");
+    piece.className = "confetti-piece";
+    piece.style.left = `${Math.random() * 100}%`;
+    piece.style.background = colors[index % colors.length];
+    piece.style.animationDelay = `${Math.random() * 120}ms`;
+    piece.style.setProperty("--drift", `${Math.round((Math.random() - 0.5) * 160)}px`);
+    piece.style.setProperty("--spin", `${Math.round(Math.random() * 720 - 360)}deg`);
+    piece.style.borderRadius = index % 3 === 0 ? "50%" : "3px";
+    layer.append(piece);
+    setTimeout(() => piece.remove(), 1800);
+  }
 }
 
 export function showToast(stack, message, tone = "info", timeout = 3600) {

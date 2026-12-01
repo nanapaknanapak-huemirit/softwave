@@ -13,9 +13,12 @@ import {
   encodeHash,
   loadDrafts,
   loadSettings,
+  melodyEditsParam,
   normalizeDraft,
+  normalizeMelodyEdits,
   normalizeMix,
   normalizeSettings,
+  parseMelodyEdits,
   saveDrafts,
   saveSettings
 } from "../assets/js/state.js";
@@ -307,4 +310,32 @@ test("normalizeDraft drops empty drafts and repairs fields", () => {
   assert.equal(repaired.name, "Draft");
   assert.equal(repaired.text, "one line");
   assert.equal(typeof repaired.updatedAt, "number");
+});
+
+test("normalizeMelodyEdits clamps, spaces and trims melody edits", () => {
+  assert.deepEqual(normalizeMelodyEdits(null), []);
+  assert.deepEqual(normalizeMelodyEdits([0, 1, -2]), [0, 1, -2]);
+  assert.deepEqual(normalizeMelodyEdits([99, -99]), [12, -12]);
+  assert.deepEqual(normalizeMelodyEdits([0, 3, 0, 0]), [0, 3]);
+  assert.deepEqual(normalizeMelodyEdits({ 0: 1, 2: "x", 4: "-3" }), [1, 0, 0, 0, -3]);
+  assert.deepEqual(normalizeMelodyEdits([1, 2, 3], 2), [1, 2]);
+});
+
+test("melody edit share params round-trip and ignore junk", () => {
+  const edits = [0, 2, 0, -3, 1];
+  const encoded = melodyEditsParam(edits);
+  assert.equal(encoded, "1.2~3.-3~4.1");
+  assert.deepEqual(parseMelodyEdits(encoded), normalizeMelodyEdits(edits));
+  assert.deepEqual(parseMelodyEdits(""), []);
+  assert.deepEqual(parseMelodyEdits("junk~1.2~-1.3~999.1"), [0, 2]);
+
+  const settings = normalizeSettings({
+    prompt: "neon night",
+    mode: "lyrics",
+    lyrics: "one two three",
+    melodyEdits: edits
+  });
+  assert.deepEqual(normalizeSettings(settings).melodyEdits, normalizeMelodyEdits(edits));
+  const decoded = decodeHash(`#${encodeHash(settings)}`);
+  assert.deepEqual(decoded.melodyEdits, normalizeMelodyEdits(edits));
 });

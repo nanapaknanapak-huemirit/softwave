@@ -2,9 +2,20 @@
 
 A local, private music sketch studio. Type a mood, press **Generate**, and Softwave composes a short track with chords, bass, arpeggio, melody and drums — then plays it in the browser and exports WAV or MIDI. Switch to **Lyrics melody** to write your own lyrics in a structured songwriter, turn them into a syllable-aligned original guide, and optionally sing the vowels with a local formant voice: soft female, male or choir.
 
+The **Song Garden** front-end turns that engine into a playful four-step flow: pick a vibe, write your words, shape the melody note by note, then play and share. Melody nudges stay in the chosen scale, follow the lyrics into playback, WAV/MIDI and share links, and reset automatically when the words change.
+
 **Live site:** https://nanapaknanapak-huemirit.github.io/softwave/
 
 Softwave is **not** a neural clone of a hosted music service. It is a seeded algorithmic composer plus a small Web Audio synth kit. That keeps it instant, free, reproducible and completely on-device.
+
+## Song Garden
+
+- **Step 1 · Vibe** — eighteen presets as emoji cards, plus a short prompt and a one-tap surprise reroll.
+- **Step 2 · Words** — voice chips, the structured songwriter, live syllable counts and rhyme hints; picking a voice or typing lyrics switches to Lyrics melody automatically.
+- **Step 3 · Melody** — the syllable melody shown as a colourful note grid. Tap a note, then **Higher** or **Lower** to move it by scale steps; **New melody** rerolls and **Reset** returns to the generated version.
+- **Step 4 · Play** — play, balance with the mixer, and export WAV/MIDI. Key, scale, tempo, length, seed and the share link live under **More magic**.
+- **More magic** keeps the pro controls close without crowding the play flow. Melody edits are stored as compact `mel` share parameters and regenerate cleanly when lyrics, seed or preset change.
+
 
 ## Status
 
@@ -84,8 +95,10 @@ The same seed, prompt, preset, lyrics and variation always produce the same note
 
 | Action | Control |
 | --- | --- |
+| Step navigation | Vibe / Words / Melody / Play stepper, or the next/back buttons |
 | Generate | button, `G` |
 | Reroll variation | button, `R` |
+| Shape melody | tap a note, then Higher / Lower / New melody / Reset |
 | Play / pause | play button, `Space` |
 | Stop | stop button |
 | Loop | loop button, `L` |
@@ -107,6 +120,7 @@ softwave/
 ├── assets/
 │   ├── css/theme.css          tokens, base controls, modal, toasts
 │   ├── css/studio.css         layout and studio components
+│   ├── css/song-garden.css    candy theme, stepper, melody grid, confetti
 │   ├── favicon.svg
 │   ├── icons/                 generated PNG icons + OG image
 │   └── js/                    app, state, ui, composer, lyrics, voice, songwriter, rhymes, synth, engine, export

@@ -19,6 +19,8 @@ In scope:
 - A lyrics mode that turns lines and syllables into an original, syllable-aligned guide melody.
 - Optional local formant vocals on that guide: soft female, male or choir, with vibrato, breath and choir-size controls and a dedicated vocals lane. The controls are always visible; selecting a voice switches to lyrics mode, and the melody guide is ducked automatically while a voice sings.
 - A songwriter for composing original lyrics: sections, per-line syllable counts, offline rhyme hints and named local drafts.
+- A playful four-step Song Garden flow (vibe → words → melody → play) with a candy design system, emoji preset cards, voice chips and confetti feedback.
+- Interactive melody shaping: tap a generated syllable note and move it higher or lower by scale steps, reroll or reset; edits follow playback, exports and share links and reset when the words change.
 - Real-time playback with play/pause, stop, seek, loop and a master volume.
 - A dynamic arrangement timeline and mixer (five instrumental lanes, plus vocals in lyrics mode) with volume, mute and solo.
 - WAV (16-bit stereo) and MIDI (Type-1) export.
@@ -59,6 +61,8 @@ The app follows the AI-Studio convention: deployable app at the project root, nu
 - [x] Formant voices sing lyric vowels with female, male and choir presets plus vibrato, breath and choir size.
 - [x] The vocal selector is always reachable, switches to lyrics mode on selection and ducks the melody guide automatically while a voice sings.
 - [x] The songwriter builds sections, counts syllables, suggests offline rhymes and saves named drafts.
+- [x] The Song Garden stepper walks vibe, words, melody and play without losing the player, mixer or audio state.
+- [x] Melody edits move notes by scale steps, clamp to the playable range, mirror to vocals and round-trip through the `mel` share parameter.
 - [x] The same seed and options rebuild the same notes.
 - [x] Melody generation uses no corpus, lookup, sampling or network call.
 - [x] Play/pause, stop, seek, loop and master volume work in the transport code.

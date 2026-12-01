@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Softwave — a local music sketch studio</title>
-  <meta name="description" content="Softwave turns a few words into an original track with optional formant vocals — composed, played and exported entirely in your browser.">
-  <meta name="theme-color" content="#f7f2ea">
+  <title>Softwave Song Garden — write a little song and sing it</title>
+  <meta name="description" content="Softwave Song Garden turns a few words into an original song with optional formant vocals — composed, played and exported entirely in your browser.">
+  <meta name="theme-color" content="#fff7fb">
   <meta name="color-scheme" content="light dark">
-  <meta property="og:title" content="Softwave — a little music from a few words">
-  <meta property="og:description" content="A local, private, browser-based music generator. Type a mood, add lyrics, optionally sing them with formant voices, then export WAV or MIDI.">
+  <meta property="og:title" content="Softwave Song Garden — a little song from a few words">
+  <meta property="og:description" content="Pick a vibe, write your words, shape the melody and sing it with local formant voices. Everything happens in your browser.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="assets/icons/og.png">
   <meta name="twitter:card" content="summary_large_image">
@@ -17,14 +17,15 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="assets/css/theme.css">
   <link rel="stylesheet" href="assets/css/studio.css">
+  <link rel="stylesheet" href="assets/css/song-garden.css">
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
       "@type": "SoftwareApplication",
-      "name": "Softwave",
+      "name": "Softwave Song Garden",
       "applicationCategory": "MultimediaApplication",
       "operatingSystem": "Any modern browser",
-      "description": "A local, private, browser-based music generator with optional formant vocals and WAV/MIDI export.",
+      "description": "A local, private, browser-based song maker: pick a vibe, write lyrics, shape the melody, sing with formant voices and export WAV or MIDI.",
       "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
     }
   </script>
@@ -44,8 +45,9 @@
           <circle cx="47" cy="18" r="4" fill="#ffcf8a"/>
           <defs>
             <linearGradient id="softwave-mark" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
-              <stop stop-color="#8b6ad0"/>
-              <stop offset="1" stop-color="#e98d6d"/>
+              <stop stop-color="#7b5cff"/>
+              <stop offset="0.55" stop-color="#ff5fa2"/>
+              <stop offset="1" stop-color="#ffcf5c"/>
             </linearGradient>
           </defs>
         </svg>
@@ -54,7 +56,7 @@
     </a>
 
     <div class="header-actions">
-      <span class="header-badge"><span class="pulse-dot"></span>On-device</span>
+      <span class="header-badge"><span class="pulse-dot"></span>Song Garden</span>
       <button class="button button-quiet" type="button" id="help-btn">Shortcuts</button>
       <button class="button button-quiet" type="button" id="install-btn" hidden>Install</button>
     </div>
@@ -63,12 +65,12 @@
   <main id="top">
     <section class="hero">
       <div class="hero-copy">
-        <p class="eyebrow"><span class="pulse-dot"></span>Local · private · instant</p>
-        <h1>Describe a mood.<br><em>Get a little track.</em></h1>
-        <p class="hero-lede">Softwave composes an original sketch from a short prompt: chords, melody, bass and drums, arranged and mixed in your browser. Add lyrics for a syllable-aligned guide, then hand the vowels to a local formant voice — soft female, male or choir. No account, no upload, no API key.</p>
+        <p class="eyebrow"><span class="pulse-dot"></span>Local · private · playful</p>
+        <h1>Grow a little song.<br><em>Sing it your way.</em></h1>
+        <p class="hero-lede">Pick a vibe, write your own words, shape the melody note by note and let a local formant voice sing it back. Softwave composes chords, bass and drums in your browser — no account, no upload, no API key.</p>
         <div class="hero-stats">
-          <div><span id="preset-count">18</span><p>presets</p></div>
-          <div><span>0</span><p>dependencies</p></div>
+          <div><span id="preset-count">18</span><p>vibes</p></div>
+          <div><span>4</span><p>easy steps</p></div>
           <div><span>2</span><p>export formats</p></div>
         </div>
       </div>
@@ -78,218 +80,319 @@
         <div class="orbit-ring orbit-ring-c"></div>
         <div class="orbit-core">
           <svg viewBox="0 0 120 120" fill="none">
-            <path d="M12 54c13-15 24-15 37 0s24 15 37 0" stroke="#7a5cc4" stroke-width="4" stroke-linecap="round"/>
-            <path d="M12 68c13-15 24-15 37 0s24 15 37 0" stroke="#2f8f7a" stroke-width="4" stroke-linecap="round" opacity=".8"/>
-            <path d="M12 40c13-15 24-15 37 0s24 15 37 0" stroke="#d07a3f" stroke-width="4" stroke-linecap="round" opacity=".55"/>
+            <path d="M12 54c13-15 24-15 37 0s24 15 37 0" stroke="#7b5cff" stroke-width="4" stroke-linecap="round"/>
+            <path d="M12 68c13-15 24-15 37 0s24 15 37 0" stroke="#2fc4a8" stroke-width="4" stroke-linecap="round" opacity=".85"/>
+            <path d="M12 40c13-15 24-15 37 0s24 15 37 0" stroke="#ff5fa2" stroke-width="4" stroke-linecap="round" opacity=".6"/>
           </svg>
         </div>
       </div>
     </section>
 
-    <section class="studio" id="studio" aria-label="Softwave studio">
-      <section class="panel composer-card" aria-labelledby="composer-title">
-        <header class="panel-head">
-          <div>
-            <p class="eyebrow">Sketch</p>
-            <h2 id="composer-title">What should it feel like?</h2>
+    <section class="studio" id="studio" aria-label="Softwave Song Garden studio">
+      <div class="studio-main">
+        <nav class="stepper" aria-label="Song steps">
+          <button class="step-pill is-active" type="button" data-go-step="vibe" aria-current="step">
+            <span class="step-num" aria-hidden="true">1</span>
+            <span class="step-word">Vibe</span>
+          </button>
+          <button class="step-pill" type="button" data-go-step="words">
+            <span class="step-num" aria-hidden="true">2</span>
+            <span class="step-word">Words</span>
+          </button>
+          <button class="step-pill" type="button" data-go-step="melody">
+            <span class="step-num" aria-hidden="true">3</span>
+            <span class="step-word">Melody</span>
+          </button>
+          <button class="step-pill" type="button" data-go-step="play">
+            <span class="step-num" aria-hidden="true">4</span>
+            <span class="step-word">Play</span>
+          </button>
+        </nav>
+
+        <section class="panel step-panel" data-step-panel="vibe" aria-labelledby="step-vibe-title">
+          <header class="panel-head">
+            <div>
+              <p class="eyebrow">Step 1 · Vibe</p>
+              <h2 id="step-vibe-title">What should it feel like?</h2>
+            </div>
+            <span class="chip chip-quiet" id="variation-output">Variation 0</span>
+          </header>
+
+          <div class="field-block">
+            <span class="field-label">Pick a vibe <span class="field-hint">tap a card</span></span>
+            <div class="preset-groups" id="preset-list" aria-label="Choose a preset"></div>
           </div>
-          <span class="chip chip-quiet" id="variation-output">Variation 0</span>
-        </header>
 
-        <div class="field-block">
-          <span class="field-label">Compose</span>
-          <div class="mode-toggle" id="mode-toggle" role="group" aria-label="Composition mode">
-            <button class="mode-option is-active" type="button" data-mode="instrumental" aria-pressed="true">Instrumental</button>
-            <button class="mode-option" type="button" data-mode="lyrics" aria-pressed="false">Lyrics melody</button>
+          <label class="field" for="prompt-input">
+            <span class="field-label">Describe it in a few words <span class="field-hint">optional</span></span>
+            <textarea id="prompt-input" rows="2" maxlength="280" placeholder="rainy late-night study, soft piano, brushed drums" spellcheck="false"></textarea>
+          </label>
+
+          <div class="prompt-actions">
+            <button class="button button-solid button-large" type="button" id="generate-btn">
+              Generate <kbd>G</kbd>
+            </button>
+            <button class="button button-quiet button-large" type="button" id="reroll-btn">
+              Surprise me <kbd>R</kbd>
+            </button>
           </div>
-        </div>
 
-        <div class="field-block vocal-guide" id="voice-panel">
-          <span class="field-label">Vocal guide <span class="field-hint">formant voices · stays on this device</span></span>
-          <div class="control-grid">
-            <label class="field" for="voice-select">
-              <span class="field-label">Voice</span>
-              <select id="voice-select">
-                <option value="female">Soft female</option>
-                <option value="male">Male voice</option>
-                <option value="choir">Choir</option>
-                <option value="none">No vocals</option>
-              </select>
-            </label>
-            <label class="field" for="choir-size">
-              <span class="field-label">Choir size</span>
-              <select id="choir-size">
-                <option value="3">3 voices</option>
-                <option value="4">4 voices</option>
-                <option value="5">5 voices</option>
-              </select>
-            </label>
-            <label class="field field-range" for="voice-vibrato">
-              <span class="field-label">Vibrato <output id="voice-vibrato-output" for="voice-vibrato">35%</output></span>
-              <input id="voice-vibrato" type="range" min="0" max="100" step="1" value="35">
-            </label>
-            <label class="field field-range" for="voice-breath">
-              <span class="field-label">Breath <output id="voice-breath-output" for="voice-breath">30%</output></span>
-              <input id="voice-breath" type="range" min="0" max="100" step="1" value="30">
-            </label>
+          <div class="step-nav">
+            <span class="step-nav-note">Tip: try a few vibes — the melody follows your words.</span>
+            <button class="button button-solid" type="button" data-next-step="words">Next: your words →</button>
           </div>
-          <p class="voice-hint" id="voice-hint">Pick a voice to switch to Lyrics melody and sing your text.</p>
-        </div>
+        </section>
 
-        <label class="field" for="prompt-input">
-          <span class="field-label">Prompt</span>
-          <textarea id="prompt-input" rows="3" maxlength="280" placeholder="rainy late-night study, soft piano, brushed drums" spellcheck="false"></textarea>
-        </label>
+        <section class="panel step-panel" data-step-panel="words" aria-labelledby="step-words-title" hidden>
+          <header class="panel-head">
+            <div>
+              <p class="eyebrow">Step 2 · Words</p>
+              <h2 id="step-words-title">Write your words</h2>
+            </div>
+            <span class="chip chip-quiet">Syllables power the melody</span>
+          </header>
 
-        <div class="field" id="lyrics-field" hidden>
-          <div class="songwriter-toolbar">
-            <span class="field-label">Songwriter <span class="field-hint">compose your own lyrics · stays on this device</span></span>
-            <div class="songwriter-actions">
-              <select id="draft-select" aria-label="Saved lyric drafts"></select>
-              <button class="song-action" type="button" id="draft-save">Save draft</button>
-              <button class="song-action" type="button" id="draft-delete">Delete</button>
-              <button class="song-action" type="button" id="raw-toggle" aria-pressed="false">Raw text</button>
+          <div class="field-block">
+            <span class="field-label">Sing with</span>
+            <div class="voice-choices" role="group" aria-label="Vocal choice">
+              <button class="voice-chip" type="button" data-voice-choice="none">🔇 No vocals</button>
+              <button class="voice-chip" type="button" data-voice-choice="female">🎤 Soft female</button>
+              <button class="voice-chip" type="button" data-voice-choice="male">🎙️ Male voice</button>
+              <button class="voice-chip" type="button" data-voice-choice="choir">🎶 Choir</button>
             </div>
           </div>
-          <div class="songwriter" id="songwriter" aria-label="Lyric songwriter"></div>
-          <div class="songwriter-add">
-            <span>Add section</span>
-            <button class="song-action" type="button" data-add-section="verse">+ Verse</button>
-            <button class="song-action" type="button" data-add-section="chorus">+ Chorus</button>
-            <button class="song-action" type="button" data-add-section="bridge">+ Bridge</button>
-            <button class="song-action" type="button" data-add-section="outro">+ Outro</button>
+
+          <div class="field-block">
+            <span class="field-label">Compose</span>
+            <div class="mode-toggle" id="mode-toggle" role="group" aria-label="Composition mode">
+              <button class="mode-option is-active" type="button" data-mode="instrumental" aria-pressed="true">Instrumental</button>
+              <button class="mode-option" type="button" data-mode="lyrics" aria-pressed="false">Lyrics melody</button>
+            </div>
           </div>
-          <label class="field field-raw" for="lyrics-input" id="lyrics-raw" hidden>
-            <span class="field-label">Raw lyrics <span class="field-hint">paste or edit as plain text</span></span>
-            <textarea id="lyrics-input" rows="6" maxlength="2000" placeholder="Write or paste one lyric line per row…" spellcheck="false"></textarea>
-          </label>
-        </div>
-        <p class="lyrics-hint" id="lyrics-hint" hidden>0 lines · 0 syllables</p>
-        <p class="lyrics-note" id="lyrics-note" hidden>Formant vocals sing the vowels of each syllable on-device. Word diction is approximate; no samples, voice cloning or network calls.</p>
 
-        <div class="prompt-actions">
-          <button class="button button-solid button-large" type="button" id="generate-btn">
-            Generate <kbd>G</kbd>
-          </button>
-          <button class="button button-quiet button-large" type="button" id="reroll-btn">
-            Reroll <kbd>R</kbd>
-          </button>
-        </div>
+          <div class="field-block vocal-guide" id="voice-panel">
+            <span class="field-label">Vocal magic <span class="field-hint">formant voices · stays on this device</span></span>
+            <div class="control-grid">
+              <label class="field" for="voice-select">
+                <span class="field-label">Voice</span>
+                <select id="voice-select">
+                  <option value="female">Soft female</option>
+                  <option value="male">Male voice</option>
+                  <option value="choir">Choir</option>
+                  <option value="none">No vocals</option>
+                </select>
+              </label>
+              <label class="field" for="choir-size">
+                <span class="field-label">Choir size</span>
+                <select id="choir-size">
+                  <option value="3">3 voices</option>
+                  <option value="4">4 voices</option>
+                  <option value="5">5 voices</option>
+                </select>
+              </label>
+              <label class="field field-range" for="voice-vibrato">
+                <span class="field-label">Vibrato <output id="voice-vibrato-output" for="voice-vibrato">35%</output></span>
+                <input id="voice-vibrato" type="range" min="0" max="100" step="1" value="35">
+              </label>
+              <label class="field field-range" for="voice-breath">
+                <span class="field-label">Breath <output id="voice-breath-output" for="voice-breath">30%</output></span>
+                <input id="voice-breath" type="range" min="0" max="100" step="1" value="30">
+              </label>
+            </div>
+            <p class="voice-hint" id="voice-hint">Pick a voice to switch to Lyrics melody and sing your text.</p>
+          </div>
 
-        <div class="field-block">
-          <span class="field-label">Preset</span>
-          <div class="preset-groups" id="preset-list" aria-label="Choose a preset"></div>
-        </div>
-
-        <div class="control-grid">
-          <label class="field" for="key-select">
-            <span class="field-label">Key</span>
-            <select id="key-select"></select>
-          </label>
-          <label class="field" for="scale-select">
-            <span class="field-label">Scale</span>
-            <select id="scale-select"></select>
-          </label>
-          <label class="field field-range" for="tempo-range">
-            <span class="field-label">Tempo <output id="tempo-output" for="tempo-range">76 BPM</output></span>
-            <input id="tempo-range" type="range" min="40" max="180" step="1" value="76">
-          </label>
-          <label class="field" for="bars-select">
-            <span class="field-label">Length</span>
-            <select id="bars-select"></select>
-          </label>
-        </div>
-
-        <details class="advanced">
-          <summary>Advanced · seed &amp; sharing</summary>
-          <div class="advanced-body">
-            <label class="field" for="seed-input">
-              <span class="field-label">Seed <span class="field-hint">optional — same seed, same notes</span></span>
-              <input id="seed-input" type="text" maxlength="80" placeholder="leave empty to use the prompt" autocomplete="off" spellcheck="false">
+          <div class="field" id="lyrics-field">
+            <div class="songwriter-toolbar">
+              <span class="field-label">Songwriter <span class="field-hint">compose your own lyrics · stays on this device</span></span>
+              <div class="songwriter-actions">
+                <select id="draft-select" aria-label="Saved lyric drafts"></select>
+                <button class="song-action" type="button" id="draft-save">Save draft</button>
+                <button class="song-action" type="button" id="draft-delete">Delete</button>
+                <button class="song-action" type="button" id="raw-toggle" aria-pressed="false">Raw text</button>
+              </div>
+            </div>
+            <div class="songwriter" id="songwriter" aria-label="Lyric songwriter"></div>
+            <div class="songwriter-add">
+              <span>Add section</span>
+              <button class="song-action" type="button" data-add-section="verse">+ Verse</button>
+              <button class="song-action" type="button" data-add-section="chorus">+ Chorus</button>
+              <button class="song-action" type="button" data-add-section="bridge">+ Bridge</button>
+              <button class="song-action" type="button" data-add-section="outro">+ Outro</button>
+            </div>
+            <label class="field field-raw" for="lyrics-input" id="lyrics-raw" hidden>
+              <span class="field-label">Raw lyrics <span class="field-hint">paste or edit as plain text</span></span>
+              <textarea id="lyrics-input" rows="6" maxlength="2000" placeholder="Write or paste one lyric line per row…" spellcheck="false"></textarea>
             </label>
-            <p class="seed-hint">Effective seed: <code id="seed-hint">softwave</code></p>
-            <button class="button button-quiet" type="button" id="share-btn">Copy share link</button>
           </div>
-        </details>
-      </section>
+          <p class="lyrics-hint" id="lyrics-hint">0 lines · 0 syllables</p>
+          <p class="lyrics-note" id="lyrics-note" hidden>Formant vocals sing the vowels of each syllable on-device. Word diction is approximate; no samples, voice cloning or network calls.</p>
 
-      <div class="studio-side">
-      <section class="panel player-card" aria-labelledby="player-title">
-        <header class="track-head">
-          <div class="track-copy">
-            <p class="eyebrow" id="track-eyebrow">Lo-fi</p>
-            <h2 id="track-title" tabindex="-1">Softwave sketch</h2>
-            <p class="track-meta" id="track-meta">Loading the studio…</p>
+          <div class="step-nav">
+            <button class="button button-quiet" type="button" data-go-step="vibe">← Vibe</button>
+            <button class="button button-solid" type="button" data-next-step="melody">Next: shape the melody →</button>
           </div>
-          <div class="tag-list" id="track-tags"></div>
-        </header>
+        </section>
 
-        <div class="transport">
-          <button class="play-button" type="button" id="play-btn" aria-label="Play">
-            <span class="play-icon" id="play-icon" aria-hidden="true">▶</span>
-            <span id="play-label">Play</span>
-          </button>
-          <button class="icon-button" type="button" id="stop-btn" aria-label="Stop" title="Stop">■</button>
-          <button class="icon-button loop-button" type="button" id="loop-btn" aria-label="Loop" aria-pressed="true" title="Loop">⟲</button>
-          <div class="seek">
-            <span class="time" id="time-current">0:00</span>
-            <input id="seek-range" type="range" min="0" max="1" step="0.01" value="0" aria-label="Playback position">
-            <span class="time" id="time-total">0:00</span>
+        <section class="panel step-panel" data-step-panel="melody" aria-labelledby="step-melody-title" hidden>
+          <header class="panel-head">
+            <div>
+              <p class="eyebrow">Step 3 · Melody</p>
+              <h2 id="step-melody-title">Shape the melody</h2>
+            </div>
+            <span class="chip chip-quiet">Tap a note</span>
+          </header>
+          <p class="panel-lede">Your syllables made a melody. Tap a note, then push it higher or lower — it stays in the scale and follows your words everywhere, including exports and share links.</p>
+
+          <div class="melody-empty" id="melody-empty">
+            <span aria-hidden="true">🎵</span>
+            <p>Write a line of lyrics and pick a voice to grow a melody here.</p>
           </div>
-          <label class="volume" for="master-range">
-            <span>Vol</span>
-            <input id="master-range" type="range" min="0" max="100" step="1" value="85" aria-label="Master volume">
-            <output id="master-output" for="master-range">85%</output>
-          </label>
-        </div>
 
-        <div class="canvas-wrap">
-          <canvas id="arrangement-canvas" aria-label="Arrangement timeline with instrument lanes"></canvas>
-          <p class="canvas-hint" id="canvas-hint">Space to play · the timeline updates as it loops</p>
-        </div>
-
-        <div class="legend" aria-hidden="true">
-          <span><i class="legend-dot" style="--dot:#8f79c6"></i>Pad</span>
-          <span><i class="legend-dot" style="--dot:#2f6c91"></i>Bass</span>
-          <span><i class="legend-dot" style="--dot:#2f7a63"></i>Arp</span>
-          <span><i class="legend-dot" style="--dot:#a24e32"></i>Melody</span>
-          <span id="legend-vocals" hidden><i class="legend-dot" style="--dot:#9b5f9e"></i>Vocals</span>
-          <span><i class="legend-dot" style="--dot:#a86b1f"></i>Drums</span>
-        </div>
-      </section>
-
-      <section class="panel mixer-card" aria-labelledby="mixer-title">
-        <header class="panel-head">
-          <div>
-            <p class="eyebrow">Balance</p>
-            <h2 id="mixer-title">Mixer</h2>
+          <div class="melody-stage" id="melody-stage" hidden>
+            <p class="melody-status" id="melody-status">Tap a note, then Higher or Lower</p>
+            <div class="melody-editor" id="melody-editor" aria-label="Melody notes"></div>
+            <div class="melody-controls">
+              <span class="melody-selected" id="melody-selected">Pick a note</span>
+              <div class="melody-actions">
+                <button class="button button-quiet" type="button" id="melody-higher">↑ Higher</button>
+                <button class="button button-quiet" type="button" id="melody-lower">↓ Lower</button>
+                <button class="button button-quiet" type="button" id="melody-new">New melody</button>
+                <button class="button button-quiet" type="button" id="melody-reset" disabled>Reset</button>
+              </div>
+            </div>
           </div>
-          <span class="chip chip-quiet">Live</span>
-        </header>
-        <div class="mixer-list" id="mixer-list"></div>
-        <p class="panel-note">Solo one part to hear how the arrangement fits together, or mute a lane while the loop plays.</p>
-      </section>
 
-      <section class="panel export-card" aria-labelledby="export-title">
-        <header class="panel-head">
-          <div>
-            <p class="eyebrow">Take it with you</p>
-            <h2 id="export-title">Export</h2>
+          <div class="step-nav">
+            <button class="button button-quiet" type="button" data-go-step="words">← Words</button>
+            <button class="button button-solid" type="button" data-next-step="play">Next: play &amp; share →</button>
           </div>
-        </header>
-        <p class="panel-lede">Rendered offline from the same graph you hear — no recording, no upload.</p>
-        <div class="export-actions">
-          <button class="button button-solid" type="button" id="export-wav">Download WAV</button>
-          <button class="button button-quiet" type="button" id="export-midi">Download MIDI</button>
-        </div>
-        <p class="status-line" id="export-status" aria-live="polite">Ready when you are.</p>
-        <ul class="export-notes">
-          <li><strong>WAV</strong> · 16-bit stereo, 44.1 kHz, with a short tail</li>
-          <li><strong>MIDI</strong> · 5 tracks, or 6 with vocals; drums on channel 10</li>
-          <li><strong>Private</strong> · everything stays in this browser</li>
-        </ul>
-      </section>
+        </section>
+
+        <section class="panel step-panel" data-step-panel="play" aria-labelledby="step-play-title" hidden>
+          <header class="panel-head">
+            <div>
+              <p class="eyebrow">Step 4 · Play</p>
+              <h2 id="step-play-title">Play &amp; share</h2>
+            </div>
+            <span class="chip chip-quiet">Ready when you are</span>
+          </header>
+          <p class="panel-lede">Press play in the player, nudge the mixer, then take your song home as a WAV or MIDI file.</p>
+
+          <section class="panel export-card" aria-labelledby="export-title">
+            <header class="panel-head">
+              <div>
+                <p class="eyebrow">Take it with you</p>
+                <h2 id="export-title">Export</h2>
+              </div>
+            </header>
+            <p class="panel-lede">Rendered offline from the same graph you hear — no recording, no upload.</p>
+            <div class="export-actions">
+              <button class="button button-solid" type="button" id="export-wav">Download WAV</button>
+              <button class="button button-quiet" type="button" id="export-midi">Download MIDI</button>
+            </div>
+            <p class="status-line" id="export-status" aria-live="polite">Ready when you are.</p>
+            <ul class="export-notes">
+              <li><strong>WAV</strong> · 16-bit stereo, 44.1 kHz, with a short tail</li>
+              <li><strong>MIDI</strong> · 5 tracks, or 6 with vocals; drums on channel 10</li>
+              <li><strong>Private</strong> · everything stays in this browser</li>
+            </ul>
+          </section>
+
+          <details class="advanced more-magic" data-more-magic>
+            <summary>More magic · key, tempo, seed &amp; sharing</summary>
+            <div class="advanced-body">
+              <div class="control-grid">
+                <label class="field" for="key-select">
+                  <span class="field-label">Key</span>
+                  <select id="key-select"></select>
+                </label>
+                <label class="field" for="scale-select">
+                  <span class="field-label">Scale</span>
+                  <select id="scale-select"></select>
+                </label>
+                <label class="field field-range" for="tempo-range">
+                  <span class="field-label">Tempo <output id="tempo-output" for="tempo-range">76 BPM</output></span>
+                  <input id="tempo-range" type="range" min="40" max="180" step="1" value="76">
+                </label>
+                <label class="field" for="bars-select">
+                  <span class="field-label">Length</span>
+                  <select id="bars-select"></select>
+                </label>
+              </div>
+              <label class="field" for="seed-input">
+                <span class="field-label">Seed <span class="field-hint">optional — same seed, same notes</span></span>
+                <input id="seed-input" type="text" maxlength="80" placeholder="leave empty to use the prompt" autocomplete="off" spellcheck="false">
+              </label>
+              <p class="seed-hint">Effective seed: <code id="seed-hint">softwave</code></p>
+              <button class="button button-quiet" type="button" id="share-btn">Copy share link</button>
+            </div>
+          </details>
+
+          <div class="step-nav">
+            <button class="button button-quiet" type="button" data-go-step="melody">← Melody</button>
+            <span class="step-nav-note">Everything stays on this device.</span>
+          </div>
+        </section>
       </div>
+
+      <aside class="studio-side">
+        <section class="panel player-card" aria-labelledby="player-title">
+          <header class="track-head">
+            <div class="track-copy">
+              <p class="eyebrow" id="track-eyebrow">Lo-fi</p>
+              <h2 id="track-title" tabindex="-1">Softwave sketch</h2>
+              <p class="track-meta" id="track-meta">Loading the studio…</p>
+            </div>
+            <div class="tag-list" id="track-tags"></div>
+          </header>
+
+          <div class="transport">
+            <button class="play-button" type="button" id="play-btn" aria-label="Play">
+              <span class="play-icon" id="play-icon" aria-hidden="true">▶</span>
+              <span id="play-label">Play</span>
+            </button>
+            <button class="icon-button" type="button" id="stop-btn" aria-label="Stop" title="Stop">■</button>
+            <button class="icon-button loop-button" type="button" id="loop-btn" aria-label="Loop" aria-pressed="true" title="Loop">⟲</button>
+            <div class="seek">
+              <span class="time" id="time-current">0:00</span>
+              <input id="seek-range" type="range" min="0" max="1" step="0.01" value="0" aria-label="Playback position">
+              <span class="time" id="time-total">0:00</span>
+            </div>
+            <label class="volume" for="master-range">
+              <span>Vol</span>
+              <input id="master-range" type="range" min="0" max="100" step="1" value="85" aria-label="Master volume">
+              <output id="master-output" for="master-range">85%</output>
+            </label>
+          </div>
+
+          <div class="canvas-wrap">
+            <canvas id="arrangement-canvas" aria-label="Arrangement timeline with instrument lanes"></canvas>
+            <p class="canvas-hint" id="canvas-hint">Space to play · the timeline updates as it loops</p>
+          </div>
+
+          <div class="legend" aria-hidden="true">
+            <span><i class="legend-dot" style="--dot:#8f79c6"></i>Pad</span>
+            <span><i class="legend-dot" style="--dot:#2f6c91"></i>Bass</span>
+            <span><i class="legend-dot" style="--dot:#2f7a63"></i>Arp</span>
+            <span><i class="legend-dot" style="--dot:#a24e32"></i>Melody</span>
+            <span id="legend-vocals" hidden><i class="legend-dot" style="--dot:#9b5f9e"></i>Vocals</span>
+            <span><i class="legend-dot" style="--dot:#a86b1f"></i>Drums</span>
+          </div>
+        </section>
+
+        <section class="panel mixer-card" aria-labelledby="mixer-title">
+          <header class="panel-head">
+            <div>
+              <p class="eyebrow">Balance</p>
+              <h2 id="mixer-title">Mixer</h2>
+            </div>
+            <span class="chip chip-quiet">Live</span>
+          </header>
+          <div class="mixer-list" id="mixer-list"></div>
+          <p class="panel-note">Solo one part to hear how the arrangement fits together, or mute a lane while the loop plays.</p>
+        </section>
+      </aside>
     </section>
 
     <section class="how" aria-labelledby="how-title">
@@ -341,7 +444,7 @@
       <dl class="shortcut-grid">
         <div><dt>Space</dt><dd>Play / pause</dd></div>
         <div><dt>G</dt><dd>Generate from the prompt</dd></div>
-        <div><dt>R</dt><dd>Reroll the variation</dd></div>
+        <div><dt>R</dt><dd>Surprise me / reroll</dd></div>
         <div><dt>L</dt><dd>Toggle looping</dd></div>
         <div><dt>W</dt><dd>Render a WAV</dd></div>
         <div><dt>M</dt><dd>Download MIDI</dd></div>

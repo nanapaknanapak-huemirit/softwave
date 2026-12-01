@@ -36,7 +36,9 @@ import {
 import { NOTE_NAMES, $, clamp, downloadBlob, formatBars, formatTime, slugify } from "./util.js";
 import { VOICE_LABELS } from "./voice.js";
 import {
+  celebrate,
   drawArrangement,
+  renderMelodyEditor,
   renderMixer,
   renderPresets,
   renderRhymeChips,
@@ -110,7 +112,21 @@ const els = {
   closeHelp: $("#close-help"),
   install: $("#install-btn"),
   toast: $("#toast-stack"),
-  live: $("#live-region")
+  live: $("#live-region"),
+  melodyEditor: $("#melody-editor"),
+  melodyEmpty: $("#melody-empty"),
+  melodyStage: $("#melody-stage"),
+  melodyStatus: $("#melody-status"),
+  melodySelected: $("#melody-selected"),
+  melodyLower: $("#melody-lower"),
+  melodyHigher: $("#melody-higher"),
+  melodyReset: $("#melody-reset"),
+  melodyNew: $("#melody-new"),
+  stepButtons: document.querySelectorAll("[data-go-step]"),
+  stepPanels: document.querySelectorAll("[data-step-panel]"),
+  nextButtons: document.querySelectorAll("[data-next-step]"),
+  voiceChoices: document.querySelectorAll("[data-voice-choice]"),
+  moreToggle: document.querySelector("[data-more-magic]")
 };
 
 const transport = new Transport();
@@ -131,6 +147,155 @@ let draft = createDraft();
 let drafts = loadDrafts();
 let selectedDraftId = "";
 let rawMode = false;
+let currentStep = "vibe";
+let selectedMelodyIndex = 0;
+
+const STEP_LABELS = {
+  vibe: "Pick a vibe",
+  words: "Write your words",
+  melody: "Shape the melody",
+  play: "Play your song"
+};
+
+function setStep(step, options = {}) {
+  const target = STEP_LABELS[step] ? step : "vibe";
+  currentStep = target;
+  for (const panel of els.stepPanels) {
+    panel.hidden = panel.dataset.stepPanel !== target;
+  }
+  for (const button of els.stepButtons) {
+    const active = button.dataset.goStep === target;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-current", active ? "step" : "false");
+  }
+  if (target === "melody" || target === "play") {
+    syncMelodyEditor();
+    dirty = true;
+  }
+  if (target === "play") {
+    updateTransport();
+    dirty = true;
+  }
+  if (options.focus) {
+    const panel = document.querySelector(`[data-step-panel="${target}"]`);
+    panel?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+}
+
+function hasMelodyEdits() {
+  return Array.isArray(settings.melodyEdits) && settings.melodyEdits.some((value) => value);
+}
+
+function clearMelodyEdits() {
+  if (!hasMelodyEdits()) return;
+  settings = normalizeSettings({ ...settings, melodyEdits: [] });
+  selectedMelodyIndex = 0;
+  saveSettings(settings);
+}
+
+function selectedMelodyNote() {
+  const notes = arrangement?.parts?.melody || [];
+  if (!notes.length) return null;
+  return (
+    notes.find(
+      (note, index) =>
+        (Number.isInteger(note.melodyIndex) ? note.melodyIndex : index) === selectedMelodyIndex
+    ) || notes[0]
+  );
+}
+
+function syncMelodyEditor() {
+  if (!els.melodyEditor) return;
+  const notes = arrangement?.parts?.melody || [];
+  const lyricsReady = arrangement?.mode === "lyrics" && notes.length > 0;
+  if (els.melodyEmpty) els.melodyEmpty.hidden = lyricsReady;
+  if (els.melodyStage) els.melodyStage.hidden = !lyricsReady;
+  if (!lyricsReady) {
+    els.melodyEditor.textContent = "";
+    if (els.melodySelected) els.melodySelected.textContent = "No melody yet";
+    if (els.melodyStatus) {
+      els.melodyStatus.textContent = settings.lyrics.trim()
+        ? "Pick a voice or regenerate to hear these words."
+        : "Write a line of lyrics first, then come back here.";
+    }
+    return;
+  }
+  if (!notes.some((note, index) => (Number.isInteger(note.melodyIndex) ? note.melodyIndex : index) === selectedMelodyIndex)) {
+    selectedMelodyIndex = Number.isInteger(notes[0].melodyIndex) ? notes[0].melodyIndex : 0;
+  }
+  const edited = hasMelodyEdits();
+  renderMelodyEditor(els.melodyEditor, arrangement, selectedMelodyIndex, (index) => {
+    selectedMelodyIndex = index;
+    syncMelodyEditor();
+  });
+  const note = selectedMelodyNote();
+  if (els.melodySelected) {
+    els.melodySelected.textContent = note
+      ? `${note.syllable || note.vowel || "la"} · ${noteName(note.midi)}`
+      : "Pick a note";
+  }
+  if (els.melodyStatus) {
+    els.melodyStatus.textContent = `${notes.length} note${notes.length === 1 ? "" : "s"}${
+      edited ? " · your melody" : " · generated from your words"
+    } · tap a note, then Higher or Lower`;
+  }
+  if (els.melodyReset) els.melodyReset.disabled = !edited;
+}
+
+function noteName(midi) {
+  const names = NOTE_NAMES;
+  const value = Math.round(Number(midi) || 60);
+  return `${names[((value % 12) + 12) % 12]}${Math.floor(value / 12) - 1}`;
+}
+
+function nudgeSelectedNote(delta) {
+  const note = selectedMelodyNote();
+  if (!note) {
+    showToast(els.toast, "Write some lyrics first so there is a melody to shape.", "info");
+    setStep("words", { focus: true });
+    return;
+  }
+  const edits = Array.isArray(settings.melodyEdits) ? [...settings.melodyEdits] : [];
+  const index = Number.isInteger(note.melodyIndex) ? note.melodyIndex : selectedMelodyIndex;
+  while (edits.length <= index) edits.push(0);
+  const next = clamp((Number(edits[index]) || 0) + delta, -12, 12);
+  if (next === edits[index]) {
+    showToast(els.toast, "That note is already as high or low as it can go.", "info");
+    return;
+  }
+  edits[index] = next;
+  settings = normalizeSettings({ ...settings, melodyEdits: edits });
+  saveSettings(settings);
+  generate({ autoplay: transport.playing, announce: false }).then(() => {
+    syncMelodyEditor();
+  });
+}
+
+function resetMelody() {
+  if (!hasMelodyEdits()) return;
+  clearMelodyEdits();
+  generate({ autoplay: transport.playing, announce: false });
+  showToast(els.toast, "Melody reset to the generated version.", "success");
+}
+
+function newMelody() {
+  captureForm();
+  clearMelodyEdits();
+  settings = normalizeSettings({ ...settings, variation: (settings.variation + 1) % 1000 });
+  syncControls();
+  generate({ autoplay: transport.playing, announce: false }).then(() => {
+    syncMelodyEditor();
+    showToast(els.toast, "A fresh melody grew from your words.", "success");
+  });
+}
+
+function syncVoiceChoices() {
+  for (const choice of els.voiceChoices) {
+    const active = choice.dataset.voiceChoice === settings.voice;
+    choice.classList.toggle("is-active", active);
+    choice.setAttribute("aria-pressed", String(active));
+  }
+}
 
 function debounceWithTimer(callback, wait, getTimer, setTimer) {
   return (...args) => {
@@ -183,6 +348,11 @@ const persistPrompt = debounceWithTimer(
 const commitLyrics = debounceWithTimer(
   () => {
     captureForm();
+    if (els.lyrics?.value.trim() && settings.mode !== "lyrics") {
+      settings = applyGuideAutoMute(normalizeSettings({ ...settings, mode: "lyrics" }));
+      updateModeControls();
+    }
+    clearMelodyEdits();
     if (!guideOverride) settings = applyGuideAutoMute(settings);
     generate({ autoplay: transport.playing });
   },
@@ -265,6 +435,7 @@ function updateVoiceUI() {
     els.choirSize.value = String(settings.choirSize);
     els.choirSize.disabled = voice !== "choir";
   }
+  syncVoiceChoices();
 }
 
 function updateModeControls() {
@@ -278,8 +449,8 @@ function updateModeControls() {
 
 function updateLyricsUI(meta = null) {
   const lyricsMode = settings.mode === "lyrics";
-  if (els.lyricsField) els.lyricsField.hidden = !lyricsMode;
-  if (els.lyricsHint) els.lyricsHint.hidden = !lyricsMode;
+  if (els.lyricsField) els.lyricsField.hidden = false;
+  if (els.lyricsHint) els.lyricsHint.hidden = false;
   if (els.lyricsNote) {
     els.lyricsNote.hidden = !lyricsMode;
     els.lyricsNote.textContent =
@@ -287,7 +458,7 @@ function updateLyricsUI(meta = null) {
         ? "Original melody generated on-device from your lyrics and seed. Nothing is looked up or sampled."
         : "Formant vocals sing the vowels of each syllable on-device. The melody guide is muted automatically so the vocal leads — unmute Melody in the mixer to hear both.";
   }
-  if (!lyricsMode || !els.lyrics) return;
+  if (!els.lyrics) return;
   const summary = lyricSummary(els.lyrics.value);
   let text = `${summary.text} · original melody guide`;
   if (meta) {
@@ -611,6 +782,7 @@ async function generate({ autoplay = false, announce = true } = {}) {
   settings.mix = next.mix;
   arrangement = next;
   updateTrack();
+  if (currentStep === "melody" || currentStep === "play") syncMelodyEditor();
   refreshMixer();
   setStatus("Ready when you are.");
   dirty = true;
@@ -676,6 +848,7 @@ async function togglePlay() {
   } else {
     try {
       await transport.play();
+      if (currentStep === "play") celebrate();
     } catch (error) {
       console.error(error);
       showToast(els.toast, "Audio could not start in this browser.", "error");
@@ -744,6 +917,7 @@ async function exportWav() {
     const size = (blob.size / (1024 * 1024)).toFixed(1);
     setStatus(`WAV ready · ${formatTime(buffer.duration)} · ${size} MB`, "ok");
     showToast(els.toast, `Downloaded ${name}`, "success");
+    celebrate();
     els.live.textContent = "WAV export finished.";
   } catch (error) {
     console.error("WAV export failed:", error);
@@ -853,6 +1027,25 @@ function bindEvents() {
   els.reroll.addEventListener("click", reroll);
   renderPresets(els.presets, settings.presetId, selectPreset);
   bindSongwriter();
+
+  for (const button of els.stepButtons) {
+    button.addEventListener("click", () => setStep(button.dataset.goStep, { focus: true }));
+  }
+  for (const button of els.nextButtons) {
+    button.addEventListener("click", () => setStep(button.dataset.nextStep, { focus: true }));
+  }
+  for (const choice of els.voiceChoices) {
+    choice.addEventListener("click", () => {
+      if (!els.voice) return;
+      els.voice.value = choice.dataset.voiceChoice;
+      els.voice.dispatchEvent(new Event("change"));
+    });
+  }
+  els.melodyHigher?.addEventListener("click", () => nudgeSelectedNote(1));
+  els.melodyLower?.addEventListener("click", () => nudgeSelectedNote(-1));
+  els.melodyReset?.addEventListener("click", resetMelody);
+  els.melodyNew?.addEventListener("click", newMelody);
+  setStep(currentStep);
 
   els.key.addEventListener("change", () => {
     captureForm();

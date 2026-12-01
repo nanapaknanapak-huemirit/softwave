@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import {
   PART_ORDER,
+  applyMelodyEdits,
   buildArrangement,
   countNotes,
   flatten,
@@ -181,4 +182,43 @@ test("preset and key overrides are respected", () => {
   assert.equal(arrangement.keyName, "A");
   assert.equal(arrangement.tempo, 140);
   assert.ok(arrangement.parts.arp.length > arrangement.parts.melody.length);
+});
+
+test("applyMelodyEdits moves notes by scale steps inside the range", () => {
+  const notes = [
+    { part: "melody", midi: 60, mel: 1 },
+    { part: "melody", midi: 64, mel: 2 }
+  ];
+  const up = applyMelodyEdits(notes, [1, -1], 60, "major", 55, 88);
+  assert.equal(up[0].midi, 62);
+  assert.equal(up[1].midi, 62);
+  assert.equal(up[0].mel, 1);
+
+  const clamped = applyMelodyEdits([{ midi: 60 }], [99], 60, "major", 55, 88);
+  assert.ok(clamped[0].midi >= 55 && clamped[0].midi <= 88);
+
+  assert.deepEqual(applyMelodyEdits(notes, [], 60, "major"), notes);
+  assert.deepEqual(applyMelodyEdits([], [1], 60, "major"), []);
+  assert.equal(applyMelodyEdits(notes, [0, 0], 60, "major")[0].midi, 60);
+});
+
+test("melody edits apply to a lyrics arrangement and mirror to vocals", () => {
+  const options = { ...OPTIONS, bars: 16, mode: "lyrics", lyrics: "one two three\nfour five six" };
+  const base = buildArrangement(options);
+  assert.ok(base.parts.melody.length > 0);
+  assert.equal(base.lyricsMeta.edited, undefined);
+
+  const edits = [];
+  edits[0] = 1;
+  const edited = buildArrangement({ ...options, melodyEdits: edits });
+  assert.notDeepEqual(edited.parts.melody, base.parts.melody);
+  assert.equal(edited.lyricsMeta.edited, true);
+  assert.notEqual(edited.lyricsMeta.fingerprint, base.lyricsMeta.fingerprint);
+  assert.deepEqual(
+    edited.parts.vocals.map((note) => note.midi),
+    edited.parts.melody.map((note) => note.midi)
+  );
+
+  const untouched = buildArrangement({ ...options, melodyEdits: [0] });
+  assert.deepEqual(untouched.parts.melody, base.parts.melody);
 });

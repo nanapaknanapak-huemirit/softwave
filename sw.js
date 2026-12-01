@@ -1,4 +1,4 @@
-const CACHE = "softwave-shell-v6";
+const CACHE = "softwave-shell-v7";
 const SHELL = [
   "./",
   "index.html",
@@ -6,6 +6,7 @@ const SHELL = [
   "assets/favicon.svg",
   "assets/css/theme.css",
   "assets/css/studio.css",
+  "assets/css/song-garden.css",
   "assets/icons/icon-192.png",
   "assets/icons/icon-512.png",
   "assets/icons/icon-maskable-512.png",

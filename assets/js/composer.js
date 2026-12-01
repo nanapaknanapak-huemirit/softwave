@@ -5,7 +5,8 @@ import {
   chordMidi,
   chordPitchClasses,
   fitVoicing,
-  scaleDegree
+  scaleDegree,
+  stepScalePitch
 } from "./theory.js";
 import { NOTE_NAMES, clamp } from "./util.js";
 import { getPreset, makeTitle } from "./presets.js";
@@ -34,6 +35,20 @@ export const PART_COLORS = {
 
 export function activeParts(arrangement) {
   return PART_ORDER.filter((part) => part !== "vocals" || arrangement?.mode === "lyrics");
+}
+
+export function applyMelodyEdits(notes, edits, rootMidi, scaleName, low = 55, high = 88) {
+  if (!Array.isArray(notes) || !notes.length) return [];
+  if (!Array.isArray(edits) || !edits.length) return notes;
+  return notes.map((note, index) => {
+    const editIndex = Number.isInteger(note.melodyIndex) ? note.melodyIndex : index;
+    const steps = Math.round(Number(edits[editIndex]) || 0);
+    if (!steps) return note;
+    return {
+      ...note,
+      midi: stepScalePitch(note.midi, rootMidi, scaleName, steps, low, high)
+    };
+  });
 }
 
 const DRUM_TYPES = ["kick", "snare", "hat", "clap", "perc", "tom", "crash"];
@@ -126,7 +141,8 @@ export function buildArrangement(options = {}) {
     voice = "female",
     voiceVibrato = 0.35,
     voiceBreath = 0.3,
-    choirSize = 4
+    choirSize = 4,
+    melodyEdits = []
   } = options;
 
   const preset = getPreset(presetId);
@@ -179,6 +195,19 @@ export function buildArrangement(options = {}) {
   } else {
     composeMelody(parts.melody, sections, preset, keyFinal, scaleFinal, beatsPerBar, chordAt, rng.fork("melody"));
   }
+
+  const editList = Array.isArray(melodyEdits) ? melodyEdits : [];
+  if (lyricsMode && editList.some((value) => Math.round(Number(value) || 0) !== 0)) {
+    parts.melody = applyMelodyEdits(parts.melody, editList, keyFinal, scaleFinal);
+    if (lyricsResult) {
+      lyricsResult = {
+        ...lyricsResult,
+        edited: true,
+        fingerprint: melodyFingerprint(seed, lyricsText, parts.melody)
+      };
+    }
+  }
+
   composeDrums(parts.drums, sections, preset, beatsPerBar, rng.fork("drums"));
 
   if (lyricsMode && voiceSettings.voice !== "none") {
@@ -205,6 +234,7 @@ export function buildArrangement(options = {}) {
     lyricsMeta: lyricsResult,
     voice: voiceSettings,
     melodyOriginal: lyricsMode,
+    melodyEdits: editList.map((value) => Math.round(Number(value) || 0)),
     presetId: preset.id,
     presetName: preset.name,
     preset,
@@ -447,6 +477,7 @@ function composeLyricMelody(part, sections, preset, key, scale, beatsPerBar, cho
       );
       part.push({
         part: "melody",
+        melodyIndex: part.length,
         beat: slot.startBar * beatsPerBar + note.beat,
         dur: Math.max(0.15, note.dur * preset.melody.gate),
         midi,

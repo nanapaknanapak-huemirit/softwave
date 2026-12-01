@@ -9,7 +9,8 @@ import {
   nearestScalePitch,
   pitchClass,
   scaleDegree,
-  scaleStepForPitch
+  scaleStepForPitch,
+  stepScalePitch
 } from "../assets/js/theory.js";
 
 test("scales are seven-note sets starting at zero", () => {
@@ -56,4 +57,18 @@ test("chordPitchClasses returns a set of pitch classes", () => {
   assert.ok(classes.has(7));
   assert.ok(classes.has(11));
   assert.ok(!classes.has(2));
+});
+
+test("stepScalePitch walks the scale and clamps to the playable range", () => {
+  assert.equal(stepScalePitch(60, 60, "major", 0), 60);
+  assert.equal(stepScalePitch(60, 60, "major", 1), 62);
+  assert.equal(stepScalePitch(60, 60, "major", 2), 64);
+  assert.equal(stepScalePitch(64, 60, "major", -1), 62);
+  assert.equal(stepScalePitch(60, 60, "major", 7), 72);
+
+  for (let steps = -24; steps <= 24; steps += 1) {
+    const pitch = stepScalePitch(60, 60, "major", steps, 55, 88);
+    assert.ok(pitch >= 55 && pitch <= 88, `steps ${steps} -> ${pitch}`);
+    assert.ok(stepScalePitch(60, 60, "major", steps) >= 0);
+  }
 });

@@ -79,10 +79,33 @@ export function nearestScalePitch(midi, rootMidi, scaleName) {
   return best;
 }
 
+export function stepScalePitch(midi, rootMidi, scaleName, steps, low = 55, high = 88) {
+  const scale = SCALES[scaleName] || SCALES.major;
+  const distance = Math.round(Number(steps) || 0);
+  if (!distance) return clamp(Math.round(midi), low, high);
+  const pitches = [];
+  for (let octave = -2; octave <= 8; octave += 1) {
+    for (const step of scale) pitches.push(rootMidi + octave * 12 + step);
+  }
+  pitches.sort((a, b) => a - b);
+  let best = 0;
+  let bestDistance = Infinity;
+  for (let index = 0; index < pitches.length; index += 1) {
+    const gap = Math.abs(pitches[index] - midi);
+    if (gap < bestDistance) {
+      best = index;
+      bestDistance = gap;
+    }
+  }
+  let target = clamp(best + distance, 0, pitches.length - 1);
+  while (pitches[target] < low && target + scale.length < pitches.length) target += scale.length;
+  while (pitches[target] > high && target - scale.length >= 0) target -= scale.length;
+  return clamp(pitches[target], low, high);
+}
+
 export function pitchClass(midi) {
   return ((Math.round(midi) % 12) + 12) % 12;
 }
-
 export function chordPitchClasses(rootMidi, scaleName, degree, size = 4) {
   return new Set(chordMidi(rootMidi, scaleName, degree, size).map(pitchClass));
 }
