@@ -45,8 +45,6 @@ const required = [
   "assets/js/app.js",
   "assets/js/lyrics.js",
   "assets/js/voice.js",
-  "assets/js/rhymes.js",
-  "assets/js/songwriter.js",
   "assets/js/state.js",
   "assets/js/ui.js",
   "assets/icons/icon-192.png",

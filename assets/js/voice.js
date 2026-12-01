@@ -12,7 +12,7 @@ export const VOICE_LABELS = {
 export const VOWEL_KEYS = ["a", "e", "i", "o", "u", "schwa"];
 
 export const DEFAULT_VOICE = Object.freeze({
-  voice: "female",
+  voice: "none",
   vibrato: 0.35,
   breath: 0.3,
   choirSize: 4

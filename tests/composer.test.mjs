@@ -98,8 +98,13 @@ test("lyrics mode writes an original, deterministic guide melody", () => {
     ...OPTIONS,
     bars: 16,
     mode: "lyrics",
-    lyrics
+    lyrics,
+    voice: "female"
   };
+  const quiet = buildArrangement({ ...options, voice: "none" });
+  assert.equal(quiet.voice.voice, "none");
+  assert.equal(quiet.parts.vocals.length, 0);
+
   const a = buildArrangement(options);
   const b = buildArrangement(options);
   assert.equal(a.mode, "lyrics");
@@ -203,7 +208,13 @@ test("applyMelodyEdits moves notes by scale steps inside the range", () => {
 });
 
 test("melody edits apply to a lyrics arrangement and mirror to vocals", () => {
-  const options = { ...OPTIONS, bars: 16, mode: "lyrics", lyrics: "one two three\nfour five six" };
+  const options = {
+    ...OPTIONS,
+    bars: 16,
+    mode: "lyrics",
+    lyrics: "one two three\nfour five six",
+    voice: "female"
+  };
   const base = buildArrangement(options);
   assert.ok(base.parts.melody.length > 0);
   assert.equal(base.lyricsMeta.edited, undefined);

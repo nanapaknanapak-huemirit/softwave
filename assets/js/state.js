@@ -19,7 +19,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   seed: "",
   loop: true,
   master: 0.85,
-  voice: "female",
+  voice: "none",
   voiceVibrato: 0.35,
   voiceBreath: 0.3,
   choirSize: 4,
@@ -132,7 +132,7 @@ export function normalizeSettings(raw = {}) {
   const variation = clamp(Math.round(toNumber(source.variation, 0)), 0, 9999);
   const master = clamp(toNumber(source.master, DEFAULT_SETTINGS.master), 0, 1);
   const voiceSettings = normalizeVoiceSettings({
-    voice: source.voice,
+    voice: source.voice ?? DEFAULT_SETTINGS.voice,
     vibrato: source.voiceVibrato,
     breath: source.voiceBreath,
     choirSize: source.choirSize
@@ -151,7 +151,7 @@ export function normalizeSettings(raw = {}) {
     seed: String(source.seed ?? "").slice(0, 80),
     loop: source.loop === undefined ? true : Boolean(source.loop),
     master,
-    voice: VOICE_IDS.includes(voiceSettings.voice) ? voiceSettings.voice : "female",
+    voice: VOICE_IDS.includes(voiceSettings.voice) ? voiceSettings.voice : DEFAULT_SETTINGS.voice,
     voiceVibrato: voiceSettings.vibrato,
     voiceBreath: voiceSettings.breath,
     choirSize: voiceSettings.choirSize,
@@ -237,50 +237,6 @@ export function saveSettings(settings, store) {
   if (!target) return false;
   try {
     target.setItem(STORAGE_KEY, JSON.stringify(normalizeSettings(settings)));
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-export const DRAFTS_KEY = "softwave:lyrics-drafts:v1";
-const MAX_DRAFTS = 50;
-
-export function normalizeDraft(raw) {
-  if (!raw || typeof raw !== "object") return null;
-  const text = String(raw.text ?? "").slice(0, 2000);
-  if (!text.trim()) return null;
-  const name = String(raw.name ?? "Draft").trim().slice(0, 60) || "Draft";
-  const id =
-    String(raw.id ?? "").trim() ||
-    `draft-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
-  const updatedAt = Number.isFinite(Number(raw.updatedAt)) ? Number(raw.updatedAt) : Date.now();
-  return { id, name, text, updatedAt };
-}
-
-export function loadDrafts(store) {
-  const target = getStore(store);
-  if (!target) return [];
-  try {
-    const raw = target.getItem(DRAFTS_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.map(normalizeDraft).filter(Boolean).slice(0, MAX_DRAFTS);
-  } catch {
-    return [];
-  }
-}
-
-export function saveDrafts(drafts, store) {
-  const target = getStore(store);
-  if (!target) return false;
-  try {
-    const clean = (Array.isArray(drafts) ? drafts : [])
-      .map(normalizeDraft)
-      .filter(Boolean)
-      .slice(0, MAX_DRAFTS);
-    target.setItem(DRAFTS_KEY, JSON.stringify(clean));
     return true;
   } catch {
     return false;

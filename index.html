@@ -146,11 +146,12 @@
         <section class="panel step-panel" data-step-panel="words" aria-labelledby="step-words-title" hidden>
           <header class="panel-head">
             <div>
-              <p class="eyebrow">Step 2 · Words</p>
-              <h2 id="step-words-title">Write your words</h2>
+              <p class="eyebrow">Step 2 · Song text</p>
+              <h2 id="step-words-title">Write your song</h2>
             </div>
             <span class="chip chip-quiet">Syllables power the melody</span>
           </header>
+          <p class="panel-lede">Write the whole song in one place. One line becomes one lyric line; leave a blank line between verses and choruses.</p>
 
           <div class="field-block">
             <span class="field-label">Sing with</span>
@@ -202,30 +203,11 @@
             <p class="voice-hint" id="voice-hint">Pick a voice to switch to Lyrics melody and sing your text.</p>
           </div>
 
-          <div class="field" id="lyrics-field">
-            <div class="songwriter-toolbar">
-              <span class="field-label">Songwriter <span class="field-hint">compose your own lyrics · stays on this device</span></span>
-              <div class="songwriter-actions">
-                <select id="draft-select" aria-label="Saved lyric drafts"></select>
-                <button class="song-action" type="button" id="draft-save">Save draft</button>
-                <button class="song-action" type="button" id="draft-delete">Delete</button>
-                <button class="song-action" type="button" id="raw-toggle" aria-pressed="false">Raw text</button>
-              </div>
-            </div>
-            <div class="songwriter" id="songwriter" aria-label="Lyric songwriter"></div>
-            <div class="songwriter-add">
-              <span>Add section</span>
-              <button class="song-action" type="button" data-add-section="verse">+ Verse</button>
-              <button class="song-action" type="button" data-add-section="chorus">+ Chorus</button>
-              <button class="song-action" type="button" data-add-section="bridge">+ Bridge</button>
-              <button class="song-action" type="button" data-add-section="outro">+ Outro</button>
-            </div>
-            <label class="field field-raw" for="lyrics-input" id="lyrics-raw" hidden>
-              <span class="field-label">Raw lyrics <span class="field-hint">paste or edit as plain text</span></span>
-              <textarea id="lyrics-input" rows="6" maxlength="2000" placeholder="Write or paste one lyric line per row…" spellcheck="false"></textarea>
-            </label>
-          </div>
-          <p class="lyrics-hint" id="lyrics-hint">0 lines · 0 syllables</p>
+          <label class="field field-song-text" for="lyrics-input" id="lyrics-field">
+            <span class="field-label">Song text <span class="field-hint">one line per lyric line · blank line between sections</span></span>
+            <textarea id="lyrics-input" rows="12" maxlength="2000" placeholder="[Verse]&#10;Write the first line here&#10;Then another line&#10;&#10;[Chorus]&#10;This becomes the next section" spellcheck="false" aria-describedby="lyrics-hint"></textarea>
+          </label>
+          <p class="lyrics-hint" id="lyrics-hint" aria-live="polite">0 lines · 0 syllables · 0 sections</p>
           <p class="lyrics-note" id="lyrics-note" hidden>Formant vocals sing the vowels of each syllable on-device. Word diction is approximate; no samples, voice cloning or network calls.</p>
 
           <div class="step-nav">
@@ -246,7 +228,7 @@
 
           <div class="melody-empty" id="melody-empty">
             <span aria-hidden="true">🎵</span>
-            <p>Write a line of lyrics and pick a voice to grow a melody here.</p>
+            <p>Write a line of lyrics to grow a melody here.</p>
           </div>
 
           <div class="melody-stage" id="melody-stage" hidden>

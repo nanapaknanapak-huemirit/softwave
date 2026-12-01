@@ -27,7 +27,7 @@ test("normalizeVoiceSettings repairs types and clamps controls", () => {
   assert.equal(settings.vibrato, 1);
   assert.equal(settings.breath, 0);
   assert.equal(settings.choirSize, 5);
-  assert.equal(normalizeVoiceSettings({ voice: "robot" }).voice, "female");
+  assert.equal(normalizeVoiceSettings({ voice: "robot" }).voice, "none");
   for (const id of VOICE_IDS) {
     assert.equal(normalizeVoiceSettings({ voice: id }).voice, id);
   }

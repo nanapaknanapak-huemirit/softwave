@@ -46,6 +46,23 @@ test("analyzeLyrics keeps stanzas and totals", () => {
   assert.equal(analysis.lines[2].stanza, 1);
 });
 
+test("analyzeLyrics ignores bracket section labels", () => {
+  const text = [
+    "[Verse]",
+    "Hello world",
+    "Second line here",
+    "",
+    "[Chorus 2]",
+    "Third line"
+  ].join("\r\n");
+  const analysis = analyzeLyrics(text);
+  assert.equal(analysis.lineCount, 3);
+  assert.equal(analysis.stanzaCount, 2);
+  assert.equal(analysis.lines[0].text, "Hello world");
+  assert.equal(analysis.lines[2].text, "Third line");
+  assert.equal(analysis.lines[2].stanza, 1);
+});
+
 test("planLyricPhrases fits lines into the available bars", () => {
   const lines = analyzeLyrics("one line\ntwo line\nthree line\nfour line").lines;
   const roomy = planLyricPhrases(lines, 8);

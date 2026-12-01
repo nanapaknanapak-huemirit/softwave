@@ -59,6 +59,10 @@ export function analyzeLyrics(input) {
 
   for (const raw of rawLines) {
     const text = raw.trim();
+    if (/^\[[^\]]+\]$/.test(text)) {
+      if (lines.length) pendingBreak = true;
+      continue;
+    }
     if (!text) {
       if (lines.length) pendingBreak = true;
       continue;

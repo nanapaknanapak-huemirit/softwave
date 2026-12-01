@@ -80,7 +80,8 @@ test("encodeMidi adds a vocal track in lyrics mode", () => {
     presetId: "chill",
     bars: 8,
     mode: "lyrics",
-    lyrics: "hello world\nsecond line"
+    lyrics: "hello world\nsecond line",
+    voice: "female"
   });
   const bytes = encodeMidi(arrangement);
   const text = Buffer.from(bytes).toString("latin1");

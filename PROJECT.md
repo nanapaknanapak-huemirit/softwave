@@ -17,8 +17,8 @@ In scope:
 - One prompt field with 18 preset chips grouped into subgenres, atmospheres and functional music, plus key, scale, tempo and length controls.
 - Deterministic composition: sections, chords, bass, arpeggio, melody and drums.
 - A lyrics mode that turns lines and syllables into an original, syllable-aligned guide melody.
-- Optional local formant vocals on that guide: soft female, male or choir, with vibrato, breath and choir-size controls and a dedicated vocals lane. The controls are always visible; selecting a voice switches to lyrics mode, and the melody guide is ducked automatically while a voice sings.
-- A songwriter for composing original lyrics: sections, per-line syllable counts, offline rhyme hints and named local drafts.
+- Optional local formant vocals on that guide: soft female, male or choir, with vibrato, breath and choir-size controls and a dedicated vocals lane. Vocals are off by default; selecting a voice switches to lyrics mode, and the melody guide is ducked automatically while a voice sings.
+- One whole-song text editor: one line per lyric line, blank lines between sections, bracket labels treated as structure, live line/syllable/section counts and an overflow warning.
 - A playful four-step Song Garden flow (vibe → words → melody → play) with a candy design system, emoji preset cards, voice chips and confetti feedback.
 - Interactive melody shaping: tap a generated syllable note and move it higher or lower by scale steps, reroll or reset; edits follow playback, exports and share links and reset when the words change.
 - Real-time playback with play/pause, stop, seek, loop and a master volume.
@@ -45,7 +45,7 @@ Out of scope:
 
 ## Architecture
 
-Vanilla ES modules, zero runtime dependencies. Pure modules (`seed`, `theory`, `presets`, `lyrics`, `voice`, `songwriter`, `rhymes`, `composer`, `export`, `state`) are testable in Node. Browser-only modules (`app`, `ui`, `engine`, `render`, `instruments`, `effects`) are kept thin and deterministic where possible.
+Vanilla ES modules, zero runtime dependencies. Pure modules (`seed`, `theory`, `presets`, `lyrics`, `voice`, `composer`, `export`, `state`) are testable in Node. Browser-only modules (`app`, `ui`, `engine`, `render`, `instruments`, `effects`) are kept thin and deterministic where possible.
 
 The app follows the AI-Studio convention: deployable app at the project root, numbered production docs around it, and no changes to `.opencode/`, agents or pipelines.
 
@@ -60,7 +60,9 @@ The app follows the AI-Studio convention: deployable app at the project root, nu
 - [x] Lyrics mode produces a deterministic, syllable-aligned guide melody.
 - [x] Formant voices sing lyric vowels with female, male and choir presets plus vibrato, breath and choir size.
 - [x] The vocal selector is always reachable, switches to lyrics mode on selection and ducks the melody guide automatically while a voice sings.
-- [x] The songwriter builds sections, counts syllables, suggests offline rhymes and saves named drafts.
+- [x] Writing song text enables the lyric guide without starting a vocal; vocals require an explicit voice choice.
+- [x] One plain-text editor accepts the whole song, counts lines, syllables and sections, and ignores bracket section labels.
+- [x] Long songs report how many lines fit the arrangement.
 - [x] The Song Garden stepper walks vibe, words, melody and play without losing the player, mixer or audio state.
 - [x] Melody edits move notes by scale steps, clamp to the playable range, mirror to vocals and round-trip through the `mel` share parameter.
 - [x] The same seed and options rebuild the same notes.

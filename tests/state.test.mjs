@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 
 import {
   DEFAULT_SETTINGS,
-  DRAFTS_KEY,
   STORAGE_KEY,
   applyGuideAutoMute,
   arrangementOptions,
@@ -11,15 +10,12 @@ import {
   defaultMix,
   deriveSeed,
   encodeHash,
-  loadDrafts,
   loadSettings,
   melodyEditsParam,
-  normalizeDraft,
   normalizeMelodyEdits,
   normalizeMix,
   normalizeSettings,
   parseMelodyEdits,
-  saveDrafts,
   saveSettings
 } from "../assets/js/state.js";
 import { PART_ORDER } from "../assets/js/composer.js";
@@ -74,10 +70,16 @@ test("normalizeSettings defaults are stable", () => {
   assert.equal(settings.bars, DEFAULT_SETTINGS.bars);
   assert.equal(settings.loop, true);
   assert.equal(settings.master, 0.85);
-  assert.equal(settings.voice, "female");
+  assert.equal(settings.voice, "none");
   assert.equal(settings.voiceVibrato, 0.35);
   assert.equal(settings.voiceBreath, 0.3);
   assert.equal(settings.choirSize, 4);
+});
+
+test("lyrics mode stays silent until a voice is chosen", () => {
+  const guide = normalizeSettings({ mode: "lyrics", lyrics: "one line here" });
+  assert.equal(guide.mode, "lyrics");
+  assert.equal(guide.voice, "none");
 });
 
 test("normalizeSettings repairs voice controls", () => {
@@ -91,7 +93,7 @@ test("normalizeSettings repairs voice controls", () => {
   assert.equal(settings.voiceVibrato, 1);
   assert.equal(settings.voiceBreath, 0);
   assert.equal(settings.choirSize, 5);
-  assert.equal(normalizeSettings({ voice: "robot" }).voice, "female");
+  assert.equal(normalizeSettings({ voice: "robot" }).voice, "none");
 });
 
 test("normalizeSettings validates lyrics mode and caps lyrics", () => {
@@ -186,7 +188,7 @@ test("arrangementOptions maps auto scale to null", () => {
   assert.equal(options.scale, null);
   assert.equal(options.bars, 24);
   assert.equal(options.variation, 4);
-  assert.equal(options.voice, "female");
+  assert.equal(options.voice, "none");
 
   const major = arrangementOptions({ prompt: "x", presetId: "chill", scale: "major" });
   assert.equal(major.scale, "major");
@@ -272,44 +274,6 @@ test("loadSettings and saveSettings use storage safely", () => {
 
   assert.equal(saveSettings(settings, null), false);
   assert.deepEqual(loadSettings(null), normalizeSettings());
-});
-
-test("lyric drafts round-trip through storage", () => {
-  const store = memoryStore();
-  const draft = normalizeDraft({
-    id: "draft-1",
-    name: "Night drive",
-    text: "Headlights on the road\n\nA chorus in the dark",
-    updatedAt: 1234
-  });
-  assert.deepEqual(draft, {
-    id: "draft-1",
-    name: "Night drive",
-    text: "Headlights on the road\n\nA chorus in the dark",
-    updatedAt: 1234
-  });
-
-  assert.equal(saveDrafts([draft], store), true);
-  assert.ok(store.getItem(DRAFTS_KEY).includes("Night drive"));
-  assert.deepEqual(loadDrafts(store), [draft]);
-
-  store.setItem(DRAFTS_KEY, "{not json");
-  assert.deepEqual(loadDrafts(store), []);
-  store.setItem(DRAFTS_KEY, JSON.stringify({ not: "an array" }));
-  assert.deepEqual(loadDrafts(store), []);
-
-  assert.equal(saveDrafts([], null), false);
-  assert.deepEqual(loadDrafts(null), []);
-});
-
-test("normalizeDraft drops empty drafts and repairs fields", () => {
-  assert.equal(normalizeDraft(null), null);
-  assert.equal(normalizeDraft({ text: "   " }), null);
-  const repaired = normalizeDraft({ text: "one line" });
-  assert.ok(repaired.id);
-  assert.equal(repaired.name, "Draft");
-  assert.equal(repaired.text, "one line");
-  assert.equal(typeof repaired.updatedAt, "number");
 });
 
 test("normalizeMelodyEdits clamps, spaces and trims melody edits", () => {
