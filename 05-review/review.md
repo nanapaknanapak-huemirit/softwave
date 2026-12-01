@@ -4,13 +4,14 @@
 
 | Check | Result |
 | --- | --- |
-| `npm test` | pass (70 tests, including the voice/formant and guide-duck suites) |
+| `npm test` | pass (71 tests, including the voice/formant, guide-duck and expanded palette suites) |
 | `npm run check` | pass (now includes JS syntax validation) |
 | `npm run build` | pass |
 | Static server responds | pass (HTTP 200 for `/` and modules) |
 | Icon generation | pass |
 | Headless interaction smoke | pass (14 checks: canvas paint, presets, transport toggles, mute, seek, help dialog, no runtime errors) — predates the categorized palette and lyrics mode |
 | Headless layout screenshots | pass (1440, 768 and 390 px; instrumental and lyrics modes; grouped presets, mixer labels, no column gaps) |
+| Preset palette coverage | pass (35 presets, four categories, prompt aliases; every preset builds an arrangement) |
 | Song text unit coverage | pass (bracket labels, stanza counts, CRLF handling, opt-in vocals) |
 | Song text browser pass | pending (whole-song box, live hint, overflow warning and cap need a human/headless pass) |
 | Voice unit coverage | pass (normalisation, vowel groups, one vowel per syllable, formant tables, deterministic choir plans, vocals lane/MIDI track) |
@@ -19,7 +20,8 @@
 | Guide auto-duck | pass (headless Chromium: typing lyrics adds the Vocals lane and mutes Melody; No vocals restores it; Male ducks again; Instrumental restores it; no console errors) |
 | Vocal makeup gain | pass (offline render: female peak 0.25/RMS 0.038, male 0.33/0.044, choir 0.26/0.025; full mix peak 0.74) |
 | Service-worker v4 | historical pass (headless Firefox: registers, serves edited HTML on reload, offline fallback keeps the shell; stale-profile upgrade pending) |
-| Service-worker v8 | pending (cache name and shell updated; no browser upgrade pass yet) |
+| Service-worker v8 | historical pass (cache name and shell updated; no browser upgrade pass yet) |
+| Service-worker v9 | pending (new palette shell entry; no browser upgrade pass yet) |
 
 ## Human checks still required
 
@@ -36,7 +38,7 @@ These are **NOT TESTED** by automation and should be confirmed before calling th
 9. **Responsive layout** — screenshots pass at 390 px, 768 px and 1440 px; still confirm light/dark mode and real interaction at those widths.
 10. **PWA** — install, go offline, reload; the shell should still open.
 11. **Accessibility** — keyboard-only pass, focus visibility, dialog focus trap, timer/slider labels, mode-toggle labels.
-12. **Preset palette** — every one of the 18 chips selects, regenerates and shows the correct category group.
+12. **Preset palette** — every one of the 35 chips selects, regenerates and shows the correct group, including the Production / Textures cards.
 13. **Lyrics mode** — toggle the mode, paste a whole song with blank-line sections, confirm the live line/syllable/section hint, phrase placement after the intro, overflow warning when lines do not fit, and a stable fingerprint for the same lyrics and seed.
 14. **Formant vocals** — from a fresh load confirm the default is **No vocals**; pick Soft female, Male and Choir and confirm the app switches to Lyrics melody; move vibrato, breath and choir size; confirm the Vocals lane appears, the melody guide is muted automatically and returns with **No vocals**, and the vocal is audible without clipping.
 15. **Originality notice** — confirm the lyrics note is visible and the network panel shows no requests during generation, vocal playback or export.
@@ -47,11 +49,12 @@ These are **NOT TESTED** by automation and should be confirmed before calling th
 
 - Melody register can occasionally sit above the pad's top note; this is musical, not a bug.
 - Offline rendering blocks only asynchronously; very long tracks (128 bars) can take several seconds and use a lot of memory.
-- The service worker caches all JS eagerly; the cache name was bumped to `softwave-shell-v8` and navigation/asset fetches are network-first, so a deploy applies on the next load.
+- The service worker caches all JS eagerly; the cache name was bumped to `softwave-shell-v9` and navigation/asset fetches are network-first, so a deploy applies on the next load.
 - Formant vocals articulate vowels, not consonants. Diction is approximate, Dutch/English vowel spellings are heuristic, and the result should be treated as a wordless vocal guide rather than a singer.
 - Choir mode runs 3–5 vocal voices per note and is the most CPU-heavy option; it has not been stress-tested on low-end devices.
 - The melody guide and the vocals lane play the same notes when a voice is enabled. The guide is muted automatically while a voice sings; unmute Melody in the mixer if you want the doubled guide.
 - There is no draft manager or rhyme helper; the whole song lives in the settings text field and share link.
+- Production / Textures presets are vibe approximations: they do not add real key modulation, stereo-width control, vocal duet/backing modes or per-voice room size.
 - No true mobile install prompt fallback beyond a toast.
 - Syllable counting is a heuristic; irregular words may be approximate. The live hint is a guide, not a pronunciation dictionary.
 - "Original" means algorithmically generated with no corpus, lookup, sampling or network. It is not a legal guarantee against coincidental similarity; users remain responsible for final clearance.

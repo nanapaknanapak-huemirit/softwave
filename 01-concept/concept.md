@@ -27,7 +27,7 @@ Softwave writes music instead of generating audio with a neural network. A seede
 
 - No sign-in, no queue, no credits.
 - One prompt box and one primary button.
-- A curated palette of 18 presets, grouped into subgenres, atmospheres and functional music, instead of an unbounded genre list.
+- A curated palette of 35 presets, grouped into subgenres, atmospheres, production textures and functional music, instead of an unbounded genre list.
 - Deterministic: the same link always returns the same composition.
 - Lyrics become an original, syllable-aligned melody guide — not sampled or looked up from another creator.
 - A small formant synth can voice the guide's vowels on-device, with no models, samples or network calls.

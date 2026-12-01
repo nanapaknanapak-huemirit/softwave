@@ -2,7 +2,7 @@
 
 ## Palette
 
-Eighteen presets each define a tempo, scale, chord progression, instrument envelope, drum grid, bass pattern and mix levels. They are grouped so the list stays navigable, and they are deliberately distinct at first listen.
+Thirty-five presets each define a tempo, scale, chord progression, instrument envelope, drum grid, bass pattern and mix levels. They are grouped so the list stays navigable, and they are deliberately distinct at first listen.
 
 ### Subgenres / Micro-genres
 
@@ -15,6 +15,11 @@ Eighteen presets each define a tempo, scale, chord progression, instrument envel
 | Downtempo | 82 | Dorian | i–VI–iv–V | Mellow after-hours sway |
 | Trip-hop | 88 | Minor | i–VI–III–VII | Smoky, heavy backbeat |
 | Vaporwave | 68 | Lydian | I–IV–V–I | Hazy mall nostalgia, detuned pads |
+| Pop | 112 | Major | I–V–vi–IV | Bright hook-first chords and claps |
+| Viral Pop | 124 | Minor | i–VI–III–VII | Short-form hook rush, punchy claps |
+| Cinematic Lo-Fi | 78 | Minor | i–iv–VII–iv | Dusty score, slow strings and beat |
+| EDM Ambient | 118 | Minor | i–VI–III–VII | Four-on-the-floor under wide pads |
+| Synth Layers | 100 | Dorian | i–iv–v–iv | Stacked detuned saws and climbing arps |
 
 ### Atmospheres / Mood aesthetics
 
@@ -26,6 +31,23 @@ Eighteen presets each define a tempo, scale, chord progression, instrument envel
 | Dreamy | 70 | Lydian | I–V–IV–VI | Floating, weightless air |
 | Melancholic | 72 | Minor | i–iv–VI–III | Bittersweet, bare, unhurried |
 | Suspense | 60 | Harmonic minor | i–ii°–VI–i | Tense low drone, sparse hits |
+| Soundtrack | 92 | Harmonic minor | i–VI–III–VII | Hybrid score, toms and big space |
+| Slow Burn | 72 | Minor | i–iv–VI–III | Patient build, long attacks |
+| Epic Layers | 90 | Harmonic minor | i–VI–III–VII | Big-screen stacks and final-act drums |
+| Live Concert | 96 | Major | I–V–vi–IV | Stage-size reverb and tom accents |
+| Addictive Mantra | 88 | Dorian | i–iv–iv–i | Hypnotic motif and repeating arp |
+| Ethereal Pads | 60 | Lydian | I–IV–V–I | Weightless shimmer, no drum pulse |
+| Airy Pads | 58 | Major | I–V–IV–vi | Spacious major pad, almost no percussion |
+
+### Production / Textures
+
+| Preset | Tempo | Scale | Progression | Character |
+| --- | --- | --- | --- | --- |
+| Cathedral Reverb | 64 | Lydian | I–IV–V–I | Huge tail, near-silent space |
+| Wide Stereo | 104 | Major | I–V–vi–IV | Detuned pan-and-delay sheen |
+| Midtempo | 76 | Dorian | i–iv–v–iv | Clean 70–80 BPM pocket |
+| Modal Drift | 86 | Mixolydian | I–V–ii–vi | Circling chords, suggested modulation |
+| Duet Glow | 84 | Major | I–V–vi–IV | Lead and arp trade phrases |
 
 ### Functional music
 

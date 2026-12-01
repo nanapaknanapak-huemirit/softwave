@@ -20,12 +20,30 @@ const PRESET_EMOJI = {
   sleep: "😴",
   meditation: "🧘",
   workout: "🏃",
-  gaming: "🎮"
+  gaming: "🎮",
+  pop: "🎤",
+  viralpop: "🚀",
+  cinematiclofi: "🎞️",
+  edmambient: "🛸",
+  synthlayers: "🎛️",
+  soundtrack: "🎻",
+  slowburn: "🐢",
+  epiclayers: "🏔️",
+  liveconcert: "🎫",
+  addictivemantra: "📿",
+  etherealpads: "🌫️",
+  airypads: "🪁",
+  cathedralreverb: "⛪",
+  widestereo: "🔊",
+  midtempo: "⏱️",
+  modaldrift: "🌀",
+  duetglow: "👥"
 };
 
 const CATEGORY_EMOJI = {
   subgenre: "🎧",
   atmosphere: "🌈",
+  production: "🎚️",
   functional: "✨"
 };
 

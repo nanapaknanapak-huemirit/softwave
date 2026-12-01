@@ -10,7 +10,7 @@ Softwave is **not** a neural clone of a hosted music service. It is a seeded alg
 
 ## Song Garden
 
-- **Step 1 · Vibe** — eighteen presets as emoji cards, plus a short prompt and a one-tap surprise reroll.
+- **Step 1 · Vibe** — thirty-five presets as emoji cards, plus a short prompt and a one-tap surprise reroll.
 - **Step 2 · Song text** — one plain-text box for the whole song: one line per lyric line, a blank line between sections, and bracket labels like `[Verse]`/`[Chorus]` ignored. The live hint counts lines, syllables and sections; typing words switches to Lyrics melody without turning on a voice.
 - **Step 3 · Melody** — the syllable melody shown as a colourful note grid. Tap a note, then **Higher** or **Lower** to move it by scale steps; **New melody** rerolls and **Reset** returns to the generated version.
 - **Step 4 · Play** — play, balance with the mixer, and export WAV/MIDI. Key, scale, tempo, length, seed and the share link live under **More magic**.
@@ -23,11 +23,14 @@ Softwave is **not** a neural clone of a hosted music service. It is a seeded alg
 
 ## Preset palette
 
-Eighteen presets are grouped into three categories:
+Thirty-five presets are grouped into four categories:
 
-- **Subgenres / Micro-genres** — Lo-fi, Chill, Synthwave, City Pop, Downtempo, Trip-hop, Vaporwave.
-- **Atmospheres / Mood aesthetics** — Ambient, Cinematic, Uplifting, Dreamy, Melancholic, Suspense.
+- **Subgenres / Micro-genres** — Lo-fi, Chill, Synthwave, City Pop, Downtempo, Trip-hop, Vaporwave, Pop, Viral Pop, Cinematic Lo-Fi, EDM Ambient, Synth Layers.
+- **Atmospheres / Mood aesthetics** — Ambient, Cinematic, Uplifting, Dreamy, Melancholic, Suspense, Soundtrack, Slow Burn, Epic Layers, Live Concert, Addictive Mantra, Ethereal Pads, Airy Pads.
+- **Production / Textures** — Cathedral Reverb, Wide Stereo, Midtempo, Modal Drift, Duet Glow.
 - **Functional music** — Focus, Sleep, Meditation, Workout, Gaming.
+
+Production / Textures cards use tempo, effects and arrangement contrast as vibe approximations. They do not add vocal duet/backing modes, per-voice room size, stereo-width control or real key modulation. Dynamic contrast is represented by the Slow Burn → Epic Layers build; duet/back-vocal and voice room size are approximated by Duet Glow and Cathedral Reverb.
 
 ## Lyrics, guide melody and formant vocals
 

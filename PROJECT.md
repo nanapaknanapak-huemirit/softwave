@@ -14,7 +14,7 @@ Build a simpler, local alternative to prompt-driven music services: one prompt b
 
 In scope:
 
-- One prompt field with 18 preset chips grouped into subgenres, atmospheres and functional music, plus key, scale, tempo and length controls.
+- One prompt field with 35 preset chips grouped into subgenres, atmospheres, production textures and functional music, plus key, scale, tempo and length controls.
 - Deterministic composition: sections, chords, bass, arpeggio, melody and drums.
 - A lyrics mode that turns lines and syllables into an original, syllable-aligned guide melody.
 - Optional local formant vocals on that guide: soft female, male or choir, with vibrato, breath and choir-size controls and a dedicated vocals lane. Vocals are off by default; selecting a voice switches to lyrics mode, and the melody guide is ducked automatically while a voice sings.

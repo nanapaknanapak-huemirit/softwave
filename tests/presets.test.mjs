@@ -17,7 +17,7 @@ import { SCALES } from "../assets/js/theory.js";
 const DRUM_KEYS = ["kick", "snare", "hat", "clap", "perc", "tom", "crash"];
 
 test("all presets are ordered, categorized and complete", () => {
-  assert.equal(PRESET_ORDER.length, 18);
+  assert.equal(PRESET_ORDER.length, 35);
   const categoryIds = PRESET_CATEGORIES.map((category) => category.id);
   for (const id of PRESET_ORDER) {
     const preset = PRESETS[id];
@@ -88,6 +88,31 @@ test("parsePrompt maps the expanded palette", () => {
   assert.equal(parsePrompt("meditation mindfulness").presetId, "meditation");
   assert.equal(parsePrompt("gym workout cardio").presetId, "workout");
   assert.equal(parsePrompt("gaming speedrun").presetId, "gaming");
+});
+
+test("parsePrompt maps the new vibe and production cards", () => {
+  assert.equal(parsePrompt("radio pop").presetId, "pop");
+  assert.equal(parsePrompt("viral pop").presetId, "viralpop");
+  assert.equal(parsePrompt("cinematic lo-fi").presetId, "cinematiclofi");
+  assert.equal(parsePrompt("edm ambient").presetId, "edmambient");
+  assert.equal(parsePrompt("synth layers").presetId, "synthlayers");
+  assert.equal(parsePrompt("soundtrack").presetId, "soundtrack");
+  assert.equal(parsePrompt("slow burn").presetId, "slowburn");
+  assert.equal(parsePrompt("epic layers").presetId, "epiclayers");
+  assert.equal(parsePrompt("live concert").presetId, "liveconcert");
+  assert.equal(parsePrompt("addictive mantra").presetId, "addictivemantra");
+  assert.equal(parsePrompt("ambient synth pads").presetId, "etherealpads");
+  assert.equal(parsePrompt("airy pads").presetId, "airypads");
+  assert.equal(parsePrompt("cathedral reverb").presetId, "cathedralreverb");
+  assert.equal(parsePrompt("wide stereo").presetId, "widestereo");
+  assert.equal(parsePrompt("70-80 bpm").presetId, "midtempo");
+  assert.equal(parsePrompt("key change").presetId, "modaldrift");
+  assert.equal(parsePrompt("back vocal").presetId, "duetglow");
+
+  assert.equal(parsePrompt("cinematic").presetId, "cinematic");
+  assert.equal(parsePrompt("lo-fi").presetId, "lofi");
+  assert.equal(parsePrompt("ambient").presetId, "ambient");
+  assert.equal(parsePrompt("epic").presetId, "cinematic");
 });
 
 test("parsePrompt uses word boundaries", () => {
