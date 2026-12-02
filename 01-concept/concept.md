@@ -15,7 +15,7 @@ Softwave writes music instead of generating audio with a neural network. A seede
 ## Experience
 
 1. Type a mood (or leave the poetic placeholder).
-2. Pick a preset chip from the subgenre, atmosphere or functional groups; adjust key, scale, tempo or length if wanted.
+2. Pick a preset chip from the subgenre, atmosphere or functional groups; adjust key, scale, tempo or length if wanted. Turn on **Medley** to combine up to 15 ordered genres into one song.
 3. Optionally switch to **Lyrics melody** and paste one lyric line per row.
 4. Pick a vocal guide — none, soft female, male or choir — and tune vibrato, breath and choir size. The controls stay visible in both modes; picking a voice switches to Lyrics melody, and the melody guide ducks automatically so the voice leads.
 5. Press **Generate**. The track appears with a title, timeline and stats, and starts playing.
@@ -28,6 +28,7 @@ Softwave writes music instead of generating audio with a neural network. A seede
 - No sign-in, no queue, no credits.
 - One prompt box and one primary button.
 - A curated palette of 35 presets, grouped into subgenres, atmospheres, production textures and functional music, instead of an unbounded genre list.
+- An optional medley that combines up to 15 of those presets into one harmonically consistent, section-by-section song.
 - Deterministic: the same link always returns the same composition.
 - Lyrics become an original, syllable-aligned melody guide — not sampled or looked up from another creator.
 - A small formant synth can voice the guide's vowels on-device, with no models, samples or network calls.

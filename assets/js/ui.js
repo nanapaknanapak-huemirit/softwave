@@ -100,13 +100,89 @@ export function renderPresets(container, activeId, onSelect) {
   updatePresetSelection(container, activeId);
 }
 
-export function updatePresetSelection(container, activeId) {
+export function updatePresetSelection(container, active) {
   if (!container) return;
+  const ids = Array.isArray(active) ? active : active == null ? [] : [active];
   for (const button of container.querySelectorAll("[data-preset]")) {
-    const active = button.dataset.preset === activeId;
-    button.classList.toggle("is-active", active);
-    button.setAttribute("aria-pressed", String(active));
+    const index = ids.indexOf(button.dataset.preset);
+    const isActive = index >= 0;
+    button.classList.toggle("is-active", isActive);
+    button.setAttribute("aria-pressed", String(isActive));
+    if (isActive && ids.length > 1) {
+      button.dataset.medleyIndex = String(index + 1);
+    } else {
+      delete button.dataset.medleyIndex;
+    }
   }
+}
+
+export function renderMedleyTray(container, medley, handlers = {}) {
+  if (!container) return;
+  container.textContent = "";
+  medley.forEach((id, index) => {
+    const preset = PRESETS[id];
+    if (!preset) return;
+    const chip = document.createElement("div");
+    chip.className = "medley-chip";
+    chip.dataset.preset = id;
+    chip.style.setProperty("--preset-accent", preset.accent || "#7a5cc4");
+
+    const number = document.createElement("span");
+    number.className = "medley-index";
+    number.textContent = String(index + 1);
+    number.setAttribute("aria-hidden", "true");
+
+    const emoji = document.createElement("span");
+    emoji.className = "medley-emoji";
+    emoji.setAttribute("aria-hidden", "true");
+    emoji.textContent = PRESET_EMOJI[id] || "🎵";
+
+    const words = document.createElement("span");
+    words.className = "medley-words";
+    const name = document.createElement("span");
+    name.className = "medley-name";
+    name.textContent = preset.name;
+    words.append(name);
+    if (index === 0) {
+      const badge = document.createElement("span");
+      badge.className = "medley-anchor";
+      badge.textContent = "Anchor";
+      words.append(badge);
+    }
+
+    const actions = document.createElement("span");
+    actions.className = "medley-actions";
+
+    const up = document.createElement("button");
+    up.type = "button";
+    up.className = "medley-action";
+    up.textContent = "↑";
+    up.title = `Move ${preset.name} earlier`;
+    up.setAttribute("aria-label", `Move ${preset.name} earlier`);
+    up.disabled = index === 0;
+    up.addEventListener("click", () => handlers.onMove?.(index, -1));
+
+    const down = document.createElement("button");
+    down.type = "button";
+    down.className = "medley-action";
+    down.textContent = "↓";
+    down.title = `Move ${preset.name} later`;
+    down.setAttribute("aria-label", `Move ${preset.name} later`);
+    down.disabled = index === medley.length - 1;
+    down.addEventListener("click", () => handlers.onMove?.(index, 1));
+
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "medley-action medley-remove";
+    remove.textContent = "✕";
+    remove.title = `Remove ${preset.name}`;
+    remove.setAttribute("aria-label", `Remove ${preset.name} from the medley`);
+    remove.addEventListener("click", () => handlers.onRemove?.(id));
+
+    actions.append(up, down, remove);
+    chip.append(number, emoji, words, actions);
+    container.append(chip);
+  });
 }
 
 export function renderMixer(container, mix, onChange, parts = PART_ORDER) {

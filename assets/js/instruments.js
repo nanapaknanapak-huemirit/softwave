@@ -67,12 +67,19 @@ function makeNoiseBuffer(ctx) {
 }
 
 export class Kit {
-  constructor(ctx, preset, secondsPerBeat, voice = {}) {
+  constructor(ctx, preset, secondsPerBeat, voice = {}, presets = null) {
     this.ctx = ctx;
     this.preset = preset;
+    this.presets = presets || { [preset.id]: preset };
     this.secondsPerBeat = secondsPerBeat;
     this.voice = normalizeVoiceSettings(voice);
     this.noiseBuffer = makeNoiseBuffer(ctx);
+  }
+
+  presetFor(event) {
+    const id = event?.genreId;
+    if (id && this.presets && this.presets[id]) return this.presets[id];
+    return this.preset;
   }
 
   play(event, time, destination, registry = []) {
@@ -97,7 +104,7 @@ export class Kit {
 
   pad(event, time, destination, registry) {
     const ctx = this.ctx;
-    const params = this.preset.pad;
+    const params = this.presetFor(event).pad;
     const freq = midiToFreq(event.midi);
     const hold = Math.max(0.15, event.dur * this.secondsPerBeat);
     const filter = ctx.createBiquadFilter();
@@ -127,7 +134,7 @@ export class Kit {
 
   bass(event, time, destination, registry) {
     const ctx = this.ctx;
-    const params = this.preset.bass;
+    const params = this.presetFor(event).bass;
     const freq = midiToFreq(event.midi);
     const hold = Math.max(0.08, event.dur * this.secondsPerBeat);
 
@@ -166,7 +173,7 @@ export class Kit {
 
   pluck(event, time, destination, registry) {
     const ctx = this.ctx;
-    const params = this.preset.arp;
+    const params = this.presetFor(event).arp;
     const freq = midiToFreq(event.midi);
     const hold = Math.max(0.06, event.dur * this.secondsPerBeat);
 
@@ -197,7 +204,7 @@ export class Kit {
 
   lead(event, time, destination, registry) {
     const ctx = this.ctx;
-    const params = this.preset.lead;
+    const params = this.presetFor(event).lead;
     const freq = midiToFreq(event.midi);
     const hold = Math.max(0.1, event.dur * this.secondsPerBeat);
 

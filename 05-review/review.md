@@ -4,7 +4,7 @@
 
 | Check | Result |
 | --- | --- |
-| `npm test` | pass (71 tests, including the voice/formant, guide-duck and expanded palette suites) |
+| `npm test` | pass (82 tests, including the voice/formant, guide-duck, expanded palette and medley suites) |
 | `npm run check` | pass (now includes JS syntax validation) |
 | `npm run build` | pass |
 | Static server responds | pass (HTTP 200 for `/` and modules) |
@@ -21,7 +21,10 @@
 | Vocal makeup gain | pass (offline render: female peak 0.25/RMS 0.038, male 0.33/0.044, choir 0.26/0.025; full mix peak 0.74) |
 | Service-worker v4 | historical pass (headless Firefox: registers, serves edited HTML on reload, offline fallback keeps the shell; stale-profile upgrade pending) |
 | Service-worker v8 | historical pass (cache name and shell updated; no browser upgrade pass yet) |
-| Service-worker v9 | pending (new palette shell entry; no browser upgrade pass yet) |
+| Service-worker v9 | historical pass (cache name and shell updated; no browser upgrade pass yet) |
+| Medley unit coverage | pass (planning, 5/8/15-genre builds, auto-extension, shared key/tempo/progression, tonic resolution, per-genre timbre resolution, state/share round-trip, legacy links) |
+| Medley browser pass | pending (toggle, tray reorder, section preview, auto-extension notice and per-section timbre need a human/headless pass) |
+| Service-worker v10 | pending (new medley shell and UI; no browser upgrade pass yet) |
 
 ## Human checks still required
 
@@ -44,12 +47,14 @@ These are **NOT TESTED** by automation and should be confirmed before calling th
 15. **Originality notice** — confirm the lyrics note is visible and the network panel shows no requests during generation, vocal playback or export.
 16. **Song text edge cases** — paste bracket labels such as `[Verse]` and `[Chorus 2]`; confirm they are treated as structure and are not sung, and that long songs show the overflow warning.
 17. **Character cap** — type or paste beyond 2000 characters and confirm the counter warns and the field stays capped.
+18. **Medley** — turn on Medley, add five genres, reorder them, confirm the anchor badge and section preview, that the length auto-extends to at least 48 bars, that each section changes timbre/groove, and that the share link restores the order.
+19. **Medley + vocals** — combine several genres with lyrics and a voice; confirm one vocal register, per-section articulation and no clipping.
 
 ## Known limitations
 
 - Melody register can occasionally sit above the pad's top note; this is musical, not a bug.
 - Offline rendering blocks only asynchronously; very long tracks (128 bars) can take several seconds and use a lot of memory.
-- The service worker caches all JS eagerly; the cache name was bumped to `softwave-shell-v9` and navigation/asset fetches are network-first, so a deploy applies on the next load.
+- The service worker caches all JS eagerly; the cache name was bumped to `softwave-shell-v10` and navigation/asset fetches are network-first, so a deploy applies on the next load.
 - Formant vocals articulate vowels, not consonants. Diction is approximate, Dutch/English vowel spellings are heuristic, and the result should be treated as a wordless vocal guide rather than a singer.
 - Choir mode runs 3–5 vocal voices per note and is the most CPU-heavy option; it has not been stress-tested on low-end devices.
 - The melody guide and the vocals lane play the same notes when a voice is enabled. The guide is muted automatically while a voice sings; unmute Melody in the mixer if you want the doubled guide.
@@ -59,12 +64,16 @@ These are **NOT TESTED** by automation and should be confirmed before calling th
 - Syllable counting is a heuristic; irregular words may be approximate. The live hint is a guide, not a pronunciation dictionary.
 - "Original" means algorithmically generated with no corpus, lookup, sampling or network. It is not a legal guarantee against coincidental similarity; users remain responsible for final clearance.
 - Long lyrics produce long share URLs; the field is capped at 2000 characters.
+- Medley v1 uses one shared anchor progression; per-section progressions with pivot chords are deferred.
+- Medley effects (reverb/delay) stay anchor-global, and the motif keeps its contour while later sections re-harmonise it rather than fully re-rhythming it.
+- Medley auto-extends the song to fit every genre; it never shortens a user's chosen length.
 
 ## Suggested next steps
 
 - Add a waveform/progress overlay or per-lane meters.
 - Add a small count-in and a metronome toggle for exporting ideas.
 - Allow custom chord progressions or a "seed lock" toggle.
+- Add per-section progressions with pivot chords and per-section reverb/delay in a medley v2.
 - Add manual syllable/vowel overrides for lyric lines with irregular pronunciation.
 - Add a light consonant/noise layer or formant transition if a more speech-like guide is wanted.
 - Extend the headless Firefox smoke pass into a repeatable Playwright suite if the environment gains one.

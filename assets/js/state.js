@@ -5,12 +5,14 @@ import { clamp } from "./util.js";
 import { VOICE_IDS, normalizeVoiceSettings } from "./voice.js";
 
 export const STORAGE_KEY = "softwave:v1";
+export const MAX_MEDLEY_GENRES = 15;
 
 export const DEFAULT_SETTINGS = Object.freeze({
   prompt: "",
   mode: "instrumental",
   lyrics: "",
   presetId: "lofi",
+  medley: [],
   key: 0,
   scale: "auto",
   tempo: 76,
@@ -36,12 +38,41 @@ function toNumber(value, fallback) {
   return Number.isFinite(number) ? number : fallback;
 }
 
-export function defaultMix(presetId) {
-  const preset = getPreset(presetId);
+export function requiredMedleyBars(count) {
+  const genres = clamp(Math.floor(Number(count) || 0), 0, MAX_MEDLEY_GENRES);
+  if (genres < 2) return 0;
+  return Math.min(128, 8 + genres * 8);
+}
+
+export function normalizeMedley(raw) {
+  const out = [];
+  const add = (value) => {
+    const id = String(value ?? "").trim();
+    if (!Object.prototype.hasOwnProperty.call(PRESETS, id)) return;
+    if (out.includes(id) || out.length >= MAX_MEDLEY_GENRES) return;
+    out.push(id);
+  };
+  if (Array.isArray(raw)) {
+    for (const value of raw) add(value);
+  } else if (typeof raw === "string") {
+    for (const value of raw.split(",")) add(value);
+  }
+  return out;
+}
+
+function mixLevel(preset, part) {
+  return preset.levels?.[part] ?? (part === "vocals" ? 0.48 : 0.5);
+}
+
+export function defaultMix(presetId, medley = []) {
+  const ids = normalizeMedley(medley);
+  const presets = ids.length >= 2 ? ids.map((id) => getPreset(id)) : [getPreset(presetId)];
   const mix = {};
   for (const part of PART_ORDER) {
+    const volume =
+      presets.reduce((sum, preset) => sum + mixLevel(preset, part), 0) / presets.length;
     mix[part] = {
-      volume: clamp(preset.levels?.[part] ?? (part === "vocals" ? 0.48 : 0.5), 0, 1),
+      volume: clamp(volume, 0, 1),
       muted: false,
       solo: false
     };
@@ -49,8 +80,8 @@ export function defaultMix(presetId) {
   return mix;
 }
 
-export function normalizeMix(raw, presetId) {
-  const base = defaultMix(presetId);
+export function normalizeMix(raw, presetId, medley = []) {
+  const base = defaultMix(presetId, medley);
   if (!raw || typeof raw !== "object") return base;
   for (const part of PART_ORDER) {
     const entry = raw[part];
@@ -118,9 +149,12 @@ export function parseMelodyEdits(value) {
 
 export function normalizeSettings(raw = {}) {
   const source = raw && typeof raw === "object" ? raw : {};
-  const presetId = Object.prototype.hasOwnProperty.call(PRESETS, source.presetId)
-    ? source.presetId
-    : "lofi";
+  const medley = normalizeMedley(source.medley);
+  const presetId = medley.length
+    ? medley[0]
+    : Object.prototype.hasOwnProperty.call(PRESETS, source.presetId)
+      ? source.presetId
+      : "lofi";
   const preset = getPreset(presetId);
   const scale =
     source.scale === "auto" || Object.prototype.hasOwnProperty.call(SCALES, source.scale)
@@ -129,6 +163,9 @@ export function normalizeSettings(raw = {}) {
 
   const tempo = clamp(Math.round(toNumber(source.tempo, preset.tempo)), 40, 200);
   const key = ((Math.round(toNumber(source.key, 0)) % 12) + 12) % 12;
+  const bars = normalizeBars(toNumber(source.bars, DEFAULT_SETTINGS.bars));
+  const minimumBars = requiredMedleyBars(medley.length);
+  const finalBars = minimumBars ? Math.max(bars, minimumBars) : bars;
   const variation = clamp(Math.round(toNumber(source.variation, 0)), 0, 9999);
   const master = clamp(toNumber(source.master, DEFAULT_SETTINGS.master), 0, 1);
   const voiceSettings = normalizeVoiceSettings({
@@ -143,10 +180,11 @@ export function normalizeSettings(raw = {}) {
     mode: source.mode === "lyrics" ? "lyrics" : "instrumental",
     lyrics: String(source.lyrics ?? "").slice(0, 2000),
     presetId,
+    medley,
     key,
     scale,
     tempo,
-    bars: normalizeBars(toNumber(source.bars, DEFAULT_SETTINGS.bars)),
+    bars: finalBars,
     variation,
     seed: String(source.seed ?? "").slice(0, 80),
     loop: source.loop === undefined ? true : Boolean(source.loop),
@@ -157,7 +195,7 @@ export function normalizeSettings(raw = {}) {
     choirSize: voiceSettings.choirSize,
     guideAutoMuted: Boolean(source.guideAutoMuted),
     melodyEdits: normalizeMelodyEdits(source.melodyEdits),
-    mix: normalizeMix(source.mix, presetId)
+    mix: normalizeMix(source.mix, presetId, medley)
   };
 }
 
@@ -195,6 +233,7 @@ export function arrangementOptions(settings) {
   return {
     seed: deriveSeed(normalized),
     presetId: normalized.presetId,
+    medley: normalized.medley,
     mode: normalized.mode,
     lyrics: normalized.lyrics,
     key: normalized.key,
@@ -251,6 +290,7 @@ export function encodeHash(settings) {
   params.set("mode", normalized.mode);
   if (normalized.lyrics) params.set("lyrics", normalized.lyrics);
   params.set("preset", normalized.presetId);
+  if (normalized.medley.length >= 2) params.set("medley", normalized.medley.join(","));
   params.set("key", String(normalized.key));
   params.set("scale", normalized.scale);
   params.set("tempo", String(normalized.tempo));
@@ -292,6 +332,10 @@ export function decodeHash(hash) {
   }
   if (params.has("preset")) {
     partial.presetId = params.get("preset");
+    found = true;
+  }
+  if (params.has("medley")) {
+    partial.medley = params.get("medley");
     found = true;
   }
   if (params.has("key")) {

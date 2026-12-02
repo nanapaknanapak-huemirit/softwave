@@ -15,6 +15,7 @@ Build a simpler, local alternative to prompt-driven music services: one prompt b
 In scope:
 
 - One prompt field with 35 preset chips grouped into subgenres, atmospheres, production textures and functional music, plus key, scale, tempo and length controls.
+- An optional **Medley** mode that combines up to 15 ordered genres into one song: the first genre anchors the key, scale, tempo and progression, each genre owns an 8-bar section with its own groove and timbre, and the length auto-extends to fit.
 - Deterministic composition: sections, chords, bass, arpeggio, melody and drums.
 - A lyrics mode that turns lines and syllables into an original, syllable-aligned guide melody.
 - Optional local formant vocals on that guide: soft female, male or choir, with vibrato, breath and choir-size controls and a dedicated vocals lane. Vocals are off by default; selecting a voice switches to lyrics mode, and the melody guide is ducked automatically while a voice sings.
@@ -57,6 +58,8 @@ The app follows the AI-Studio convention: deployable app at the project root, nu
 
 - [x] A new track can be generated from a prompt and a preset.
 - [x] The preset palette is grouped and every preset builds a valid arrangement.
+- [x] Medley mode combines up to 15 ordered genres with one anchor key/scale/tempo/progression, one 8-bar section per genre, per-genre timbre, an averaged mix and a shareable `medley` parameter.
+- [x] Medley auto-extends the song to fit every genre, carries one melody motif across sections and resolves the final note to the tonic.
 - [x] Lyrics mode produces a deterministic, syllable-aligned guide melody.
 - [x] Formant voices sing lyric vowels with female, male and choir presets plus vibrato, breath and choir size.
 - [x] The vocal selector is always reachable, switches to lyrics mode on selection and ducks the melody guide automatically while a voice sings.

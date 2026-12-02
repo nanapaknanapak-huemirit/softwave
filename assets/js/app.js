@@ -14,6 +14,7 @@ import {
   loadSettings,
   normalizeMix,
   normalizeSettings,
+  requiredMedleyBars,
   saveSettings
 } from "./state.js";
 import { NOTE_NAMES, $, clamp, downloadBlob, formatBars, formatTime, slugify } from "./util.js";
@@ -21,6 +22,7 @@ import { VOICE_LABELS } from "./voice.js";
 import {
   celebrate,
   drawArrangement,
+  renderMedleyTray,
   renderMelodyEditor,
   renderMixer,
   renderPresets,
@@ -46,6 +48,12 @@ const els = {
   choirSize: $("#choir-size"),
   legendVocals: $("#legend-vocals"),
   presetCount: $("#preset-count"),
+  medleyToggle: $("#medley-toggle"),
+  medleyPanel: $("#medley-panel"),
+  medleyTray: $("#medley-tray"),
+  medleyClear: $("#medley-clear"),
+  medleyPreview: $("#medley-preview"),
+  medleyNote: $("#medley-note"),
   generate: $("#generate-btn"),
   reroll: $("#reroll-btn"),
   presets: $("#preset-list"),
@@ -360,6 +368,93 @@ function populateControls() {
   els.bars.append(...BARS_OPTIONS.map((bars) => option(bars, `${bars} bars`)));
 }
 
+function medleyActive() {
+  return Array.isArray(settings.medley) && settings.medley.length > 0;
+}
+
+function sectionPreviewText() {
+  if (arrangement?.sections?.length && arrangement.medley?.length) {
+    return arrangement.sections
+      .map((section) => {
+        if (section.name === "Intro") return "Intro";
+        if (section.name === "Outro") return "Outro";
+        return PRESETS[section.genreId]?.name || section.genreId;
+      })
+      .join(" · ");
+  }
+  if (!settings.medley.length) return "";
+  const names = settings.medley.map((id) => PRESETS[id]?.name || id);
+  return ["Intro", ...names, "Outro"].join(" · ");
+}
+
+function syncMedleyUI() {
+  const on = medleyActive();
+  if (els.medleyToggle) {
+    els.medleyToggle.setAttribute("aria-pressed", String(on));
+    els.medleyToggle.classList.toggle("is-on", on);
+  }
+  if (els.medleyPanel) els.medleyPanel.hidden = !on;
+  if (els.medleyClear) els.medleyClear.disabled = !on;
+  if (els.medleyTray) {
+    renderMedleyTray(els.medleyTray, on ? settings.medley : [], {
+      onMove: moveMedley,
+      onRemove: removeMedley
+    });
+  }
+  if (els.medleyPreview) {
+    els.medleyPreview.textContent = on ? sectionPreviewText() : "";
+  }
+  if (els.medleyNote) {
+    if (!on) {
+      els.medleyNote.textContent = "";
+    } else if (settings.medley.length < 2) {
+      els.medleyNote.textContent = "Add another genre to hear a medley.";
+    } else {
+      const minimum = requiredMedleyBars(settings.medley.length);
+      els.medleyNote.textContent = `Each genre gets an 8-bar section · song is at least ${minimum} bars.`;
+    }
+  }
+  updatePresetSelection(els.presets, on ? settings.medley : settings.presetId);
+}
+
+function updateMedley(nextIds) {
+  captureForm();
+  const wasPlaying = transport.playing;
+  const medley = normalizeSettings({ ...settings, medley: nextIds }).medley;
+  const presetId = medley[0] ?? settings.presetId;
+  settings = normalizeSettings({
+    ...settings,
+    medley,
+    presetId,
+    scale: medley.length ? "auto" : settings.scale,
+    mix: defaultMix(presetId, medley)
+  });
+  syncControls();
+  if (arrangement) updateMixer(els.mixer, settings.mix, activeParts(arrangement));
+  generate({ autoplay: wasPlaying });
+}
+
+function toggleMedley() {
+  updateMedley(medleyActive() ? [] : [settings.presetId]);
+}
+
+function clearMedley() {
+  if (medleyActive()) updateMedley([]);
+}
+
+function moveMedley(index, delta) {
+  const ids = settings.medley.slice();
+  const target = index + delta;
+  if (target < 0 || target >= ids.length) return;
+  const [id] = ids.splice(index, 1);
+  ids.splice(target, 0, id);
+  updateMedley(ids);
+}
+
+function removeMedley(id) {
+  updateMedley(settings.medley.filter((value) => value !== id));
+}
+
 function syncControls() {
   els.prompt.value = settings.prompt;
   if (els.lyrics) els.lyrics.value = settings.lyrics;
@@ -377,7 +472,7 @@ function syncControls() {
   updateModeControls();
   updateLyricsUI();
   updateVoiceUI();
-  updatePresetSelection(els.presets, settings.presetId);
+  syncMedleyUI();
   updateSeedHint();
 }
 
@@ -495,6 +590,9 @@ function updateTrack() {
     `${arrangement.bars} bars`,
     `seed · ${seedTag}`
   ];
+  if (arrangement.medley?.length >= 2) {
+    tags.push(`medley · ${arrangement.medley.length} genres`);
+  }
   if (els.legendVocals) els.legendVocals.hidden = arrangement.mode !== "lyrics";
   if (lyricsMode) {
     tags.push(
@@ -512,6 +610,7 @@ function updateTrack() {
   els.total.textContent = formatTime(arrangement.duration);
   els.current.textContent = "0:00";
   els.canvasHint.textContent = `Bar ${formatBars(0)} · ${settings.loop ? "loop on" : "loop off"}`;
+  syncMedleyUI();
   document.title = `${arrangement.title} — Softwave`;
 }
 
@@ -555,8 +654,12 @@ async function refreshMixer() {
 
 async function generate({ autoplay = false, announce = true } = {}) {
   const next = buildArrangement(arrangementOptions(settings));
-  next.mix = normalizeMix(settings.mix, settings.presetId);
+  next.mix = normalizeMix(settings.mix, settings.presetId, settings.medley);
   settings.mix = next.mix;
+  if (settings.bars !== next.bars) {
+    settings.bars = next.bars;
+    if (els.bars) els.bars.value = String(next.bars);
+  }
   arrangement = next;
   updateTrack();
   if (currentStep === "melody" || currentStep === "play") syncMelodyEditor();
@@ -597,6 +700,13 @@ async function generate({ autoplay = false, announce = true } = {}) {
 
 function selectPreset(id) {
   if (!PRESETS[id]) return;
+  if (medleyActive()) {
+    const next = settings.medley.includes(id)
+      ? settings.medley.filter((value) => value !== id)
+      : [...settings.medley, id];
+    updateMedley(next);
+    return;
+  }
   captureForm();
   const wasPlaying = transport.playing;
   const preset = PRESETS[id];
@@ -661,7 +771,8 @@ function reroll() {
 function handleMixChange(part, patch) {
   settings.mix = normalizeMix(
     { ...settings.mix, [part]: { ...settings.mix[part], ...patch } },
-    settings.presetId
+    settings.presetId,
+    settings.medley
   );
   if (part === "melody" && ("muted" in patch || "solo" in patch)) {
     guideOverride = true;
@@ -802,7 +913,10 @@ function bindEvents() {
     generate({ autoplay: true });
   });
   els.reroll.addEventListener("click", reroll);
-  renderPresets(els.presets, settings.presetId, selectPreset);
+  renderPresets(els.presets, medleyActive() ? settings.medley : settings.presetId, selectPreset);
+  syncMedleyUI();
+  els.medleyToggle?.addEventListener("click", toggleMedley);
+  els.medleyClear?.addEventListener("click", clearMedley);
 
   for (const button of els.stepButtons) {
     button.addEventListener("click", () => setStep(button.dataset.goStep, { focus: true }));

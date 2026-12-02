@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Softwave Song Garden — write a little song and sing it</title>
-  <meta name="description" content="Softwave Song Garden turns a few words into an original song with optional formant vocals — composed, played and exported entirely in your browser.">
+  <meta name="description" content="Softwave Song Garden turns a few words into an original song — or a multi-genre medley — with optional formant vocals, composed, played and exported entirely in your browser.">
   <meta name="theme-color" content="#fff7fb">
   <meta name="color-scheme" content="light dark">
   <meta property="og:title" content="Softwave Song Garden — a little song from a few words">
@@ -25,7 +25,7 @@
       "name": "Softwave Song Garden",
       "applicationCategory": "MultimediaApplication",
       "operatingSystem": "Any modern browser",
-      "description": "A local, private, browser-based song maker: pick a vibe, write lyrics, shape the melody, sing with formant voices and export WAV or MIDI.",
+      "description": "A local, private, browser-based song maker: pick a vibe or combine genres into a medley, write lyrics, shape the melody, sing with formant voices and export WAV or MIDI.",
       "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
     }
   </script>
@@ -119,8 +119,31 @@
           </header>
 
           <div class="field-block">
-            <span class="field-label">Pick a vibe <span class="field-hint">tap a card</span></span>
+            <div class="field-row">
+              <span class="field-label">Pick a vibe <span class="field-hint">tap a card</span></span>
+              <button
+                class="medley-toggle"
+                type="button"
+                id="medley-toggle"
+                aria-pressed="false"
+                title="Combine several genres into one song"
+              >
+                <span class="medley-toggle-dot" aria-hidden="true"></span>
+                Medley
+              </button>
+            </div>
             <div class="preset-groups" id="preset-list" aria-label="Choose a preset"></div>
+            <div class="medley-panel" id="medley-panel" hidden>
+              <div class="medley-head">
+                <span class="field-label">Your medley <span class="field-hint">first is the anchor</span></span>
+                <button class="button button-quiet button-small" type="button" id="medley-clear">
+                  Clear medley
+                </button>
+              </div>
+              <div class="medley-tray" id="medley-tray" aria-label="Medley order"></div>
+              <p class="medley-preview" id="medley-preview"></p>
+              <p class="medley-note" id="medley-note" aria-live="polite"></p>
+            </div>
           </div>
 
           <label class="field" for="prompt-input">

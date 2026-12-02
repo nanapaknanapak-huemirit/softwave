@@ -46,7 +46,13 @@ export class Transport {
     if (this.mix) this.mix.dispose();
     this.arrangement = arrangement;
     this.events = flatten(arrangement);
-    this.kit = new Kit(this.ctx, arrangement.preset, arrangement.secondsPerBeat, arrangement.voice);
+    this.kit = new Kit(
+      this.ctx,
+      arrangement.preset,
+      arrangement.secondsPerBeat,
+      arrangement.voice,
+      arrangement.presets
+    );
     this.mix = buildMix(this.ctx, arrangement.preset);
     applyMix(arrangement.mix, this.mix.parts, { immediate: true });
     this.pausedBeat = 0;

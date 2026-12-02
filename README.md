@@ -2,7 +2,7 @@
 
 A local, private music sketch studio. Type a mood, press **Generate**, and Softwave composes a short track with chords, bass, arpeggio, melody and drums — then plays it in the browser and exports WAV or MIDI. Switch to **Lyrics melody** and write the whole song in one plain-text box; Softwave turns it into a syllable-aligned original guide, and you can optionally sing the vowels with a local formant voice: soft female, male or choir.
 
-The **Song Garden** front-end turns that engine into a playful four-step flow: pick a vibe, write your words, shape the melody note by note, then play and share. Melody nudges stay in the chosen scale, follow the lyrics into playback, WAV/MIDI and share links, and reset automatically when the words change.
+The **Song Garden** front-end turns that engine into a playful four-step flow: pick a vibe, write your words, shape the melody note by note, then play and share. Melody nudges stay in the chosen scale, follow the lyrics into playback, WAV/MIDI and share links, and reset automatically when the words change. Turn on **Medley** to combine up to 15 genres into one song: the first genre anchors the key, tempo and progression, and every selected genre gets its own 8-bar section with its own groove and timbre.
 
 **Live site:** https://nanapaknanapak-huemirit.github.io/softwave/
 
@@ -10,7 +10,7 @@ Softwave is **not** a neural clone of a hosted music service. It is a seeded alg
 
 ## Song Garden
 
-- **Step 1 · Vibe** — thirty-five presets as emoji cards, plus a short prompt and a one-tap surprise reroll.
+- **Step 1 · Vibe** — thirty-five presets as emoji cards, plus a short prompt, a one-tap surprise reroll and an optional **Medley** toggle for combining genres in order.
 - **Step 2 · Song text** — one plain-text box for the whole song: one line per lyric line, a blank line between sections, and bracket labels like `[Verse]`/`[Chorus]` ignored. The live hint counts lines, syllables and sections; typing words switches to Lyrics melody without turning on a voice.
 - **Step 3 · Melody** — the syllable melody shown as a colourful note grid. Tap a note, then **Higher** or **Lower** to move it by scale steps; **New melody** rerolls and **Reset** returns to the generated version.
 - **Step 4 · Play** — play, balance with the mixer, and export WAV/MIDI. Key, scale, tempo, length, seed and the share link live under **More magic**.
@@ -31,6 +31,17 @@ Thirty-five presets are grouped into four categories:
 - **Functional music** — Focus, Sleep, Meditation, Workout, Gaming.
 
 Production / Textures cards use tempo, effects and arrangement contrast as vibe approximations. They do not add vocal duet/backing modes, per-voice room size, stereo-width control or real key modulation. Dynamic contrast is represented by the Slow Burn → Epic Layers build; duet/back-vocal and voice room size are approximated by Duet Glow and Cathedral Reverb.
+
+## Medley mode
+
+**Medley** treats several genres as one song, not a playlist:
+
+- Turn on Medley and tap cards to add or remove them; the first chip is the **Anchor** and can be reordered with the up/down buttons.
+- Up to 15 genres are supported. Each genre owns an 8-bar section, and the song auto-extends to at least `8 + 8 × genres` bars (capped at 128).
+- All sections share the anchor's key, scale, tempo and chord progression, so the harmony never clashes. Genre identity comes from each section's pad voicing, bass pattern, arp motion, drum groove, swing, melody density and instrument timbre.
+- One melody motif is generated in the opening section and carried through the rest of the song; strong beats snap to the shared chords and the final note resolves to the tonic.
+- The mix is the average of the selected genres' levels, and the share link stores `medley=id1,id2,...` while keeping `preset` as the anchor for older links.
+- Intro and outro are led by the anchor. Vocals and lyrics mode work unchanged, with per-section articulation and one global vocal range.
 
 ## Lyrics, guide melody and formant vocals
 
@@ -82,7 +93,7 @@ The app is plain ES modules and static files. Opening `index.html` directly also
 ## How it works
 
 1. **Prompt + preset + controls** become a seed and a set of arrangement options.
-2. **`composer.js`** plans sections (intro / A / B / A′ / outro), chooses chord progressions, writes a motif-based melody, bass pattern, arpeggio and 16-step drums.
+2. **`composer.js`** plans sections (intro / A / B / A′ / outro, or one 8-bar section per medley genre), chooses chord progressions, writes a motif-based melody, bass pattern, arpeggio and 16-step drums, and tags every note with its genre so playback can resolve the right timbre.
 3. **`lyrics.js`** parses lyric lines and syllables, attaches vowel tokens and builds a quantized rhythm for the guide melody.
 4. **`voice.js`** maps vowels to formant tables, normalizes voice settings and plans choirs.
 5. **`theory.js`** supplies scales, chord spelling, voice leading and pitch helpers.
@@ -106,6 +117,7 @@ The same seed, prompt, preset, lyrics and variation always produce the same note
 | Seek | timeline slider, `←` / `→` (hold `Shift` for 4 beats) |
 | Export | WAV / MIDI buttons, `W` / `M` |
 | Composition mode | Instrumental / Lyrics melody toggle |
+| Medley | Medley toggle; tap cards to add/remove, reorder with ↑/↓, Clear medley |
 | Vocal guide | Voice preset, vibrato, breath and choir size; vocals are off by default |
 | Shortcuts | header button or footer link |
 

@@ -76,6 +76,17 @@ Scale, key, tempo and length can override the preset. `auto` keeps the preset's 
 - Chord tones anchor strong beats; weak beats are freer.
 - Rests and note density are controlled by the preset's `melody` settings.
 
+## Multi-genre medley
+
+- Medley mode is an ordered section medley, not a simultaneous blend. Up to 15 genres are normalized, deduped and kept in the chosen order; the first genre is the anchor.
+- `planMedleySections()` gives the anchor a 4-bar intro and outro and every genre an 8-bar middle section. The song auto-extends to `8 + 8 × genreCount` bars, capped at 128, and cycles the genre order when the requested length needs extra sections.
+- One global harmonic spine holds the song together: key, scale, tempo and chord progression come from the anchor and do not reset at section boundaries.
+- Each section reads its own preset for pad octave and chord size, bass octave/gate/pattern, arp octave/order/gate, drum pattern, swing and melody density/rest/gate. Intro and outro use the anchor.
+- Melody is composed globally. A two-bar motif is generated in the opening middle section and carried across every later section; strong beats snap to the section's place in the shared progression and the final melody note resolves to the tonic.
+- Every composed note carries a `genreId`. `Kit.presetFor(event)` resolves pad, bass, arp and lead parameters from the arrangement's `presets` map, so a section sounds like its genre while effects stay anchor-global in v1.
+- The default mix averages the selected genres' lane levels. Share links encode `medley=id1,id2,...` and keep `preset` as the anchor for legacy links.
+- Lyrics mode uses the same section plan, per-section melody gate and one global vocal register; vocals remain opt-in.
+
 ## Lyrics melody guide
 
 - Lyrics mode writes an original guide melody. The melody lane stays the guide so playback, mixing, WAV and MIDI keep working even with vocals disabled.
