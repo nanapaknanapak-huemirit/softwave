@@ -464,6 +464,13 @@ body {
   font-size: 0.8rem;
 }
 
+.melody-match[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--accent);
+  color: #fffaf2;
+  box-shadow: 0 8px 18px rgba(123, 92, 255, 0.28);
+}
+
 /* Nested export card inside the play step */
 .step-panel .export-card {
   padding: 18px;

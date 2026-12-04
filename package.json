@@ -1,9 +1,9 @@
 {
   "name": "softwave",
-  "version": "0.10.0",
+  "version": "0.14.0",
   "private": true,
   "type": "module",
-  "description": "A local, private, browser-based music generator with formant vocals.",
+  "description": "A local, private, browser-based music generator with formant vocals, locked-to-lyrics melody fitting, Text blend and Smart Chord harmony.",
   "license": "MIT",
   "scripts": {
     "serve": "node scripts/serve.mjs",

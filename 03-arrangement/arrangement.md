@@ -14,26 +14,31 @@ Length is normalised to multiples of four bars between 8 and 128.
 | Lane | Role | Register | Entry rule |
 | --- | --- | --- | --- |
 | Pad | Harmony bed | C3–G5 | Always plays |
+| Chords | Full Smart Chord stabs | C3–E5 | Smart Chord on (lane stays visible but empty when off) |
 | Bass | Root motion | C1–E3 | Intensity ≥ 0.42 |
 | Arp | Motion/texture | G3–C7 | Intensity ≥ preset threshold |
 | Melody | Hook / lyric guide | C4–G6 | Intensity ≥ preset threshold |
-| Vocals | Formant vowel guide | C4–G6 (male −1 octave) | Lyrics mode + voice ≠ none |
+| Vocals | Formant vowel/consonant guide or Text blend | C4–G6 (male −1 octave) | Lyrics mode + voice ≠ none |
 | Drums | Pulse | — | Intensity ≥ preset threshold |
 
-Pad chords are one per bar. Bass and arp are 16-step patterns. Melody phrases are two bars. Drums are per-bar patterns plus fills.
+Pad chords are one per bar. The Chords lane plays a full chord per bar with off-beat strums at higher intensity, acting as the harmonic reference for Smart Chord. Bass and arp are 16-step patterns. Melody phrases are two bars. Drums are per-bar patterns plus fills.
 
-In lyrics mode the Melody lane carries the vocal guide. Each lyric line is placed in a phrase after the Intro and before the Outro, two bars by default or one bar when the arrangement is crowded. The guide uses one note per syllable and is monophonic. When a voice is enabled, the same notes are copied into a separate Vocals lane; the synth guide and the formant voice can be mixed or muted independently. With **No vocals**, the Vocals lane remains visible but empty.
+In lyrics mode the Melody lane carries the vocal guide. Each lyric line is placed in a phrase after the Intro and before the Outro, two bars by default or one bar when the arrangement is crowded. The guide uses one note per syllable and is monophonic. When a voice is enabled, the same notes are copied into a separate Vocals lane; the synth guide and the formant voice can be mixed or muted independently. The Diction setting adds approximate onset/coda consonant bursts and formant transitions without changing the note data. With **No vocals**, the Vocals lane remains visible but empty.
 
-While a voice sings non-empty lyrics, the Melody strip is muted automatically so the vocal is not masked by an identical guide line. The mute is tracked with `guideAutoMuted`, restored when the voice is set to **No vocals**, when the mode returns to Instrumental, or when the lyrics are cleared, and released if the user touches the Melody mute or solo controls (the next voice or mode change may duck again). The vocal synth also has a makeup gain so the solo voice lands near the melody level instead of sitting about 10 dB under it.
+While a lead voice sings non-empty lyrics, the Melody strip is muted automatically so the vocal is not masked by an identical guide line. **Text blend** is exempt: it stays under the music and leaves the melody guide audible. The mute is tracked with `guideAutoMuted`, restored when the voice is set to **No vocals**, when the mode returns to Instrumental, or when the lyrics are cleared, and released if the user touches the Melody mute or solo controls (the next voice or mode change may duck again). The vocal synth also has a makeup gain so the solo voice lands near the melody level instead of sitting about 10 dB under it.
+
+When a melody is locked with **Match words to melody**, the Melody lane reuses the captured note contour instead of composing from the new words. Same line counts keep their captured phrase slots; changed line counts redistribute the captured notes proportionally across the new lines. Pitch edits still apply to the locked notes, vocals mirror the fitted result, and the harmonic guard still covers manual edits. The lock is dropped automatically when key, scale, preset, medley or length changes.
+
+The harmonic guard runs after melody generation and after manual edits. Every strong beat (even integer beats), stressed syllable and lyric phrase ending is snapped to a chord tone from the bar's progression; weak beats remain scale tones. A final pass repeats the check on the finished melody, and vocals copy the corrected pitches. Manual edits preserve direction by choosing the nearest chord tone above or below the original note.
 
 ## Timeline
 
-The canvas shows five instrumental lanes, plus a sixth Vocals lane in lyrics mode. Pitched notes are blocks positioned by beat and pitch range; drum hits are small dots offset by drum type. Section names and boundaries sit above the lanes, bar grid lines below them. A vertical amber playhead follows playback and seeking.
+The canvas shows six instrumental lanes (including Chords), plus a seventh Vocals lane in lyrics mode. Pitched notes are blocks positioned by beat and pitch range; drum hits are small dots offset by drum type. Section names and boundaries sit above the lanes, bar grid lines below them. A vertical amber playhead follows playback and seeking.
 
 ## Mixer
 
-Five strips normally: Pad, Bass, Arp, Melody, Drums. Lyrics mode adds a Vocals strip, even when no voice is selected, so the layout stays stable. Each has a volume fader plus mute and solo. The any-solo rule applies: if any lane is soloed, only soloed lanes are audible. Changes are smoothed with short gain targets and applied to the offline render as well.
+Six strips normally: Pad, Chords, Bass, Arp, Melody, Drums. Lyrics mode adds a Vocals strip, even when no voice is selected, so the layout stays stable. The Chords strip stays visible when Smart Chord is off, so the layout does not jump. Each has a volume fader plus mute and solo. The any-solo rule applies: if any lane is soloed, only soloed lanes are audible. Changes are smoothed with short gain targets and applied to the offline render as well.
 
 ## Export lengths
 
-WAV duration = `bars × 4 × 60 / tempo` plus a 3-second tail for reverb and release. MIDI uses 480 PPQ, a tempo meta event, five tracks in instrumental mode (pad, bass, arp, melody, drums) and a sixth Vocals track on channel 4/program 53 when lyrics and a voice are enabled. Drums stay on channel 10 and the melody guide keeps its "Vocal Melody" name in lyrics mode.
+WAV duration = `bars × 4 × 60 / tempo` plus a 3-second tail for reverb and release. MP3 encodes the same rendered buffer at 192 kbps stereo (44.1 kHz), including the vocals lane when a voice is enabled, with the encoder loaded only for that export. MIDI uses 480 PPQ, a tempo meta event, six tracks in instrumental mode (pad, chords, bass, arp, melody, drums) and a seventh Vocals track on channel 4/program 53 when lyrics and a voice are enabled. Smart Chord off omits the Chords track. Drums stay on channel 10 and the melody guide keeps its "Vocal Melody" name in lyrics mode.

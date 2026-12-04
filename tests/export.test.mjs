@@ -52,7 +52,7 @@ test("encodeWav rejects unsupported bit depths", () => {
   assert.throws(() => encodeWav(fakeStereoBuffer(), { bitDepth: 24 }), /Only 16-bit/);
 });
 
-test("encodeMidi writes a type-1 file with five instrument tracks", () => {
+test("encodeMidi writes a type-1 file with six instrument tracks", () => {
   const arrangement = buildArrangement({
     seed: "midi test",
     prompt: "midi test",
@@ -65,12 +65,17 @@ test("encodeMidi writes a type-1 file with five instrument tracks", () => {
   assert.equal(ascii(view, 0, 4), "MThd");
   assert.equal(view.getUint32(4), 6);
   assert.equal(view.getUint16(8), 1);
-  assert.equal(view.getUint16(10), 6);
+  assert.equal(view.getUint16(10), 7);
   assert.equal(view.getUint16(12), 480);
 
   const text = Buffer.from(bytes).toString("latin1");
-  assert.equal((text.match(/MTrk/g) || []).length, 6);
+  assert.equal((text.match(/MTrk/g) || []).length, 7);
+  assert.ok(text.includes("Chords"));
   assert.ok(bytes.length > 200);
+
+  const plain = encodeMidi(buildArrangement({ seed: "midi test", presetId: "chill", bars: 8, smartChord: false }));
+  assert.equal((Buffer.from(plain).toString("latin1").match(/MTrk/g) || []).length, 6);
+  assert.ok(!Buffer.from(plain).toString("latin1").includes("Chords"));
 });
 
 test("encodeMidi adds a vocal track in lyrics mode", () => {
@@ -85,7 +90,7 @@ test("encodeMidi adds a vocal track in lyrics mode", () => {
   });
   const bytes = encodeMidi(arrangement);
   const text = Buffer.from(bytes).toString("latin1");
-  assert.equal((text.match(/MTrk/g) || []).length, 7);
+  assert.equal((text.match(/MTrk/g) || []).length, 8);
   assert.ok(text.includes("Vocal Melody"));
   assert.ok(text.includes("Vocals"));
   assert.ok(bytes.length > 200);
@@ -100,7 +105,7 @@ test("encodeMidi adds a vocal track in lyrics mode", () => {
     voice: "none"
   });
   const silentText = Buffer.from(encodeMidi(silent)).toString("latin1");
-  assert.equal((silentText.match(/MTrk/g) || []).length, 6);
+  assert.equal((silentText.match(/MTrk/g) || []).length, 7);
   assert.ok(!silentText.includes("Vocals"));
 });
 

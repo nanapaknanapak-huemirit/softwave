@@ -12,11 +12,13 @@ import { NOTE_NAMES, clamp } from "./util.js";
 import { PRESETS, getPreset, makeTitle } from "./presets.js";
 import { analyzeLyrics, buildLyricRhythm, melodyFingerprint, planLyricPhrases } from "./lyrics.js";
 import { normalizeVoiceSettings } from "./voice.js";
+import { fitWordsToMelody } from "./melody.js";
 
-export const PART_ORDER = ["pad", "bass", "arp", "melody", "vocals", "drums"];
+export const PART_ORDER = ["pad", "chords", "bass", "arp", "melody", "vocals", "drums"];
 
 export const PART_LABELS = {
   pad: "Pad",
+  chords: "Chords",
   bass: "Bass",
   arp: "Arp",
   melody: "Melody",
@@ -26,6 +28,7 @@ export const PART_LABELS = {
 
 export const PART_COLORS = {
   pad: "#8f79c6",
+  chords: "#8f7c2f",
   bass: "#2f6c91",
   arp: "#2f7a63",
   melody: "#a24e32",
@@ -37,17 +40,83 @@ export function activeParts(arrangement) {
   return PART_ORDER.filter((part) => part !== "vocals" || arrangement?.mode === "lyrics");
 }
 
-export function applyMelodyEdits(notes, edits, rootMidi, scaleName, low = 55, high = 88) {
+function isStrongBeat(beat) {
+  const rounded = Math.round(beat);
+  return Math.abs(beat - rounded) < 1e-6 && rounded % 2 === 0;
+}
+
+function nearestChordMidi(midi, rootMidi, scaleName, degree, low, high, options = {}) {
+  const classes = chordPitchClasses(rootMidi, scaleName, degree, 4);
+  const center = Math.round(midi);
+  const origin = Number.isFinite(options.origin) ? options.origin : null;
+  const direction = Math.sign(options.direction || 0);
+  let best = null;
+  let bestDistance = Infinity;
+  let fallback = clamp(center, low, high);
+  let fallbackDistance = Infinity;
+  for (let candidate = center - 12; candidate <= center + 12; candidate += 1) {
+    if (candidate < low || candidate > high) continue;
+    if (!classes.has(((candidate % 12) + 12) % 12)) continue;
+    const distance = Math.abs(candidate - midi);
+    if (distance < fallbackDistance) {
+      fallback = candidate;
+      fallbackDistance = distance;
+    }
+    if (direction > 0 && origin !== null && candidate <= origin) continue;
+    if (direction < 0 && origin !== null && candidate >= origin) continue;
+    if (distance < bestDistance) {
+      best = candidate;
+      bestDistance = distance;
+    }
+  }
+  return best ?? fallback;
+}
+
+export function applyMelodyEdits(
+  notes,
+  edits,
+  rootMidi,
+  scaleName,
+  low = 55,
+  high = 88,
+  harmony = null
+) {
   if (!Array.isArray(notes) || !notes.length) return [];
   if (!Array.isArray(edits) || !edits.length) return notes;
   return notes.map((note, index) => {
     const editIndex = Number.isInteger(note.melodyIndex) ? note.melodyIndex : index;
     const steps = Math.round(Number(edits[editIndex]) || 0);
     if (!steps) return note;
-    return {
-      ...note,
-      midi: stepScalePitch(note.midi, rootMidi, scaleName, steps, low, high)
-    };
+    let midi = stepScalePitch(note.midi, rootMidi, scaleName, steps, low, high);
+    if (harmony?.enabled && harmony.chordAt && isStrongBeat(note.beat)) {
+      const bar = Math.floor(note.beat / harmony.beatsPerBar + 1e-9);
+      const degree = harmony.chordAt(bar);
+      midi = nearestChordMidi(midi, rootMidi, scaleName, degree, low, high, {
+        origin: note.midi,
+        direction: steps
+      });
+    }
+    return { ...note, midi };
+  });
+}
+
+function sectionForBeat(sections, beat, beatsPerBar) {
+  let cursor = 0;
+  for (const section of sections) {
+    const end = (cursor + section.bars) * beatsPerBar;
+    if (beat < end - 1e-9) return section;
+    cursor += section.bars;
+  }
+  return sections[sections.length - 1] || null;
+}
+
+function harmonizeMelody(notes, rootMidi, scaleName, beatsPerBar, chordAt, low = 55, high = 88) {
+  return notes.map((note) => {
+    if (!isStrongBeat(note.beat)) return note;
+    const bar = Math.floor(note.beat / beatsPerBar + 1e-9);
+    const degree = chordAt(bar);
+    const midi = nearestChordMidi(note.midi, rootMidi, scaleName, degree, low, high);
+    return midi === note.midi ? note : { ...note, midi };
   });
 }
 
@@ -177,11 +246,14 @@ export function buildArrangement(options = {}) {
     variation = 0,
     mode = "instrumental",
     lyrics = "",
+    smartChord = true,
     voice = "none",
     voiceVibrato = 0.35,
     voiceBreath = 0.3,
+    voiceDiction = 0.6,
     choirSize = 4,
-    melodyEdits = []
+    melodyEdits = [],
+    melodyLock = null
   } = options;
 
   const medley = normalizeMedleyIds(options.medley);
@@ -195,6 +267,7 @@ export function buildArrangement(options = {}) {
   const scaleFinal = SCALES[scale] ? scale : preset.scale;
   const keyFinal = ((Math.round(Number(key) || 0) % 12) + 12) % 12;
   const beatsPerBar = 4;
+  const smartChordFinal = smartChord === undefined ? true : Boolean(smartChord);
   const totalBeats = barsFinal * beatsPerBar;
   const secondsPerBeat = 60 / tempoFinal;
 
@@ -214,9 +287,10 @@ export function buildArrangement(options = {}) {
     voice,
     vibrato: voiceVibrato,
     breath: voiceBreath,
+    diction: voiceDiction,
     choirSize
   });
-  const parts = { pad: [], bass: [], arp: [], melody: [], vocals: [], drums: [] };
+  const parts = { pad: [], chords: [], bass: [], arp: [], melody: [], vocals: [], drums: [] };
   const progression = preset.progression;
   const chordAt = (globalBar) => progression[globalBar % progression.length];
 
@@ -225,24 +299,78 @@ export function buildArrangement(options = {}) {
   let lyricsResult = null;
 
   composePad(parts.pad, sections, keyFinal, scaleFinal, beatsPerBar, chordAt, rng.fork("pad"));
-  composeBass(parts.bass, sections, keyFinal, scaleFinal, beatsPerBar, chordAt, rng.fork("bass"));
-  composeArp(parts.arp, sections, keyFinal, scaleFinal, beatsPerBar, chordAt, rng.fork("arp"));
-  if (lyricsMode) {
-    const analysis = analyzeLyrics(lyricsText);
-    lyricsResult = composeLyricMelody(
-      parts.melody,
+  if (smartChordFinal) {
+    composeSmartChords(
+      parts.chords,
       sections,
-      preset,
       keyFinal,
       scaleFinal,
       beatsPerBar,
       chordAt,
-      analysis,
-      rng.fork(`lyrics:${preset.id}:${hashString(lyricsText)}`),
-      seed,
-      lyricsText,
-      { medley: activeMedley.length > 0 }
+      rng.fork("chords")
     );
+  }
+  composeBass(parts.bass, sections, keyFinal, scaleFinal, beatsPerBar, chordAt, rng.fork("bass"));
+  composeArp(parts.arp, sections, keyFinal, scaleFinal, beatsPerBar, chordAt, rng.fork("arp"));
+  const editList = Array.isArray(melodyEdits) ? melodyEdits : [];
+  const hasEdits = editList.some((value) => Math.round(Number(value) || 0) !== 0);
+  const harmony = smartChordFinal
+    ? { enabled: true, beatsPerBar, chordAt }
+    : null;
+  let melodyLocked = false;
+
+  if (lyricsMode) {
+    const analysis = analyzeLyrics(lyricsText);
+    if (Array.isArray(melodyLock?.notes) && melodyLock.notes.length) {
+      melodyLocked = true;
+      const lockedNotes = melodyLock.notes.map((note, index) => ({
+        part: "melody",
+        melodyIndex: index,
+        lockIndex: index,
+        line: note.line,
+        lineIndex: note.line,
+        beat: note.beat,
+        dur: note.dur,
+        midi: note.midi,
+        velocity: 0.8
+      }));
+      const prepared = hasEdits
+        ? applyMelodyEdits(lockedNotes, editList, keyFinal, scaleFinal, 55, 88, harmony)
+        : lockedNotes;
+      const fitted = fitWordsToMelody(prepared, analysis, {
+        barsPerLine: melodyLock.barsPerLine,
+        capacity: melodyLock.capacity
+      });
+      parts.melody = fitted.notes.map((note) => {
+        const section = sectionForBeat(sections, note.beat, beatsPerBar);
+        const intensity = section?.intensity ?? 0.6;
+        return {
+          ...note,
+          genreId: section?.genreId,
+          velocity: clamp(note.velocity * (0.82 + intensity * 0.18), 0.2, 1)
+        };
+      });
+      lyricsResult = {
+        ...fitted.meta,
+        ...(hasEdits ? { edited: true } : {}),
+        fingerprint: melodyFingerprint(seed, lyricsText, parts.melody)
+      };
+    } else {
+      lyricsResult = composeLyricMelody(
+        parts.melody,
+        sections,
+        preset,
+        keyFinal,
+        scaleFinal,
+        beatsPerBar,
+        chordAt,
+        analysis,
+        rng.fork(`lyrics:${preset.id}:${hashString(lyricsText)}`),
+        seed,
+        lyricsText,
+        { medley: activeMedley.length > 0, smartChord: smartChordFinal }
+      );
+    }
   } else {
     composeMelody(
       parts.melody,
@@ -253,17 +381,42 @@ export function buildArrangement(options = {}) {
       beatsPerBar,
       chordAt,
       rng.fork("melody"),
-      { medley: activeMedley.length > 0 }
+      { medley: activeMedley.length > 0, smartChord: smartChordFinal }
     );
   }
 
-  const editList = Array.isArray(melodyEdits) ? melodyEdits : [];
-  if (lyricsMode && editList.some((value) => Math.round(Number(value) || 0) !== 0)) {
-    parts.melody = applyMelodyEdits(parts.melody, editList, keyFinal, scaleFinal);
+  if (!melodyLocked && lyricsMode && hasEdits) {
+    parts.melody = applyMelodyEdits(
+      parts.melody,
+      editList,
+      keyFinal,
+      scaleFinal,
+      55,
+      88,
+      harmony
+    );
     if (lyricsResult) {
       lyricsResult = {
         ...lyricsResult,
         edited: true,
+        fingerprint: melodyFingerprint(seed, lyricsText, parts.melody)
+      };
+    }
+  }
+
+  if (!melodyLocked && smartChordFinal) {
+    parts.melody = harmonizeMelody(
+      parts.melody,
+      keyFinal,
+      scaleFinal,
+      beatsPerBar,
+      chordAt,
+      55,
+      88
+    );
+    if (lyricsResult) {
+      lyricsResult = {
+        ...lyricsResult,
         fingerprint: melodyFingerprint(seed, lyricsText, parts.melody)
       };
     }
@@ -291,10 +444,12 @@ export function buildArrangement(options = {}) {
     variation,
     prompt,
     mode: lyricsMode ? "lyrics" : "instrumental",
+    smartChord: smartChordFinal,
     lyrics: lyricsMode ? lyricsText : "",
     lyricsMeta: lyricsResult,
     voice: voiceSettings,
     melodyOriginal: lyricsMode,
+    melodyLocked,
     melodyEdits: editList.map((value) => Math.round(Number(value) || 0)),
     presetId: preset.id,
     presetName: activeMedley.length
@@ -327,7 +482,10 @@ function defaultMix(presets) {
   for (const part of PART_ORDER) {
     const volume =
       list.reduce(
-        (sum, preset) => sum + (preset.levels?.[part] ?? (part === "vocals" ? 0.48 : 0.5)),
+        (sum, preset) =>
+          sum +
+          (preset.levels?.[part] ??
+            (part === "vocals" ? 0.48 : part === "chords" ? 0.34 : 0.5)),
         0
       ) / list.length;
     mix[part] = {
@@ -365,6 +523,45 @@ function composePad(part, sections, key, scale, beatsPerBar, chordAt, rng) {
             genreId: section.genreId
           });
         }
+      }
+    }
+    cursor += section.bars;
+  }
+}
+
+function composeSmartChords(part, sections, key, scale, beatsPerBar, chordAt, rng) {
+  let cursor = 0;
+  for (const section of sections) {
+    const preset = section.preset;
+    const rootMidi = key + 12 * (preset.pad.octave + 1);
+    const size = Math.max(3, Math.min(5, Math.round(preset.chordSize || 3)));
+    for (let i = 0; i < section.bars; i += 1) {
+      const globalBar = cursor + i;
+      const degree = chordAt(globalBar);
+      const chord = fitVoicing(chordMidi(rootMidi, scale, degree, size), 48, 76);
+      const hits = [{ beat: 0, dur: section.intensity >= 0.55 ? 1.9 : 3.5 }];
+      if (section.intensity >= 0.55) hits.push({ beat: 2, dur: 1.8 });
+      if (section.intensity >= 0.86) hits.push({ beat: 3.5, dur: 0.42 });
+      for (const hit of hits) {
+        const beat = globalBar * beatsPerBar + hit.beat;
+        const velocity = clamp(
+          (0.34 + section.intensity * 0.26) *
+            (hit.beat === 0 ? 1 : 0.82) *
+            rng.float(0.96, 1.04),
+          0.12,
+          1
+        );
+        chord.forEach((midi, index) => {
+          part.push({
+            part: "chords",
+            beat,
+            dur: hit.dur,
+            midi,
+            velocity,
+            strum: index * 0.014,
+            genreId: section.genreId
+          });
+        });
       }
     }
     cursor += section.bars;
@@ -456,6 +653,7 @@ function composeArp(part, sections, key, scale, beatsPerBar, chordAt, rng) {
 
 function composeMelody(part, sections, preset, key, scale, beatsPerBar, chordAt, rng, options = {}) {
   const medley = Boolean(options.medley);
+  const smartChord = Boolean(options.smartChord);
   const base = melodyBase(key, preset.melody.octave);
   let previousStep = rng.int(0, 6);
   let motif = null;
@@ -492,6 +690,20 @@ function composeMelody(part, sections, preset, key, scale, beatsPerBar, chordAt,
       } else {
         phraseNotes = makePhrase(rng, chords, scale, sectionPreset.melody, barsHere, previousStep);
         motif = phraseNotes;
+      }
+
+      if (smartChord && phraseNotes.length) {
+        const lastNote = phraseNotes[phraseNotes.length - 1];
+        const barOffset = Math.min(
+          barsHere - 1,
+          Math.max(0, Math.floor(lastNote.beat / beatsPerBar))
+        );
+        lastNote.step = snapToChord(
+          rng,
+          lastNote.step,
+          chordAt(startBar + barOffset),
+          scale
+        );
       }
 
       for (const note of phraseNotes) {
@@ -558,6 +770,7 @@ function composeLyricMelody(
     .reduce((sum, section) => sum + section.bars, 0);
   const plan = planLyricPhrases(analysis.lines, middleBars);
   const slots = buildLyricSlots(sections, plan.barsPerLine);
+  const smartChord = Boolean(options.smartChord);
   const base = melodyBase(key, preset.melody.octave);
   let previousStep = rng.int(0, 6);
   let motif = null;
@@ -588,6 +801,21 @@ function composeLyricMelody(
       previousStep = step;
     }
 
+    if (smartChord && rhythm.notes.length) {
+      const lastIndex = rhythm.notes.length - 1;
+      const lastNote = rhythm.notes[lastIndex];
+      const barOffset = Math.min(
+        plan.barsPerLine - 1,
+        Math.max(0, Math.floor(lastNote.beat / beatsPerBar))
+      );
+      steps[lastIndex] = snapToChord(
+        rng,
+        steps[lastIndex],
+        chordAt(slot.startBar + barOffset),
+        scale
+      );
+    }
+
     motif = { steps };
     const sectionPreset = slot.section?.preset || preset;
     for (let n = 0; n < rhythm.notes.length; n += 1) {
@@ -607,6 +835,9 @@ function composeLyricMelody(
         velocity,
         vowel: note.vowel,
         syllable: note.syllable,
+        onset: note.onset,
+        coda: note.coda,
+        lineIndex: i,
         genreId: slot.genreId
       });
     }
@@ -788,7 +1019,7 @@ function applySwing(beat, swing) {
 
 export function flatten(arrangement) {
   const events = [];
-  for (const name of ["pad", "bass", "arp", "melody", "vocals"]) {
+  for (const name of ["pad", "chords", "bass", "arp", "melody", "vocals"]) {
     for (const note of arrangement.parts[name] || []) {
       const event = {
         part: name,
@@ -799,6 +1030,9 @@ export function flatten(arrangement) {
       };
       if (note.vowel) event.vowel = note.vowel;
       if (note.syllable) event.syllable = note.syllable;
+      if (note.onset?.length) event.onset = note.onset.slice();
+      if (note.coda?.length) event.coda = note.coda.slice();
+      if (note.strum) event.strum = note.strum;
       events.push(event);
     }
   }

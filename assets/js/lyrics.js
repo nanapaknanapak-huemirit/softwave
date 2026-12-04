@@ -1,5 +1,5 @@
 import { hashString } from "./seed.js";
-import { syllableVowels } from "./voice.js";
+import { syllablePhonemes } from "./voice.js";
 
 function stripWord(value) {
   return String(value || "")
@@ -37,18 +37,26 @@ export function analyzeLine(line) {
   const stress = [];
   const vowels = [];
   const syllableTokens = [];
+  const phonemes = [];
   let syllables = 0;
   for (const word of words) {
     const count = countSyllables(word);
-    const details = syllableVowels(word, count);
+    const details = syllablePhonemes(word, count);
     syllables += count;
     for (let i = 0; i < count; i += 1) {
+      const detail = details[i] || { token: "", vowel: "schwa", onset: [], coda: [] };
       stress.push(i === 0);
-      vowels.push(details[i]?.vowel ?? "schwa");
-      syllableTokens.push(details[i]?.token ?? "");
+      vowels.push(detail.vowel ?? "schwa");
+      syllableTokens.push(detail.token ?? "");
+      phonemes.push({
+        token: detail.token ?? "",
+        vowel: detail.vowel ?? "schwa",
+        onset: Array.isArray(detail.onset) ? detail.onset.slice() : [],
+        coda: Array.isArray(detail.coda) ? detail.coda.slice() : []
+      });
     }
   }
-  return { text, words, syllables, stress, vowels, syllableTokens };
+  return { text, words, syllables, stress, vowels, syllableTokens, phonemes };
 }
 
 export function analyzeLyrics(input) {
@@ -114,12 +122,15 @@ export function buildLyricRhythm(line, beats, rng) {
     const beat = Math.min(totalBeats - grid, i * step);
     const next = i + 1 < count ? Math.min(totalBeats, (i + 1) * step) : totalBeats;
     const dur = Math.max(grid, (next - beat) * (rng ? rng.float(0.88, 0.96) : 0.92));
+    const phoneme = line?.phonemes?.[i];
     notes.push({
       beat,
       dur,
       stress: Boolean(line?.stress?.[i]),
       vowel: line?.vowels?.[i] ?? "schwa",
-      syllable: line?.syllableTokens?.[i] ?? ""
+      syllable: line?.syllableTokens?.[i] ?? "",
+      onset: Array.isArray(phoneme?.onset) ? phoneme.onset.slice() : [],
+      coda: Array.isArray(phoneme?.coda) ? phoneme.coda.slice() : []
     });
   }
 

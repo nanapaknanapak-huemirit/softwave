@@ -8,6 +8,7 @@ import {
   formantsFor,
   normalizeVoiceSettings,
   splitVowelGroups,
+  syllablePhonemes,
   syllableVowels,
   voiceProfile,
   vowelKeyForGroup
@@ -21,12 +22,15 @@ test("normalizeVoiceSettings repairs types and clamps controls", () => {
     voice: "choir",
     vibrato: 3,
     breath: -1,
+    diction: 4,
     choirSize: 99
   });
   assert.equal(settings.voice, "choir");
   assert.equal(settings.vibrato, 1);
   assert.equal(settings.breath, 0);
+  assert.equal(settings.diction, 1);
   assert.equal(settings.choirSize, 5);
+  assert.equal(normalizeVoiceSettings({ diction: -2 }).diction, 0);
   assert.equal(normalizeVoiceSettings({ voice: "robot" }).voice, "none");
   for (const id of VOICE_IDS) {
     assert.equal(normalizeVoiceSettings({ voice: id }).voice, id);
@@ -60,6 +64,22 @@ test("syllableVowels keeps one entry per counted syllable", () => {
   assert.ok(padded.every((entry) => entry.vowel === "u"));
 });
 
+test("syllablePhonemes carries consonants into the lyric pipeline", () => {
+  const hello = syllablePhonemes("hello", 2);
+  assert.equal(hello.length, 2);
+  assert.deepEqual(hello[0].onset, ["h"]);
+  assert.deepEqual(hello[0].coda, ["l"]);
+  assert.deepEqual(hello[1].onset, ["l"]);
+  assert.equal(hello[0].vowel, "e");
+  const line = analyzeLine("hello world");
+  assert.deepEqual(line.phonemes[0].onset, ["h"]);
+  assert.deepEqual(line.phonemes[1].onset, ["l"]);
+  assert.deepEqual(line.phonemes[2].coda, ["r", "l", "d"]);
+  const rhythm = buildLyricRhythm(line, 8, new Rng("phonemes"));
+  assert.deepEqual(rhythm.notes[0].onset, ["h"]);
+  assert.deepEqual(rhythm.notes[2].coda, ["r", "l", "d"]);
+});
+
 test("analyzeLine attaches vowels to every syllable and note", () => {
   const line = analyzeLine("mooi-e lief-de");
   assert.equal(line.syllables, 4);
@@ -85,6 +105,11 @@ test("formants and voice profiles differ by voice type", () => {
   assert.equal(voiceProfile("male").octaveShift, -12);
   assert.equal(voiceProfile("male").formantType, "male");
   assert.equal(voiceProfile("unknown").voice, "female");
+
+  const blend = voiceProfile("blend");
+  assert.equal(blend.formantType, "female");
+  assert.ok(blend.level < voiceProfile("female").level, "text blend sits under the lead voices");
+  assert.ok(blend.breath > 1, "text blend adds a little more breath");
 });
 
 test("choir plans are deterministic and bounded", () => {

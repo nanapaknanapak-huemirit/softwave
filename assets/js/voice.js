@@ -1,20 +1,36 @@
+import {
+  VOWEL_KEYS,
+  consonantProfile,
+  splitVowelGroups,
+  syllablePhonemes,
+  vowelKeyForGroup
+} from "./phonemes.js";
+
+export {
+  VOWEL_KEYS,
+  consonantProfile,
+  splitVowelGroups,
+  syllablePhonemes,
+  vowelKeyForGroup
+};
+
 const clamp01 = (value) => Math.min(1, Math.max(0, Number(value) || 0));
 
-export const VOICE_IDS = ["none", "female", "male", "choir"];
+export const VOICE_IDS = ["none", "blend", "female", "male", "choir"];
 
 export const VOICE_LABELS = {
   none: "No vocals",
+  blend: "Text blend",
   female: "Soft female",
   male: "Male voice",
   choir: "Choir"
 };
 
-export const VOWEL_KEYS = ["a", "e", "i", "o", "u", "schwa"];
-
 export const DEFAULT_VOICE = Object.freeze({
   voice: "none",
   vibrato: 0.35,
   breath: 0.3,
+  diction: 0.6,
   choirSize: 4
 });
 
@@ -36,37 +52,6 @@ const MALE_FORMANTS = {
   schwa: [[450, 1, 7], [1300, 0.45, 9], [2200, 0.14, 10]]
 };
 
-const VOWEL_PATTERNS = [
-  ["ooi", "o"],
-  ["aai", "a"],
-  ["oei", "u"],
-  ["eeu", "e"],
-  ["eau", "o"],
-  ["ieu", "u"],
-  ["oeu", "u"],
-  ["ij", "e"],
-  ["ei", "e"],
-  ["ui", "u"],
-  ["oe", "u"],
-  ["eu", "u"],
-  ["ou", "o"],
-  ["au", "o"],
-  ["ai", "e"],
-  ["ay", "e"],
-  ["oy", "o"],
-  ["ie", "i"],
-  ["aa", "a"],
-  ["ee", "e"],
-  ["oo", "o"],
-  ["uu", "u"],
-  ["y", "i"],
-  ["a", "a"],
-  ["e", "e"],
-  ["i", "i"],
-  ["o", "o"],
-  ["u", "u"]
-];
-
 export function normalizeVoiceSettings(raw = {}) {
   const source = raw && typeof raw === "object" ? raw : {};
   const voice = VOICE_IDS.includes(source.voice) ? source.voice : DEFAULT_VOICE.voice;
@@ -75,51 +60,13 @@ export function normalizeVoiceSettings(raw = {}) {
     voice,
     vibrato: clamp01(source.vibrato ?? DEFAULT_VOICE.vibrato),
     breath: clamp01(source.breath ?? DEFAULT_VOICE.breath),
+    diction: clamp01(source.diction ?? DEFAULT_VOICE.diction),
     choirSize
   };
 }
 
-export function vowelKeyForGroup(group) {
-  const text = String(group ?? "").toLowerCase();
-  if (!text) return "schwa";
-  for (const [pattern, vowel] of VOWEL_PATTERNS) {
-    if (text.startsWith(pattern)) return vowel;
-  }
-  return "schwa";
-}
-
-function stripAccents(text) {
-  return String(text ?? "")
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
-}
-
-export function splitVowelGroups(word) {
-  const clean = stripAccents(word)
-    .replace(/[^a-z-]/g, "")
-    .replace(/ij/g, "ei");
-  const groups = [];
-  for (const part of clean.split("-")) {
-    const matches = part.match(/[aeiouy]+/g);
-    if (matches) groups.push(...matches);
-  }
-  return groups;
-}
-
 export function syllableVowels(word, count) {
-  const total = Math.max(0, Math.floor(Number(count) || 0));
-  if (!total) return [];
-  const groups = splitVowelGroups(word);
-  const tokens = [];
-  for (let index = 0; index < total; index += 1) {
-    const token = groups[index] ?? groups[groups.length - 1] ?? "";
-    tokens.push({
-      token,
-      vowel: token ? vowelKeyForGroup(token) : "schwa"
-    });
-  }
-  return tokens;
+  return syllablePhonemes(word, count).map(({ token, vowel }) => ({ token, vowel }));
 }
 
 export function formantsFor(vowel, formantType = "female") {
@@ -135,6 +82,9 @@ export function voiceProfile(type) {
   }
   if (voice === "choir") {
     return { voice, level: 0.58, octaveShift: 0, formantType: "female" };
+  }
+  if (voice === "blend") {
+    return { voice, level: 0.58, octaveShift: 0, formantType: "female", breath: 1.35 };
   }
   return { voice, level: 1, octaveShift: 0, formantType: "female" };
 }

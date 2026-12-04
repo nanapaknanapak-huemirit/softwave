@@ -2,11 +2,15 @@ import { PART_LABELS, PART_ORDER, activeParts, buildArrangement } from "./compos
 import { Transport } from "./engine.js";
 import { midiBlob, wavBlob } from "./export.js";
 import { lyricSummary } from "./lyrics.js";
+import { melodyLockContext, melodyLockFromNotes, melodyLockMatches } from "./melody.js";
+import { encodeMp3, mp3Blob } from "./mp3.js";
 import { PRESETS, PRESET_ORDER } from "./presets.js";
 import { renderArrangement } from "./render.js";
 import { SCALE_LABELS, SCALE_IDS } from "./theory.js";
 import {
+  activateVoiceMix,
   applyGuideAutoMute,
+  applyTextBlend,
   arrangementOptions,
   decodeHash,
   defaultMix,
@@ -45,6 +49,8 @@ const els = {
   voiceVibratoOut: $("#voice-vibrato-output"),
   voiceBreath: $("#voice-breath"),
   voiceBreathOut: $("#voice-breath-output"),
+  voiceDiction: $("#voice-diction"),
+  voiceDictionOut: $("#voice-diction-output"),
   choirSize: $("#choir-size"),
   legendVocals: $("#legend-vocals"),
   presetCount: $("#preset-count"),
@@ -84,6 +90,7 @@ const els = {
   canvasHint: $("#canvas-hint"),
   mixer: $("#mixer-list"),
   exportWav: $("#export-wav"),
+  exportMp3: $("#export-mp3"),
   exportMidi: $("#export-midi"),
   exportStatus: $("#export-status"),
   exportCard: document.querySelector(".export-card"),
@@ -103,10 +110,12 @@ const els = {
   melodyHigher: $("#melody-higher"),
   melodyReset: $("#melody-reset"),
   melodyNew: $("#melody-new"),
+  melodyMatch: $("#melody-match"),
   stepButtons: document.querySelectorAll("[data-go-step]"),
   stepPanels: document.querySelectorAll("[data-step-panel]"),
   nextButtons: document.querySelectorAll("[data-next-step]"),
   voiceChoices: document.querySelectorAll("[data-voice-choice]"),
+  smartChordToggle: $("#smart-chord-toggle"),
   moreToggle: document.querySelector("[data-more-magic]")
 };
 
@@ -170,6 +179,13 @@ function clearMelodyEdits() {
   saveSettings(settings);
 }
 
+function clearMelodyLock() {
+  if (!settings.melodyLock && !hasMelodyEdits()) return;
+  settings = normalizeSettings({ ...settings, melodyLock: null, melodyEdits: [] });
+  selectedMelodyIndex = 0;
+  saveSettings(settings);
+}
+
 function selectedMelodyNote() {
   const notes = arrangement?.parts?.melody || [];
   if (!notes.length) return null;
@@ -195,6 +211,12 @@ function syncMelodyEditor() {
         ? "Pick a voice or regenerate to hear these words."
         : "Write a line of lyrics first, then come back here.";
     }
+    if (els.melodyMatch) {
+      els.melodyMatch.disabled = true;
+      els.melodyMatch.setAttribute("aria-pressed", "false");
+      els.melodyMatch.classList.remove("is-on");
+      els.melodyMatch.textContent = "Match words to melody";
+    }
     return;
   }
   if (!notes.some((note, index) => (Number.isInteger(note.melodyIndex) ? note.melodyIndex : index) === selectedMelodyIndex)) {
@@ -211,12 +233,25 @@ function syncMelodyEditor() {
       ? `${note.syllable || note.vowel || "la"} · ${noteName(note.midi)}`
       : "Pick a note";
   }
+  const locked = Boolean(settings.melodyLock);
   if (els.melodyStatus) {
     els.melodyStatus.textContent = `${notes.length} note${notes.length === 1 ? "" : "s"}${
-      edited ? " · your melody" : " · generated from your words"
+      locked
+        ? edited
+          ? " · locked melody · your edits"
+          : " · locked melody · words fitted"
+        : edited
+          ? " · your melody"
+          : " · generated from your words"
     } · tap a note, then Higher or Lower`;
   }
   if (els.melodyReset) els.melodyReset.disabled = !edited;
+  if (els.melodyMatch) {
+    els.melodyMatch.disabled = !lyricsReady;
+    els.melodyMatch.setAttribute("aria-pressed", String(locked));
+    els.melodyMatch.classList.toggle("is-on", locked);
+    els.melodyMatch.textContent = locked ? "Unlock melody" : "Match words to melody";
+  }
 }
 
 function noteName(midi) {
@@ -233,7 +268,11 @@ function nudgeSelectedNote(delta) {
     return;
   }
   const edits = Array.isArray(settings.melodyEdits) ? [...settings.melodyEdits] : [];
-  const index = Number.isInteger(note.melodyIndex) ? note.melodyIndex : selectedMelodyIndex;
+  const index = settings.melodyLock && Number.isInteger(note.lockIndex)
+    ? note.lockIndex
+    : Number.isInteger(note.melodyIndex)
+      ? note.melodyIndex
+      : selectedMelodyIndex;
   while (edits.length <= index) edits.push(0);
   const next = clamp((Number(edits[index]) || 0) + delta, -12, 12);
   if (next === edits[index]) {
@@ -257,7 +296,7 @@ function resetMelody() {
 
 function newMelody() {
   captureForm();
-  clearMelodyEdits();
+  clearMelodyLock();
   settings = normalizeSettings({ ...settings, variation: (settings.variation + 1) % 1000 });
   syncControls();
   generate({ autoplay: transport.playing, announce: false }).then(() => {
@@ -266,12 +305,59 @@ function newMelody() {
   });
 }
 
+async function toggleMelodyMatch() {
+  if (settings.melodyLock) {
+    clearMelodyLock();
+    await generate({ autoplay: transport.playing, announce: false });
+    syncMelodyEditor();
+    showToast(els.toast, "Melody unlocked. Your words grow a new tune again.", "success");
+    return;
+  }
+
+  captureForm();
+  if (settings.mode !== "lyrics" || !settings.lyrics.trim()) {
+    showToast(els.toast, "Write some lyrics first so there is a melody to match.", "info");
+    setStep("words", { focus: true });
+    return;
+  }
+  if (!arrangement || arrangement.mode !== "lyrics" || arrangement.lyrics !== settings.lyrics.trim()) {
+    await generate({ autoplay: transport.playing, announce: false });
+  }
+  if (!arrangement?.parts?.melody?.length) {
+    showToast(els.toast, "There is no melody to match yet.", "info");
+    return;
+  }
+
+  const lock = melodyLockFromNotes(arrangement.parts.melody, {
+    barsPerLine: arrangement.lyricsMeta?.barsPerLine,
+    capacity: arrangement.lyricsMeta?.capacity,
+    context: melodyLockContext(settings)
+  });
+  if (!lock) {
+    showToast(els.toast, "That melody could not be locked. Try again.", "error");
+    return;
+  }
+
+  settings = normalizeSettings({ ...settings, melodyLock: lock, melodyEdits: [] });
+  selectedMelodyIndex = 0;
+  saveSettings(settings);
+  await generate({ autoplay: transport.playing, announce: false });
+  syncMelodyEditor();
+  showToast(els.toast, "Melody locked. New words will fit these notes.", "success");
+}
+
 function syncVoiceChoices() {
   for (const choice of els.voiceChoices) {
     const active = choice.dataset.voiceChoice === settings.voice;
     choice.classList.toggle("is-active", active);
     choice.setAttribute("aria-pressed", String(active));
   }
+}
+
+function syncSmartChordUI() {
+  if (!els.smartChordToggle) return;
+  els.smartChordToggle.setAttribute("aria-pressed", String(settings.smartChord));
+  els.smartChordToggle.classList.toggle("is-on", settings.smartChord);
 }
 
 function debounceWithTimer(callback, wait, getTimer, setTimer) {
@@ -326,11 +412,14 @@ const commitLyrics = debounceWithTimer(
   () => {
     captureForm();
     if (els.lyrics?.value.trim() && settings.mode !== "lyrics") {
-      settings = applyGuideAutoMute(normalizeSettings({ ...settings, mode: "lyrics" }));
+      settings = normalizeSettings({ ...settings, mode: "lyrics" });
       updateModeControls();
     }
-    clearMelodyEdits();
+    if (!settings.melodyLock) clearMelodyEdits();
+    settings = withAudibleVoice(settings);
     if (!guideOverride) settings = applyGuideAutoMute(settings);
+    updateVoiceUI();
+    updateLyricsUI();
     generate({ autoplay: transport.playing });
   },
   520,
@@ -473,6 +562,7 @@ function syncControls() {
   updateLyricsUI();
   updateVoiceUI();
   syncMedleyUI();
+  syncSmartChordUI();
   updateSeedHint();
 }
 
@@ -493,6 +583,13 @@ function updateVoiceUI() {
   }
   if (els.voiceBreathOut) {
     els.voiceBreathOut.textContent = `${Math.round(settings.voiceBreath * 100)}%`;
+  }
+  if (els.voiceDiction) {
+    els.voiceDiction.value = String(Math.round(settings.voiceDiction * 100));
+    els.voiceDiction.disabled = vocalsOff;
+  }
+  if (els.voiceDictionOut) {
+    els.voiceDictionOut.textContent = `${Math.round(settings.voiceDiction * 100)}%`;
   }
   if (els.choirSize) {
     els.choirSize.value = String(settings.choirSize);
@@ -517,7 +614,9 @@ function updateLyricsUI(meta = null) {
     els.lyricsNote.textContent =
       settings.voice === "none"
         ? "Original melody generated on-device from your lyrics and seed. Nothing is looked up or sampled."
-        : "Formant vocals sing the vowels of each syllable on-device. The melody guide is muted automatically so the vocal leads — unmute Melody in the mixer to hear both.";
+        : settings.voice === "blend"
+          ? "Text blend adds a quiet, chord-aware formant layer under the melody. Consonants and vowels are approximate; the melody guide stays audible. Choose No vocals for silence."
+          : "Formant vocals approximate the consonants and vowels of each syllable on-device. The melody guide is muted automatically so the vocal leads — unmute Melody in the mixer to hear both.";
   }
   if (!els.lyrics) return;
   const summary = lyricSummary(els.lyrics.value);
@@ -530,6 +629,9 @@ function updateLyricsUI(meta = null) {
       text += ` · ${meta.overflowLines} line${meta.overflowLines === 1 ? "" : "s"} do not fit the arrangement`;
     } else if (meta.placedLines) {
       text += ` · ${meta.placedLines} phrase${meta.placedLines === 1 ? "" : "s"} placed`;
+    }
+    if (meta.overflowSyllables) {
+      text += ` · ${meta.overflowSyllables} syllable${meta.overflowSyllables === 1 ? "" : "s"} do not fit this melody`;
     }
   }
   const length = els.lyrics.value.length;
@@ -559,6 +661,7 @@ function formValues() {
     voice: els.voice ? els.voice.value : settings.voice,
     voiceVibrato: els.voiceVibrato ? Number(els.voiceVibrato.value) / 100 : settings.voiceVibrato,
     voiceBreath: els.voiceBreath ? Number(els.voiceBreath.value) / 100 : settings.voiceBreath,
+    voiceDiction: els.voiceDiction ? Number(els.voiceDiction.value) / 100 : settings.voiceDiction,
     choirSize: els.choirSize ? Number(els.choirSize.value) : settings.choirSize
   };
 }
@@ -570,6 +673,11 @@ function captureForm() {
   updateVoiceUI();
   els.tempoOut.textContent = `${settings.tempo} BPM`;
   els.variation.textContent = `Variation ${settings.variation}`;
+}
+
+function withAudibleVoice(next = settings) {
+  const normalized = applyTextBlend(normalizeSettings(next));
+  return normalized.mode === "lyrics" ? activateVoiceMix(normalized) : normalized;
 }
 
 function setStatus(message, tone = "") {
@@ -653,6 +761,11 @@ async function refreshMixer() {
 }
 
 async function generate({ autoplay = false, announce = true } = {}) {
+  if (settings.melodyLock && !melodyLockMatches(settings.melodyLock, settings)) {
+    settings = normalizeSettings({ ...settings, melodyLock: null, melodyEdits: [] });
+    selectedMelodyIndex = 0;
+    showToast(els.toast, "Melody unlocked because the song settings changed.", "info");
+  }
   const next = buildArrangement(arrangementOptions(settings));
   next.mix = normalizeMix(settings.mix, settings.presetId, settings.medley);
   settings.mix = next.mix;
@@ -669,6 +782,7 @@ async function generate({ autoplay = false, announce = true } = {}) {
   writeHash();
   saveSettings(settings);
 
+  const resumeBeat = transport.currentBeat();
   let audioError = null;
   try {
     await transport.load(arrangement);
@@ -683,7 +797,7 @@ async function generate({ autoplay = false, announce = true } = {}) {
   updateTransport();
   if (autoplay && !audioError) {
     try {
-      await transport.play(0);
+      await transport.play(resumeBeat);
     } catch (error) {
       console.error("Softwave playback failed:", error);
       showToast(els.toast, "Press Play to start audio in this browser.", "error");
@@ -787,13 +901,23 @@ function handleMixChange(part, patch) {
 function setExportBusy(busy) {
   exportBusy = busy;
   els.exportWav.disabled = busy;
+  els.exportMp3.disabled = busy;
   els.exportMidi.disabled = busy;
   els.exportCard.classList.toggle("is-busy", busy);
 }
 
+function currentExportArrangement() {
+  captureForm();
+  const target = buildArrangement(arrangementOptions(settings));
+  target.mix = normalizeMix(settings.mix, settings.presetId, settings.medley);
+  settings.mix = target.mix;
+  saveSettings(settings);
+  return target;
+}
+
 async function exportWav() {
   if (exportBusy || !arrangement) return;
-  const target = arrangement;
+  const target = currentExportArrangement();
   setExportBusy(true);
   setStatus("Rendering offline audio…", "busy");
   await new Promise((resolve) => setTimeout(resolve, 40));
@@ -816,15 +940,51 @@ async function exportWav() {
   }
 }
 
+async function exportMp3() {
+  if (exportBusy || !arrangement) return;
+  const target = currentExportArrangement();
+  const hasVocals =
+    target.mode === "lyrics" && target.voice?.voice && target.voice.voice !== "none";
+  setExportBusy(true);
+  setStatus("Rendering offline audio…", "busy");
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  try {
+    const buffer = await renderArrangement(target);
+    setStatus("Encoding MP3… 0%", "busy");
+    const bytes = await encodeMp3(buffer, {
+      bitrate: 192,
+      onProgress: (percent) => setStatus(`Encoding MP3… ${percent}%`, "busy")
+    });
+    const blob = mp3Blob(bytes);
+    const name = `${slugify(target.title)}-${target.tempo}bpm.mp3`;
+    downloadBlob(blob, name);
+    const size = (blob.size / (1024 * 1024)).toFixed(1);
+    const vocalNote = hasVocals ? " · vocals" : "";
+    setStatus(`MP3 ready · ${formatTime(buffer.duration)} · ${size} MB${vocalNote}`, "ok");
+    showToast(els.toast, `Downloaded ${name}`, "success");
+    celebrate();
+    els.live.textContent = "MP3 export finished.";
+  } catch (error) {
+    console.error("MP3 export failed:", error);
+    setStatus(`MP3 export failed: ${error.message}`, "error");
+    showToast(els.toast, "MP3 export failed. See the status line.", "error");
+  } finally {
+    setExportBusy(false);
+  }
+}
+
 function exportMidi() {
   if (exportBusy || !arrangement) return;
   try {
+    const target = currentExportArrangement();
     setStatus("Writing MIDI…", "busy");
-    const blob = midiBlob(arrangement);
-    const name = `${slugify(arrangement.title)}-${arrangement.tempo}bpm.mid`;
+    const blob = midiBlob(target);
+    const name = `${slugify(target.title)}-${target.tempo}bpm.mid`;
     downloadBlob(blob, name);
-    const tracks = arrangement.mode === "lyrics" && arrangement.voice?.voice !== "none" ? 6 : 5;
-    setStatus(`MIDI ready · ${tracks} tracks · ${arrangement.bars} bars`, "ok");
+    const tracks =
+      (target.smartChord === false ? 5 : 6) +
+      (target.mode === "lyrics" && target.voice?.voice !== "none" ? 1 : 0);
+    setStatus(`MIDI ready · ${tracks} tracks · ${target.bars} bars`, "ok");
     showToast(els.toast, `Downloaded ${name}`, "success");
     els.live.textContent = "MIDI export finished.";
   } catch (error) {
@@ -891,6 +1051,9 @@ function handleShortcut(event) {
   } else if (key === "w") {
     event.preventDefault();
     exportWav();
+  } else if (key === "p") {
+    event.preventDefault();
+    exportMp3();
   } else if (key === "m") {
     event.preventDefault();
     exportMidi();
@@ -917,6 +1080,13 @@ function bindEvents() {
   syncMedleyUI();
   els.medleyToggle?.addEventListener("click", toggleMedley);
   els.medleyClear?.addEventListener("click", clearMedley);
+  els.smartChordToggle?.addEventListener("click", () => {
+    captureForm();
+    settings = normalizeSettings({ ...settings, smartChord: !settings.smartChord });
+    syncSmartChordUI();
+    saveSettings(settings);
+    generate({ autoplay: transport.playing });
+  });
 
   for (const button of els.stepButtons) {
     button.addEventListener("click", () => setStep(button.dataset.goStep, { focus: true }));
@@ -935,6 +1105,7 @@ function bindEvents() {
   els.melodyLower?.addEventListener("click", () => nudgeSelectedNote(-1));
   els.melodyReset?.addEventListener("click", resetMelody);
   els.melodyNew?.addEventListener("click", newMelody);
+  els.melodyMatch?.addEventListener("click", toggleMelodyMatch);
   setStep(currentStep);
 
   els.key.addEventListener("change", () => {
@@ -964,7 +1135,7 @@ function bindEvents() {
     if (mode === settings.mode) return;
     captureForm();
     guideOverride = false;
-    settings = applyGuideAutoMute(normalizeSettings({ ...settings, mode }));
+    settings = applyGuideAutoMute(withAudibleVoice({ ...settings, mode }));
     syncControls();
     saveSettings(settings);
     generate({ autoplay: transport.playing });
@@ -976,12 +1147,13 @@ function bindEvents() {
   els.voice?.addEventListener("change", () => {
     captureForm();
     guideOverride = false;
+    settings = normalizeSettings({ ...settings, voiceAuto: false });
     let switched = false;
     if (settings.voice !== "none" && settings.mode !== "lyrics") {
       settings = normalizeSettings({ ...settings, mode: "lyrics" });
       switched = true;
     }
-    settings = applyGuideAutoMute(settings);
+    settings = applyGuideAutoMute(withAudibleVoice(settings));
     syncControls();
     saveSettings(settings);
     if (switched) {
@@ -999,6 +1171,12 @@ function bindEvents() {
   els.voiceBreath?.addEventListener("input", () => {
     if (els.voiceBreathOut) {
       els.voiceBreathOut.textContent = `${els.voiceBreath.value}%`;
+    }
+    commitVoice();
+  });
+  els.voiceDiction?.addEventListener("input", () => {
+    if (els.voiceDictionOut) {
+      els.voiceDictionOut.textContent = `${els.voiceDiction.value}%`;
     }
     commitVoice();
   });
@@ -1036,6 +1214,7 @@ function bindEvents() {
   renderMixer(els.mixer, settings.mix, handleMixChange, initialParts);
 
   els.exportWav.addEventListener("click", exportWav);
+  els.exportMp3.addEventListener("click", exportMp3);
   els.exportMidi.addEventListener("click", exportMidi);
   els.help.addEventListener("click", openHelp);
   els.footerHelp.addEventListener("click", openHelp);
@@ -1049,7 +1228,9 @@ function bindEvents() {
     const shared = decodeHash(location.hash);
     if (!shared) return;
     guideOverride = false;
-    settings = applyGuideAutoMute(normalizeSettings({ ...settings, ...shared }));
+    settings = applyGuideAutoMute(
+      withAudibleVoice({ ...settings, melodyEdits: [], melodyLock: null, ...shared })
+    );
     syncControls();
     updateMixer(els.mixer, settings.mix, activeParts(arrangement));
     generate({ autoplay: false, announce: true });
@@ -1126,7 +1307,9 @@ function frameLoop(timestamp) {
 function applySharedHash() {
   const shared = decodeHash(location.hash);
   if (!shared) return;
-  settings = applyGuideAutoMute(normalizeSettings({ ...settings, ...shared }));
+  settings = applyGuideAutoMute(
+    withAudibleVoice({ ...settings, melodyEdits: [], melodyLock: null, ...shared })
+  );
 }
 
 function registerServiceWorker() {
@@ -1154,6 +1337,7 @@ async function init() {
   populateControls();
   els.presetCount.textContent = String(PRESET_ORDER.length);
   applySharedHash();
+  settings = applyGuideAutoMute(withAudibleVoice(settings));
   syncControls();
   bindEvents();
   updateTransport();

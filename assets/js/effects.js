@@ -71,27 +71,66 @@ export function buildMix(ctx, preset, destination = ctx.destination) {
   delay.connect(delayReturn);
   delayReturn.connect(compressor);
 
+  const vocalBus = track(ctx.createGain());
+  const vocalHighpass = track(ctx.createBiquadFilter());
+  vocalHighpass.type = "highpass";
+  vocalHighpass.frequency.value = 110;
+  const vocalPresence = track(ctx.createBiquadFilter());
+  vocalPresence.type = "peaking";
+  vocalPresence.frequency.value = 2600;
+  vocalPresence.Q.value = 0.9;
+  vocalPresence.gain.value = 2.5;
+  const vocalCompressor = track(ctx.createDynamicsCompressor());
+  vocalCompressor.threshold.value = -22;
+  vocalCompressor.knee.value = 18;
+  vocalCompressor.ratio.value = 3;
+  vocalCompressor.attack.value = 0.005;
+  vocalCompressor.release.value = 0.18;
+  vocalBus.connect(vocalHighpass);
+  vocalHighpass.connect(vocalPresence);
+  vocalPresence.connect(vocalCompressor);
+  vocalCompressor.connect(dry);
+
   const parts = {};
-  for (const name of ["pad", "bass", "arp", "melody", "vocals", "drums"]) {
+  for (const name of ["pad", "chords", "bass", "arp", "melody", "vocals", "drums"]) {
     const gain = track(ctx.createGain());
     gain.gain.value = 1;
-    gain.connect(dry);
+    const output = name === "vocals" ? vocalBus : dry;
+    gain.connect(output);
 
     const reverbAmount =
-      name === "drums" ? 0 : name === "bass" ? 0.2 : name === "pad" ? 0.7 : name === "vocals" ? 0.55 : 0.5;
+      name === "drums"
+        ? 0
+        : name === "bass"
+          ? 0.2
+          : name === "pad"
+            ? 0.7
+            : name === "chords"
+              ? 0.6
+              : name === "vocals"
+                ? 0.55
+                : 0.5;
     if (reverbAmount > 0) {
       const send = track(ctx.createGain());
       send.gain.value = reverbAmount;
-      gain.connect(send);
+      (name === "vocals" ? vocalCompressor : gain).connect(send);
       send.connect(reverbSend);
     }
 
     const delayAmount =
-      name === "drums" || name === "bass" ? 0 : name === "pad" ? 0.25 : name === "vocals" ? 0.28 : 0.45;
+      name === "drums" || name === "bass"
+        ? 0
+        : name === "pad"
+          ? 0.25
+          : name === "chords"
+            ? 0.28
+            : name === "vocals"
+              ? 0.28
+              : 0.45;
     if (delayAmount > 0) {
       const send = track(ctx.createGain());
       send.gain.value = delayAmount;
-      gain.connect(send);
+      (name === "vocals" ? vocalCompressor : gain).connect(send);
       send.connect(delaySend);
     }
 

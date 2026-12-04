@@ -10,6 +10,9 @@ import {
   normalizeBars,
   planSections
 } from "../assets/js/composer.js";
+import { PRESETS } from "../assets/js/presets.js";
+import { chordPitchClasses } from "../assets/js/theory.js";
+import { melodyLockFromNotes } from "../assets/js/melody.js";
 
 const OPTIONS = {
   seed: "rainy study",
@@ -125,16 +128,30 @@ test("lyrics mode writes an original, deterministic guide melody", () => {
     assert.ok(note.syllable);
   }
   assert.equal(a.voice.voice, "female");
+  assert.equal(a.voice.diction, 0.6);
   assert.equal(a.parts.vocals.length, a.parts.melody.length);
   for (const note of a.parts.vocals) {
     assert.equal(note.part, "vocals");
     assert.ok(note.vowel);
     assert.ok(note.syllable);
+    assert.ok(Array.isArray(note.onset));
+    assert.ok(Array.isArray(note.coda));
   }
+  const vocalEvents = flatten(a).filter((event) => event.part === "vocals");
+  assert.ok(vocalEvents.length > 0);
+  assert.ok(vocalEvents.some((event) => (event.onset || []).length > 0));
+  assert.ok(vocalEvents.some((event) => (event.coda || []).length > 0));
 
-  const male = buildArrangement({ ...options, voice: "male", voiceVibrato: 1.4, choirSize: 9 });
+  const male = buildArrangement({
+    ...options,
+    voice: "male",
+    voiceVibrato: 1.4,
+    voiceDiction: -1,
+    choirSize: 9
+  });
   assert.equal(male.voice.voice, "male");
   assert.equal(male.voice.vibrato, 1);
+  assert.equal(male.voice.diction, 0);
   assert.equal(male.voice.choirSize, 5);
   assert.equal(male.parts.vocals.length, male.parts.melody.length);
 
@@ -232,4 +249,124 @@ test("melody edits apply to a lyrics arrangement and mirror to vocals", () => {
 
   const untouched = buildArrangement({ ...options, melodyEdits: [0] });
   assert.deepEqual(untouched.parts.melody, base.parts.melody);
+});
+test("Smart Chord fills full, scale-appropriate chords for every bar", () => {
+  const arrangement = buildArrangement(OPTIONS);
+  assert.equal(arrangement.smartChord, true);
+  assert.ok(arrangement.parts.chords.length > 0);
+  const progression = PRESETS[arrangement.presetId].progression;
+  const byBeat = new Map();
+  for (const note of arrangement.parts.chords) {
+    assert.equal(note.part, "chords");
+    const bar = Math.floor(note.beat / 4);
+    const classes = chordPitchClasses(
+      arrangement.key,
+      arrangement.scale,
+      progression[bar % progression.length],
+      4
+    );
+    assert.ok(
+      classes.has(((note.midi % 12) + 12) % 12),
+      `chord note at beat ${note.beat} should belong to the bar chord`
+    );
+    if (!byBeat.has(note.beat)) byBeat.set(note.beat, new Set());
+    byBeat.get(note.beat).add(((note.midi % 12) + 12) % 12);
+  }
+  for (const classes of byBeat.values()) {
+    assert.ok(classes.size >= 3, "each chord hit is a full chord");
+  }
+
+  const off = buildArrangement({ ...OPTIONS, smartChord: false });
+  assert.equal(off.smartChord, false);
+  assert.equal(off.parts.chords.length, 0);
+});
+
+test("Smart Chord keeps strong melody beats and manual edits in harmony", () => {
+  const arrangement = buildArrangement(OPTIONS);
+  const progression = PRESETS[arrangement.presetId].progression;
+  const check = (notes, label) => {
+    for (const note of notes) {
+      if (note.beat % 2 !== 0) continue;
+      const bar = Math.floor(note.beat / 4);
+      const classes = chordPitchClasses(
+        arrangement.key,
+        arrangement.scale,
+        progression[bar % progression.length],
+        4
+      );
+      assert.ok(
+        classes.has(((note.midi % 12) + 12) % 12),
+        `${label} note at beat ${note.beat} should be a chord tone`
+      );
+    }
+  };
+  check(arrangement.parts.melody, "generated");
+
+  const lyrics = "one two three\nfour five six\nseven eight\nnine ten";
+  const lyricOptions = { ...OPTIONS, mode: "lyrics", lyrics, voice: "female" };
+  const base = buildArrangement(lyricOptions);
+  const edits = [];
+  edits[0] = 1;
+  edits[1] = -1;
+  const edited = buildArrangement({ ...lyricOptions, melodyEdits: edits });
+  assert.notDeepEqual(edited.parts.melody, base.parts.melody);
+  check(edited.parts.melody, "edited");
+  assert.deepEqual(
+    edited.parts.vocals.map((note) => note.midi),
+    edited.parts.melody.map((note) => note.midi)
+  );
+});
+
+test("locked lyrics melody keeps its notes while new words are fitted", () => {
+  const sourceOptions = {
+    ...OPTIONS,
+    bars: 16,
+    mode: "lyrics",
+    lyrics: "Automatic Lien as a Remedy",
+    voice: "female"
+  };
+  const source = buildArrangement(sourceOptions);
+  assert.ok(source.parts.melody.length > 0);
+  const lock = melodyLockFromNotes(source.parts.melody, {
+    barsPerLine: source.lyricsMeta.barsPerLine,
+    capacity: source.lyricsMeta.capacity,
+    context: {
+      key: source.key,
+      scale: source.scale,
+      presetId: source.presetId,
+      medley: source.medley,
+      bars: source.bars
+    }
+  });
+  assert.ok(lock);
+
+  const same = buildArrangement({ ...sourceOptions, melodyLock: lock });
+  assert.equal(same.melodyLocked, true);
+  assert.equal(same.lyricsMeta.locked, true);
+  assert.equal(same.parts.melody.length, source.parts.melody.length);
+  assert.deepEqual(
+    same.parts.melody.map((note) => note.midi),
+    source.parts.melody.map((note) => note.midi)
+  );
+
+  const changed = buildArrangement({
+    ...sourceOptions,
+    lyrics: "Lien as a Remedy",
+    melodyLock: lock
+  });
+  assert.equal(changed.melodyLocked, true);
+  assert.equal(changed.lyricsMeta.syllableCount, 6);
+  assert.equal(changed.parts.melody.length, 6);
+  assert.equal(changed.lyricsMeta.overflowSyllables, 0);
+  assert.deepEqual(
+    changed.parts.vocals.map((note) => note.midi),
+    changed.parts.melody.map((note) => note.midi)
+  );
+
+  const edits = [];
+  edits[0] = 1;
+  const edited = buildArrangement({ ...sourceOptions, melodyLock: lock, melodyEdits: edits });
+  assert.equal(edited.melodyLocked, true);
+  assert.equal(edited.lyricsMeta.edited, true);
+  assert.notEqual(edited.lyricsMeta.fingerprint, same.lyricsMeta.fingerprint);
 });

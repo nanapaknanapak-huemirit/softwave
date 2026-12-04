@@ -66,8 +66,10 @@ Scale, key, tempo and length can override the preset. `auto` keeps the preset's 
 - `theory.js` holds seven-note scales: major, natural minor, Dorian, Mixolydian, Lydian and harmonic minor.
 - Chords are stacked scale thirds; voicings are shifted by octaves until they sit inside a target register.
 - The pad plays one chord per bar, with an upper duplicate pair in high-intensity sections.
+- The **Chords** lane plays one full chord per bar from the same progression, fitted to a comfortable register with a short strum. Higher-intensity sections add off-beat hits so the layer is rhythmic rather than another sustained pad.
 - Bass follows a 16-step root/fifth/octave pattern and is constrained to a low register.
 - The melody prefers chord tones on strong beats and steps diatonically elsewhere.
+- **Smart Chord** (default on) is the harmonic authority: strong beats, stressed syllables and lyric phrase endings snap to chord tones, weak beats stay in the scale, and a final validation pass guarantees strong-beat notes are chord tones. Manual edits on strong beats snap to the nearest chord tone in the edited direction, so an upward nudge cannot fall back to the original note. With Smart Chord off, the Chords lane stays empty and edits only use scale snapping.
 
 ## Melody and motif
 
@@ -90,11 +92,13 @@ Scale, key, tempo and length can override the preset. `auto` keeps the preset's 
 ## Lyrics melody guide
 
 - Lyrics mode writes an original guide melody. The melody lane stays the guide so playback, mixing, WAV and MIDI keep working even with vocals disabled.
-- When a voice is enabled, the guide notes are copied into a separate vocals lane so the singer can be balanced, muted or exported independently.
+- When a voice is enabled, the guide notes are copied into a separate vocals lane so the singer can be balanced, muted or exported independently. With **Text blend**, the copied notes keep the melody guide audible instead of ducking it.
 - `lyrics.js` splits the text into non-empty lines and estimates syllables with a vowel-group heuristic. Hyphenated words are summed; the UI shows the live line and syllable count.
 - Each lyric line gets a two-bar phrase. When the arrangement has too many lines for two bars each, the planner falls back to one bar per line and reports the extra lines that do not fit.
 - Phrases start after the intro and finish before the outro, so the guide sits inside the arrangement.
 - One note is placed per syllable on a quantized grid. Word-initial syllables and strong beats are more likely to land on chord tones; weak syllables move diatonically.
+- **Match words to melody** captures the current melody as a lock in `melody.js`. Each locked note stores beat, duration, MIDI pitch and source line. On later lyric edits the notes are re-fitted: extra syllables split long notes, fewer syllables merge adjacent notes, and a changed line count redistributes the captured notes proportionally by syllable weight. The 16th-note grid is the floor, so overflow is reported instead of creating unplayable durations.
+- A lock keeps absolute pitches. Changing key, scale, preset, medley or length clears it automatically with a toast; tempo, voice, diction and mix changes keep it. Locks persist in `localStorage` and as a compact `fit` share parameter, while pitch edits stay in `mel`.
 - Even lines generate a fresh contour and odd lines mutate the previous motif, which keeps the guide singable without sounding random.
 - The lyric RNG is a fork seeded from the preset and a hash of the words, so different lyrics or presets produce different melodies while the same inputs and seed stay reproducible.
 - Originality is structural: there is no melody corpus, no lookup, no sampling and no network call. The arrangement exposes an eight-character melody fingerprint derived from the seed, lyrics and melodic intervals. This guarantees algorithmic generation; it is not a legal guarantee against coincidental similarity, and the user remains responsible for final clearance.
@@ -102,16 +106,19 @@ Scale, key, tempo and length can override the preset. `auto` keeps the preset's 
 
 ## Formant vocal guide
 
-- `voice.js` maps each syllable to one vowel-ish token. Common Dutch and English spellings are approximated (`ooi` → o, `ui` → u, `eu` → u, `ie` → i, `ou` → o, `y` → i); unknown or silent syllables fall back to a schwa.
+- `phonemes.js` maps each syllable to an approximate onset, vowel token and coda. It handles common digraphs (`sh`, `ch`, `th`, `ph`, `ck`, `qu`, `x`), silent leading consonants (`kn`, `wr`) and Dutch/English vowel spellings (`ooi` → o, `ui` → u, `eu` → u, `ie` → i, `ou` → o, `y` → i); unknown or silent syllables fall back to a schwa. Consonants are grouped into short articulation profiles by manner (plosive, fricative, nasal, liquid, glide) rather than modelled as timed phonemes.
 - Each vowel has a female and male table with three formant frequencies, gains and Q values. The male profile also drops an octave.
 - The synth uses a sawtooth source plus a sine body through three band-pass formants, then adds breath noise, a delayed vibrato LFO and a short envelope.
+- **Diction** (0–100%, default 60%) blends three articulation cues: an unpitched noise burst for onset consonants, a formant transition that glides the vowel formants from the consonant's centre, and a short coda burst near the note end. At 0% the voice is the earlier vowel-only guide; at 100% the consonant bursts and transitions are strongest. Consonants stay quiet relative to the vowel and remain unpitched, so the harmonic guide and master compressor stay stable.
 - The **Choir** preset stacks 3–5 voices: detuned female and male copies, panned and delayed slightly. Choir size, vibrato and breath are normalized and clamped. Per-voice level is scaled by `sqrt(3 / size)` so the combined choir loudness stays close to the solo presets as the size changes.
+- **Text blend** uses female formants at roughly 55% of the Soft female level with a little more breath. It is chosen automatically when lyrics exist and no manual voice has been picked, keeps the melody guide audible, and sits under the pad/lead. A manual voice or **No vocals** sets a persisted `voiceAuto=false` flag so the automatic switch stops.
 - A makeup-gain stage lifts the formant voice so a vocal-only render peaks near 0.25–0.33 with an RMS around 0.04, comparable to the melody guide and clearly audible in the mix without clipping the master compressor.
-- The vocal controls are always visible. Selecting a voice while in Instrumental mode switches to Lyrics melody and focuses the lyric editor; selecting **No vocals** leaves the mode unchanged.
+- A vocal bus adds a 110 Hz high-pass, a 2.6 kHz presence lift and gentle compression before the reverb/delay sends, so the quiet blend and the louder lead voices share one consistent balance point controlled by the Vocals fader.
+- The vocal controls are always visible. Selecting a lead voice while in Instrumental mode switches to Lyrics melody and focuses the lyric editor; selecting **No vocals** leaves the mode unchanged.
 - While a voice sings non-empty lyrics, the melody guide is muted automatically and the persisted `guideAutoMuted` flag records that the mute was automatic. Setting the voice to **No vocals**, returning to Instrumental mode, or clearing the lyrics restores the guide. If the user touches the Melody mute/solo controls, the flag clears so the app stops overriding that choice.
-- Consonants, phoneme timing and coarticulation are not modelled. This is a vowel guide, not intelligible singing, and it is deliberately not a neural voice.
+- Consonants are approximate bursts and formant transitions, not timed phonemes. Coarticulation, irregular spellings and word-level stress are not modelled. This is a speech-shaped vowel guide, not intelligible singing, and it is deliberately not a neural voice.
 - The vocals lane exists only in lyrics mode, even when the voice is set to **No vocals**, so the layout does not jump when the user enables a voice. Instrumental mode hides the lane entirely.
-- MIDI adds a sixth track (channel 4, program 53, `Vocals`) only when lyrics are present and a voice is enabled; the melody guide remains track four.
+- MIDI adds a seventh track (channel 4, program 53, `Vocals`) only when lyrics are present and a voice is enabled; the melody guide remains track four and Chords is track six (channel 5). With Smart Chord off the Chords track is omitted, keeping six tracks without vocals.
 
 ## Rhythm
 
@@ -127,7 +134,7 @@ Scale, key, tempo and length can override the preset. `auto` keeps the preset's 
 - Bass: body oscillator plus a sine sub, filtered.
 - Arp: short plucked envelope with a filter sweep.
 - Lead: filtered oscillator with a slow vibrato LFO on longer notes.
-- Vocals: sawtooth plus body sine through three band-pass formants, breath noise, vibrato and a stereo panner; the choir stacks detuned female/male copies.
+- Vocals: sawtooth plus body sine through three band-pass formants, breath noise, vibrato and a stereo panner; Diction adds unpitched consonant bursts and formant transitions, and the choir stacks detuned female/male copies.
 - Drums: sine kick, noise snare/clap/hat/perc/crash and a pitched tom.
 - Effects: convolution reverb from a generated impulse, tempo-aware delay send, high-pass, compressor and master gain.
 

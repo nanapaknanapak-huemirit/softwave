@@ -1,4 +1,4 @@
-const CACHE = "softwave-shell-v10";
+const CACHE = "softwave-shell-v15";
 const SHELL = [
   "./",
   "index.html",
@@ -18,6 +18,9 @@ const SHELL = [
   "assets/js/export.js",
   "assets/js/instruments.js",
   "assets/js/lyrics.js",
+  "assets/js/melody.js",
+  "assets/js/mp3.js",
+  "assets/js/phonemes.js",
   "assets/js/presets.js",
   "assets/js/render.js",
   "assets/js/seed.js",
@@ -25,7 +28,8 @@ const SHELL = [
   "assets/js/theory.js",
   "assets/js/ui.js",
   "assets/js/util.js",
-  "assets/js/voice.js"
+  "assets/js/voice.js",
+  "assets/vendor/lamejs/lamejs.js"
 ];
 
 self.addEventListener("install", (event) => {

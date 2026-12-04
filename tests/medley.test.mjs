@@ -183,7 +183,7 @@ test("medley default mix averages the selected genre levels", () => {
   const mix = defaultMix("lofi", ["lofi", "ambient"]);
   const expected = (PRESETS.lofi.levels.pad + PRESETS.ambient.levels.pad) / 2;
   assert.ok(Math.abs(mix.pad.volume - expected) < 1e-9);
-  assert.deepEqual(Object.keys(mix).sort(), ["arp", "bass", "drums", "melody", "pad", "vocals"]);
+  assert.deepEqual(Object.keys(mix).sort(), ["arp", "bass", "chords", "drums", "melody", "pad", "vocals"]);
 });
 
 test("medley share links round-trip and legacy links stay single", () => {

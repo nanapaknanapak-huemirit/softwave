@@ -3,6 +3,7 @@ import { PRESETS, getPreset } from "./presets.js";
 import { SCALES } from "./theory.js";
 import { clamp } from "./util.js";
 import { VOICE_IDS, normalizeVoiceSettings } from "./voice.js";
+import { melodyLockParam as encodeMelodyLock, normalizeMelodyLock, parseMelodyLockParam } from "./melody.js";
 
 export const STORAGE_KEY = "softwave:v1";
 export const MAX_MEDLEY_GENRES = 15;
@@ -21,12 +22,16 @@ export const DEFAULT_SETTINGS = Object.freeze({
   seed: "",
   loop: true,
   master: 0.85,
+  smartChord: true,
   voice: "none",
+  voiceAuto: true,
   voiceVibrato: 0.35,
   voiceBreath: 0.3,
+  voiceDiction: 0.6,
   choirSize: 4,
   guideAutoMuted: false,
   melodyEdits: [],
+  melodyLock: null,
   mix: null
 });
 
@@ -61,7 +66,9 @@ export function normalizeMedley(raw) {
 }
 
 function mixLevel(preset, part) {
-  return preset.levels?.[part] ?? (part === "vocals" ? 0.48 : 0.5);
+  if (part === "vocals") return preset.levels?.vocals ?? 0.48;
+  if (part === "chords") return preset.levels?.chords ?? 0.34;
+  return preset.levels?.[part] ?? 0.5;
 }
 
 export function defaultMix(presetId, medley = []) {
@@ -172,6 +179,7 @@ export function normalizeSettings(raw = {}) {
     voice: source.voice ?? DEFAULT_SETTINGS.voice,
     vibrato: source.voiceVibrato,
     breath: source.voiceBreath,
+    diction: source.voiceDiction,
     choirSize: source.choirSize
   });
 
@@ -189,26 +197,76 @@ export function normalizeSettings(raw = {}) {
     seed: String(source.seed ?? "").slice(0, 80),
     loop: source.loop === undefined ? true : Boolean(source.loop),
     master,
+    smartChord: source.smartChord === undefined ? true : Boolean(source.smartChord),
     voice: VOICE_IDS.includes(voiceSettings.voice) ? voiceSettings.voice : DEFAULT_SETTINGS.voice,
+    voiceAuto: source.voiceAuto === undefined ? true : Boolean(source.voiceAuto),
     voiceVibrato: voiceSettings.vibrato,
     voiceBreath: voiceSettings.breath,
+    voiceDiction: voiceSettings.diction,
     choirSize: voiceSettings.choirSize,
     guideAutoMuted: Boolean(source.guideAutoMuted),
     melodyEdits: normalizeMelodyEdits(source.melodyEdits),
+    melodyLock: normalizeMelodyLock(source.melodyLock, {
+      key,
+      scale,
+      presetId,
+      medley,
+      bars: finalBars
+    }),
     mix: normalizeMix(source.mix, presetId, medley)
   };
+}
+
+export function activateVoiceMix(settings) {
+  const normalized = normalizeSettings(settings);
+  if (normalized.voice === "none") return normalized;
+  const base = defaultMix(normalized.presetId, normalized.medley);
+  const vocals = normalized.mix.vocals;
+  const mix = {};
+  for (const part of PART_ORDER) {
+    mix[part] = { ...normalized.mix[part], solo: false };
+  }
+  mix.vocals = {
+    volume: vocals.volume > 0.02 ? vocals.volume : base.vocals.volume,
+    muted: false,
+    solo: false
+  };
+  return normalizeSettings({ ...normalized, mix });
+}
+
+export function applyTextBlend(settings) {
+  const normalized = normalizeSettings(settings);
+  if (!normalized.voiceAuto) return normalized;
+  const hasLyrics = normalized.lyrics.trim().length > 0;
+  const wantsBlend = normalized.mode === "lyrics" && hasLyrics;
+  if (wantsBlend && normalized.voice === "none") {
+    return normalizeSettings({ ...normalized, voice: "blend" });
+  }
+  if (!wantsBlend && normalized.voice === "blend") {
+    return normalizeSettings({ ...normalized, voice: "none" });
+  }
+  return normalized;
 }
 
 export function applyGuideAutoMute(settings) {
   const normalized = normalizeSettings(settings);
   const hasLyrics = normalized.lyrics.trim().length > 0;
-  const shouldDuck = normalized.mode === "lyrics" && normalized.voice !== "none" && hasLyrics;
+  const shouldDuck =
+    normalized.mode === "lyrics" &&
+    normalized.voice !== "none" &&
+    normalized.voice !== "blend" &&
+    hasLyrics;
   if (shouldDuck) {
-    if (normalized.guideAutoMuted || normalized.mix.melody.muted) return normalized;
+    const melody = normalized.mix.melody;
+    const duck = !melody.muted && !normalized.guideAutoMuted;
+    if (!duck && !melody.solo) return normalized;
     return normalizeSettings({
       ...normalized,
-      guideAutoMuted: true,
-      mix: { ...normalized.mix, melody: { ...normalized.mix.melody, muted: true } }
+      guideAutoMuted: duck ? true : normalized.guideAutoMuted,
+      mix: {
+        ...normalized.mix,
+        melody: { ...melody, muted: duck ? true : melody.muted, solo: false }
+      }
     });
   }
   if (normalized.guideAutoMuted) {
@@ -242,11 +300,14 @@ export function arrangementOptions(settings) {
     bars: normalized.bars,
     prompt: normalized.prompt,
     variation: normalized.variation,
+    smartChord: normalized.smartChord,
     voice: normalized.voice,
     voiceVibrato: normalized.voiceVibrato,
     voiceBreath: normalized.voiceBreath,
+    voiceDiction: normalized.voiceDiction,
     choirSize: normalized.choirSize,
-    melodyEdits: normalized.melodyEdits
+    melodyEdits: normalized.melodyEdits,
+    melodyLock: normalized.melodyLock
   };
 }
 
@@ -296,12 +357,16 @@ export function encodeHash(settings) {
   params.set("tempo", String(normalized.tempo));
   params.set("bars", String(normalized.bars));
   params.set("variation", String(normalized.variation));
+  if (!normalized.smartChord) params.set("chords", "0");
   params.set("voice", normalized.voice);
   params.set("vibrato", normalized.voiceVibrato.toFixed(2));
   params.set("breath", normalized.voiceBreath.toFixed(2));
+  params.set("diction", normalized.voiceDiction.toFixed(2));
   params.set("choir", String(normalized.choirSize));
   const melody = melodyEditsParam(normalized.melodyEdits);
   if (melody) params.set("mel", melody);
+  const fit = encodeMelodyLock(normalized.melodyLock);
+  if (fit) params.set("fit", fit);
   return params.toString();
 }
 
@@ -362,8 +427,13 @@ export function decodeHash(hash) {
     partial.seed = params.get("seed");
     found = true;
   }
+  if (params.has("chords")) {
+    partial.smartChord = params.get("chords") !== "0";
+    found = true;
+  }
   if (params.has("voice")) {
     partial.voice = params.get("voice");
+    partial.voiceAuto = false;
     found = true;
   }
   if (params.has("vibrato")) {
@@ -374,12 +444,20 @@ export function decodeHash(hash) {
     partial.voiceBreath = params.get("breath");
     found = true;
   }
+  if (params.has("diction")) {
+    partial.voiceDiction = params.get("diction");
+    found = true;
+  }
   if (params.has("choir")) {
     partial.choirSize = params.get("choir");
     found = true;
   }
   if (params.has("mel")) {
     partial.melodyEdits = parseMelodyEdits(params.get("mel"));
+    found = true;
+  }
+  if (params.has("fit")) {
+    partial.melodyLock = parseMelodyLockParam(params.get("fit"));
     found = true;
   }
   if (params.has("loop")) {

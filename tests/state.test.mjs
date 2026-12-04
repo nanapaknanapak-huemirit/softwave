@@ -4,7 +4,9 @@ import assert from "node:assert/strict";
 import {
   DEFAULT_SETTINGS,
   STORAGE_KEY,
+  activateVoiceMix,
   applyGuideAutoMute,
+  applyTextBlend,
   arrangementOptions,
   decodeHash,
   defaultMix,
@@ -19,6 +21,7 @@ import {
   saveSettings
 } from "../assets/js/state.js";
 import { PART_ORDER } from "../assets/js/composer.js";
+import { melodyLockContext, melodyLockFromNotes } from "../assets/js/melody.js";
 
 function memoryStore() {
   const map = new Map();
@@ -87,12 +90,16 @@ test("normalizeSettings repairs voice controls", () => {
     voice: "choir",
     voiceVibrato: 7,
     voiceBreath: -2,
+    voiceDiction: 9,
     choirSize: 12
   });
   assert.equal(settings.voice, "choir");
   assert.equal(settings.voiceVibrato, 1);
   assert.equal(settings.voiceBreath, 0);
+  assert.equal(settings.voiceDiction, 1);
   assert.equal(settings.choirSize, 5);
+  assert.equal(normalizeSettings({ voiceDiction: -3 }).voiceDiction, 0);
+  assert.equal(normalizeSettings().voiceDiction, 0.6);
   assert.equal(normalizeSettings({ voice: "robot" }).voice, "none");
 });
 
@@ -147,6 +154,105 @@ test("applyGuideAutoMute ducks the melody only while a voice sings lyrics", () =
   });
   assert.equal(manual.guideAutoMuted, false);
   assert.equal(manual.mix.melody.muted, true);
+
+  const soloed = applyGuideAutoMute({
+    ...base,
+    mode: "lyrics",
+    voice: "male",
+    mix: { ...base.mix, melody: { ...base.mix.melody, solo: true } }
+  });
+  assert.equal(soloed.guideAutoMuted, true);
+  assert.equal(soloed.mix.melody.muted, true);
+  assert.equal(soloed.mix.melody.solo, false);
+
+  const manualSolo = applyGuideAutoMute({
+    ...base,
+    mode: "lyrics",
+    voice: "male",
+    mix: { ...base.mix, melody: { ...base.mix.melody, muted: true, solo: true } }
+  });
+  assert.equal(manualSolo.guideAutoMuted, false);
+  assert.equal(manualSolo.mix.melody.muted, true);
+  assert.equal(manualSolo.mix.melody.solo, false);
+});
+
+test("activateVoiceMix restores an audible vocal lane", () => {
+  const base = normalizeSettings({
+    presetId: "lofi",
+    mode: "lyrics",
+    lyrics: "one two three",
+    voice: "female"
+  });
+  const muted = normalizeSettings({
+    ...base,
+    mix: {
+      ...base.mix,
+      vocals: { ...base.mix.vocals, volume: 0, muted: true, solo: true },
+      melody: { ...base.mix.melody, solo: true },
+      drums: { ...base.mix.drums, solo: true }
+    }
+  });
+  const active = activateVoiceMix(muted);
+  const defaults = defaultMix("lofi");
+  assert.equal(active.mix.vocals.muted, false);
+  assert.equal(active.mix.vocals.solo, false);
+  assert.equal(active.mix.vocals.volume, defaults.vocals.volume);
+  assert.equal(active.mix.melody.solo, false);
+  assert.equal(active.mix.drums.solo, false);
+});
+
+test("activateVoiceMix preserves volume and leaves no-voice mixes alone", () => {
+  const base = normalizeSettings({
+    presetId: "lofi",
+    mode: "lyrics",
+    lyrics: "one two three",
+    voice: "male",
+    mix: { vocals: { volume: 0.33, muted: true, solo: false } }
+  });
+  const active = activateVoiceMix(base);
+  assert.equal(active.mix.vocals.volume, 0.33);
+  assert.equal(active.mix.vocals.muted, false);
+
+  const none = normalizeSettings({
+    ...base,
+    voice: "none",
+    mix: { ...base.mix, vocals: { volume: 0, muted: true, solo: false } }
+  });
+  const untouched = activateVoiceMix(none);
+  assert.equal(untouched.mix.vocals.muted, true);
+  assert.equal(untouched.mix.vocals.volume, 0);
+});
+
+test("applyTextBlend quietly follows lyrics until a manual voice is chosen", () => {
+  const auto = normalizeSettings({
+    presetId: "lofi",
+    mode: "lyrics",
+    lyrics: "one two three",
+    voice: "none"
+  });
+  assert.equal(applyTextBlend(auto).voice, "blend");
+  assert.equal(applyTextBlend({ ...auto, voiceAuto: false }).voice, "none");
+  assert.equal(applyTextBlend({ ...auto, voice: "male" }).voice, "male");
+  assert.equal(applyTextBlend({ ...auto, lyrics: "" }).voice, "none");
+  assert.equal(applyTextBlend({ ...auto, mode: "instrumental" }).voice, "none");
+
+  const blend = applyTextBlend(auto);
+  const guide = applyGuideAutoMute(blend);
+  assert.equal(guide.guideAutoMuted, false, "text blend leaves the melody guide audible");
+  assert.equal(guide.mix.melody.muted, false);
+});
+
+test("smartChord defaults on, persists and round-trips through share links", () => {
+  assert.equal(normalizeSettings().smartChord, true);
+  assert.equal(normalizeSettings({ smartChord: false }).smartChord, false);
+  assert.equal(arrangementOptions({ smartChord: false }).smartChord, false);
+
+  const off = normalizeSettings({ prompt: "x", presetId: "chill", smartChord: false });
+  assert.equal(encodeHash(off).includes("chords=0"), true);
+  assert.equal(decodeHash(`#${encodeHash(off)}`).smartChord, false);
+
+  const on = normalizeSettings({ prompt: "x", presetId: "chill" });
+  assert.ok(!encodeHash(on).includes("chords="));
 });
 
 test("defaultMix includes every part", () => {
@@ -189,6 +295,7 @@ test("arrangementOptions maps auto scale to null", () => {
   assert.equal(options.bars, 24);
   assert.equal(options.variation, 4);
   assert.equal(options.voice, "none");
+  assert.equal(options.voiceDiction, 0.6);
 
   const major = arrangementOptions({ prompt: "x", presetId: "chill", scale: "major" });
   assert.equal(major.scale, "major");
@@ -231,6 +338,7 @@ test("lyrics mode and voice settings round-trip through the share link", () => {
     voice: "choir",
     voiceVibrato: 0.6,
     voiceBreath: 0.2,
+    voiceDiction: 0.8,
     choirSize: 5
   });
   const decoded = decodeHash(`#${encodeHash(settings)}`);
@@ -239,6 +347,7 @@ test("lyrics mode and voice settings round-trip through the share link", () => {
   assert.equal(decoded.voice, "choir");
   assert.equal(decoded.voiceVibrato, "0.60");
   assert.equal(decoded.voiceBreath, "0.20");
+  assert.equal(decoded.voiceDiction, "0.80");
   assert.equal(decoded.choirSize, "5");
 
   const instrumental = normalizeSettings({ prompt: "rain", mode: "instrumental" });
@@ -302,4 +411,35 @@ test("melody edit share params round-trip and ignore junk", () => {
   assert.deepEqual(normalizeSettings(settings).melodyEdits, normalizeMelodyEdits(edits));
   const decoded = decodeHash(`#${encodeHash(settings)}`);
   assert.deepEqual(decoded.melodyEdits, normalizeMelodyEdits(edits));
+});
+
+test("melody locks round-trip through settings and share links", () => {
+  const base = normalizeSettings({
+    prompt: "neon night",
+    mode: "lyrics",
+    lyrics: "Automatic Lien as a Remedy",
+    presetId: "lofi",
+    key: 4,
+    scale: "dorian",
+    bars: 16
+  });
+  const lock = melodyLockFromNotes(
+    [
+      { beat: 0, dur: 1, midi: 60, lineIndex: 0 },
+      { beat: 1, dur: 1, midi: 64, lineIndex: 1 }
+    ],
+    { barsPerLine: 2, capacity: 4, context: melodyLockContext(base) }
+  );
+  assert.ok(lock);
+  const settings = normalizeSettings({ ...base, melodyLock: lock, melodyEdits: [0, 2] });
+  assert.deepEqual(settings.melodyLock.notes, lock.notes);
+  const encoded = encodeHash(settings);
+  assert.match(encoded, /(?:^|&)fit=/);
+  const decoded = decodeHash(`#${encoded}`);
+  assert.ok(decoded.melodyLock);
+  const round = normalizeSettings({ ...settings, ...decoded });
+  assert.deepEqual(round.melodyLock.notes, lock.notes);
+  assert.equal(round.melodyLock.context.key, 4);
+  assert.equal(round.melodyLock.context.scale, "dorian");
+  assert.deepEqual(round.melodyEdits, [0, 2]);
 });

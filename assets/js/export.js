@@ -110,11 +110,16 @@ export function encodeMidi(arrangement) {
   ]);
 
   const definitions = [
-    { part: "pad", channel: 0, program: 88, name: "Pad" },
+    { part: "pad", channel: 0, program: 88, name: "Pad" }
+  ];
+  if (arrangement.smartChord !== false) {
+    definitions.push({ part: "chords", channel: 5, program: 4, name: "Chords" });
+  }
+  definitions.push(
     { part: "bass", channel: 1, program: 37, name: "Bass" },
     { part: "arp", channel: 2, program: 80, name: "Arp" },
     { part: "melody", channel: 3, program: 79, name: arrangement.mode === "lyrics" ? "Vocal Melody" : "Melody" }
-  ];
+  );
   if (arrangement.mode === "lyrics" && arrangement.voice?.voice !== "none") {
     definitions.push({ part: "vocals", channel: 4, program: 53, name: "Vocals" });
   }
@@ -132,7 +137,7 @@ export function encodeMidi(arrangement) {
       }
     } else {
       for (const note of arrangement.parts[definition.part]) {
-        const tick = Math.max(0, Math.round(note.beat * ppq));
+        const tick = Math.max(0, Math.round((note.beat + (note.strum || 0)) * ppq));
         const length = Math.max(1, Math.round(note.dur * ppq));
         const velocity = Math.max(1, Math.min(127, Math.round(note.velocity * 127)));
         events.push({ tick, on: true, note: Math.round(note.midi), velocity });

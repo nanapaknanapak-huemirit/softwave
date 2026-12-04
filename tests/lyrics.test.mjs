@@ -36,6 +36,19 @@ test("analyzeLine records words, syllables and word stress", () => {
   assert.deepEqual(line.stress, [true, false, true]);
 });
 
+test("analyzeLine carries approximate consonants per syllable", () => {
+  const line = analyzeLine("strength and hello");
+  assert.equal(line.syllables, 4);
+  assert.deepEqual(line.phonemes[0].onset, ["s", "t", "r"]);
+  assert.deepEqual(line.phonemes[0].coda, ["ng", "th"]);
+  assert.deepEqual(line.phonemes[2].onset, ["h"]);
+  assert.deepEqual(line.phonemes[3].onset, ["l"]);
+  const rhythm = buildLyricRhythm(line, 8, new Rng("consonants"));
+  assert.deepEqual(rhythm.notes[0].onset, ["s", "t", "r"]);
+  assert.deepEqual(rhythm.notes[0].coda, ["ng", "th"]);
+  assert.deepEqual(rhythm.notes[2].onset, ["h"]);
+});
+
 test("analyzeLyrics keeps stanzas and totals", () => {
   const analysis = analyzeLyrics("Hello world\n\nSecond line here\nThird line");
   assert.equal(analysis.lineCount, 3);

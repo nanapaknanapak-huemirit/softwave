@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 
 const root = resolve(process.cwd());
 const out = join(root, "_site");
-const entries = ["index.html", "manifest.webmanifest", "sw.js", "assets", "LICENSE", "README.md"];
+const entries = ["index.html", "manifest.webmanifest", "sw.js", "assets", "LICENSE", "THIRD_PARTY.md", "README.md"];
 
 for (const entry of entries) {
   if (!existsSync(join(root, entry))) {
