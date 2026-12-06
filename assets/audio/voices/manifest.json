@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "engine": "edge-tts 7.3.1",
+  "note": "Short neural reference auditions for Flip It. These clips are never used in the composition, playback or exports.",
+  "voices": {
+    "female": {
+      "label": "Soft female reference",
+      "file": "female-ref.mp3",
+      "source": "Microsoft Edge TTS en-US-AvaNeural",
+      "license": "Generated with Microsoft Edge TTS; short reference audition only.",
+      "gain": 0.9
+    },
+    "male": {
+      "label": "Male voice reference",
+      "file": "male-ref.mp3",
+      "source": "Microsoft Edge TTS en-US-AndrewNeural",
+      "license": "Generated with Microsoft Edge TTS; short reference audition only.",
+      "gain": 0.88
+    }
+  },
+  "derived": {
+    "choir": {
+      "from": "female",
+      "label": "Choir reference approximation",
+      "method": "Detuned layers in Web Audio"
+    },
+    "blend": {
+      "from": "female",
+      "label": "Text blend reference approximation",
+      "method": "Low-pass and lower gain in Web Audio"
+    }
+  }
+}

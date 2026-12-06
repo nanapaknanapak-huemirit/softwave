@@ -1,4 +1,4 @@
-const CACHE = "softwave-shell-v15";
+const CACHE = "softwave-shell-v18";
 const SHELL = [
   "./",
   "index.html",
@@ -16,12 +16,14 @@ const SHELL = [
   "assets/js/effects.js",
   "assets/js/engine.js",
   "assets/js/export.js",
+  "assets/js/flip.js",
   "assets/js/instruments.js",
   "assets/js/lyrics.js",
   "assets/js/melody.js",
   "assets/js/mp3.js",
   "assets/js/phonemes.js",
   "assets/js/presets.js",
+  "assets/js/preview.js",
   "assets/js/render.js",
   "assets/js/seed.js",
   "assets/js/state.js",
@@ -29,6 +31,9 @@ const SHELL = [
   "assets/js/ui.js",
   "assets/js/util.js",
   "assets/js/voice.js",
+  "assets/audio/voices/female-ref.mp3",
+  "assets/audio/voices/male-ref.mp3",
+  "assets/audio/voices/manifest.json",
   "assets/vendor/lamejs/lamejs.js"
 ];
 

@@ -4,19 +4,19 @@
 
 | Check | Result |
 | --- | --- |
-| `npm test` | pass (113 tests, including the phoneme/articulation, Text blend, Smart Chord/harmony, melody lock/fitting, voice/formant, guide-duck, voice-mix activation, expanded palette, medley and MP3 suites) |
-| `npm run check` | pass (now includes JS syntax validation) |
+| `npm test` | pass (122 tests, including the Flip It card/preview, reference-bank, phoneme/articulation, Text blend, harmony phrase, Smart Chord/harmony, melody lock/fitting, voice/formant, guide-duck, voice-mix activation, expanded palette, medley and MP3 suites) |
+| `npm run check` | pass (20 modules, 95 ids, 9 local references; includes JS syntax, reference-manifest and `.mp3` MIME checks) |
 | `npm run build` | pass |
-| Static server responds | pass (HTTP 200 for `/` and modules) |
+| Static server responds | pass (HTTP 200 for `/`, modules and `.mp3` with `audio/mpeg`) |
 | Icon generation | pass |
 | Headless interaction smoke | pass (14 checks: canvas paint, presets, transport toggles, mute, seek, help dialog, no runtime errors) — predates the categorized palette and lyrics mode |
 | Headless layout screenshots | pass (1440, 768 and 390 px; instrumental and lyrics modes; grouped presets, mixer labels, no column gaps) |
 | Preset palette coverage | pass (35 presets, four categories, prompt aliases; every preset builds an arrangement) |
 | Song text unit coverage | pass (bracket labels, stanza counts, CRLF handling, opt-in vocals) |
 | Song text browser pass | pending (whole-song box, live hint, overflow warning and cap need a human/headless pass) |
-| Voice unit coverage | pass (normalisation, vowel groups, one vowel per syllable, formant tables, deterministic choir plans, vocals lane/MIDI track) |
+| Voice unit coverage | pass (normalisation, vowel groups, one vowel per syllable, formant tables, deterministic choir plans, vocals/harmony lanes, phrase grouping and MIDI tracks) |
 | Phoneme/articulation unit coverage | pass (digraphs, clusters, Dutch/English vowel spellings, onset/coda assignment, padding/merging, consonant profiles, Diction propagation and share round-trip) |
-| Headless vocal layout | pass (Firefox screenshot at 1440 px: lyrics + choir URL, vocal controls, six-lane timeline, vocals mixer strip and voice tag render; no audio check) |
+| Headless vocal layout | historical pass (Firefox screenshot at 1440 px: lyrics + choir URL, vocal controls, timeline, vocals mixer strip and voice tag render; no audio check; predates the Harmony lane) |
 | Always-visible voice controls | pass (headless Chromium: selector visible on first load in Instrumental; Choir switches to Lyrics melody) |
 | Guide auto-duck | pass (headless Chromium: typing lyrics adds the Vocals lane and mutes Melody; No vocals restores it; Male ducks again; Instrumental restores it; no console errors) |
 | Voice-mix activation | pass (headless Chromium: a persisted muted/soloed/zero-volume Vocals lane is repaired on load; muting Vocals and soloing Melody then choosing a voice un-mutes and restores Vocals, clears both solos and leaves no console errors) |
@@ -24,9 +24,14 @@
 | Diction browser pass | pass (headless Chromium, 12/12: slider persists at 0/100%, all voices select, Diction adds high-frequency consonant energy, female/male/choir renders peak at 0.80/0.78/0.79, no console or page errors) |
 | Text blend unit coverage | pass (auto-switch with lyrics, manual overrides stick, guide stays audible, quieter-than-lead profile, share round-trip) |
 | Text blend browser pass | pass (headless Chromium: chip/select present, lyrics auto-select blend, Vocals lane appears, No vocals and manual blend overrides stick, offline blend RMS 0.108/peak 0.455 vs female 0.155, no clipping) |
+| Harmony/phrase unit coverage | pass (harmony mirrors every vocal note, stays in range and diatonic, carries part/line metadata and a lower velocity; vocal/harmony notes group into deterministic phrases with humanisation; flatten and MIDI export carry the phrase fields and Harmony track) |
+| Harmony/phrase browser pass | pending (needs a human listen for phrase legato, harmony balance/register and mid-phrase seek) |
 | Smart Chord unit coverage | pass (full chord per bar, chord-tone strong beats and phrase endings, edit direction preserved, off = empty lane, conditional MIDI track) |
 | Smart Chord browser pass | pass (headless Chromium: toggle defaults on, Chords mixer lane present, toggles off/on with lane staying visible, no console or page errors) |
 | Melody lock/fitting unit coverage | pass (lock normalization, compact `fit` round-trip, same/fewer/more syllables, line redistribution, grid overflow, locked composer build, edits and vocals) |
+| Flip It unit coverage | pass (cards for every lyric line, placed and overflow lines, playhead-to-line/syllable lookup, preview events filtered to melody/vocals/harmony, unplaced lines return no preview) |
+| Flip It reference bank | pass (manifest shape, female/male files present and non-trivial, no `fetch` in the preview player, server serves `.mp3` as `audio/mpeg`) |
+| Flip It browser pass | pending (card flipping, syllable highlight/seek, synth audition, reference playback and mobile layout need a human/headless pass) |
 | Melody lock browser pass | pass (headless Chromium, 39/39: canonical 10-note lock; pitch edits survive fewer/more words and line redistribution; overflow, Reset/Unlock/New, tempo keeps lock, preset auto-unlocks and a fresh-context `fit` share link restores the lock; no console or page errors) |
 | Service-worker v4 | historical pass (headless Firefox: registers, serves edited HTML on reload, offline fallback keeps the shell; stale-profile upgrade pending) |
 | Service-worker v8 | historical pass (cache name and shell updated; no browser upgrade pass yet) |
@@ -41,6 +46,7 @@
 | Service-worker v13 | historical pass (adds `phonemes.js`; cache name and shell updated; no browser upgrade pass yet) |
 | Service-worker v14 | historical pass (adds `mp3.js`; cache name and shell updated; no browser upgrade pass yet) |
 | Service-worker v15 | pass (adds `melody.js`; cache name and shell updated; the headless run blocks service workers, so the stale-profile upgrade path is not exercised) |
+| Service-worker v18 | historical pass (adds `flip.js`, `preview.js`, the reference bank and manifest; cache name and shell updated; no browser upgrade pass yet) |
 
 ## Human checks still required
 
@@ -49,10 +55,10 @@ These are **NOT TESTED** by automation and should be confirmed before calling th
 1. **Playback** — press Play in Chrome and Firefox; confirm sound, no clicks at loop boundaries, and that pause/resume keeps position.
 2. **Autoplay policy** — press Generate from a fresh page and confirm the track starts (the click is a user gesture).
 3. **Seeking** — drag the timeline while playing; the playhead should jump without runaway audio.
-4. **Mixer** — mute and solo each lane, including Vocals in lyrics mode; exported WAV should match the live mix.
+4. **Mixer** — mute and solo each lane, including Vocals and Harmony in lyrics mode; exported WAV should match the live mix.
 5. **WAV export** — open the file in a DAW or media player; confirm duration, stereo, levels and vocal balance.
 6. **MP3 export** — press Download MP3 (or `P`) with and without a voice; confirm the file plays in a normal player, duration matches the WAV, the vocal guide is present when enabled, progress updates, and the offline export still works after one online load.
-7. **MIDI export** — open in a DAW; confirm six tracks in instrumental mode (seven with vocals), that Smart Chord off drops the Chords track, tempo, drums on channel 10, sensible notes, a "Vocal Melody" track and a "Vocals" track on channel 4/program 53.
+7. **MIDI export** — open in a DAW; confirm six tracks in instrumental mode (eight with vocals and harmony), that Smart Chord off drops the Chords track, tempo, drums on channel 10, sensible notes, a "Vocal Melody" track, a "Vocals" track on channel 4/program 53 and a "Harmony" track on channel 6/program 53.
 8. **Persistence** — change prompt/preset/mix/lyrics/voice, reload, confirm they return.
 9. **Share link** — copy the link, open in a new session, confirm the same title, seed, mode, lyrics and voice controls.
 10. **Responsive layout** — screenshots pass at 390 px, 768 px and 1440 px; still confirm light/dark mode and real interaction at those widths.
@@ -60,8 +66,8 @@ These are **NOT TESTED** by automation and should be confirmed before calling th
 12. **Accessibility** — keyboard-only pass, focus visibility, dialog focus trap, timer/slider labels, mode-toggle labels.
 13. **Preset palette** — every one of the 35 chips selects, regenerates and shows the correct group, including the Production / Textures cards.
 14. **Lyrics mode** — toggle the mode, paste a whole song with blank-line sections, confirm the live line/syllable/section hint, phrase placement after the intro, overflow warning when lines do not fit, and a stable fingerprint for the same lyrics and seed.
-15. **Formant vocals** — from a fresh load confirm the default is **No vocals**; pick Soft female, Male and Choir and confirm the app switches to Lyrics melody; move vibrato, breath, choir size and **Diction** from 0% to 100%; confirm the Vocals lane appears, the melody guide is muted automatically and returns with **No vocals**, and the vocal is audible without clipping.
-16. **Originality notice** — confirm the lyrics note is visible and the network panel shows no requests during generation, vocal playback or export (the vendored encoder is local, not a network call).
+15. **Formant vocals** — from a fresh load confirm the default is **No vocals**; pick Soft female, Male and Choir and confirm the app switches to Lyrics melody; move vibrato, breath, choir size and **Diction** from 0% to 100%; confirm the Vocals and Harmony lanes appear, the melody guide is muted automatically and returns with **No vocals**, and the vocal/harmony blend is audible without clipping. Mute Harmony and confirm only the lead voice remains.
+16. **Originality notice** — confirm the lyrics note is visible and the network panel shows no external requests during generation, vocal playback or export (the vendored encoder and reference clips are local; only the local reference MP3 may appear when auditioned).
 17. **Song text edge cases** — paste bracket labels such as `[Verse]` and `[Chorus 2]`; confirm they are treated as structure and are not sung, and that long songs show the overflow warning.
 18. **Character cap** — type or paste beyond 2000 characters and confirm the counter warns and the field stays capped.
 19. **Medley** — turn on Medley, add five genres, reorder them, confirm the anchor badge and section preview, that the length auto-extends to at least 48 bars, that each section changes timbre/groove, and that the share link restores the order.
@@ -69,25 +75,27 @@ These are **NOT TESTED** by automation and should be confirmed before calling th
 21. **Smart Chord** — toggle it off and on; confirm the Chords lane empties and refills, the mixer strip stays visible, strong melody beats stay chord tones, and an up/down melody edit moves rather than snapping back.
 22. **Text blend** — from a fresh load type lyrics and confirm Text blend is selected automatically and audible under the music with Melody still unmuted; choose No vocals and confirm the layer stops; choose Text blend manually and confirm it stays chosen.
 23. **Match words to melody** — shape a melody, lock it, then change the words; confirm the tune stays put, fewer syllables merge notes, extra syllables split notes, pitch edits survive, Reset clears edits, Unlock returns to generated melodies, and the share link restores the lock.
+24. **Flip It** — generate lyrics, open Step 4, flip cards, confirm syllable highlighting follows playback, tapping a syllable/line seeks correctly, Hear line/Hear synth use the current synth voice, and Reference sample plays the labeled local clip without entering the mix or export. Check 390, 768 and 1440 px, keyboard operation and reduced motion.
 
 ## Known limitations
 
 - Melody register can occasionally sit above the pad's top note; this is musical, not a bug.
 - Offline rendering blocks only asynchronously; very long tracks (128 bars) can take several seconds and use a lot of memory.
-- The service worker caches all JS eagerly; the cache name was bumped to `softwave-shell-v15` and navigation/asset fetches are network-first, so a deploy applies on the next load. The vendored MP3 encoder adds ~260 KB to the shell cache.
+- The service worker caches all JS eagerly; the cache name was bumped to `softwave-shell-v18` and navigation/asset fetches are network-first, so a deploy applies on the next load. The vendored MP3 encoder adds ~260 KB to the shell cache, plus the small reference bank.
+- Flip It reference clips are static MP3s generated with Edge TTS; rebuilding them needs `edge-tts` and a network connection. They are comparison aids only and never enter the composition, playback or exports. Choir/blend references are Web Audio approximations of the female clip, not separate neural voices.
 - MP3 encoding runs in the main thread in 1152-sample blocks with periodic yields; a 128-bar track can take several seconds and shows progress while it works.
 - MP3 is fixed at 192 kbps stereo and adds the usual ~25 ms encoder delay; there is no bitrate selector yet.
 - MP3 export depends on the vendored LGPL-3.0 lamejs build. It is separate and replaceable; see `THIRD_PARTY.md`.
 - Formant vocals use approximate consonant bursts and formant transitions, not timed phonemes. Diction, coarticulation and Dutch/English spellings are heuristic, and the result should be treated as a speech-shaped vocal guide rather than a singer.
 - Choir mode runs 3–5 vocal voices per note and is the most CPU-heavy option; it has not been stress-tested on low-end devices.
-- The melody guide and the vocals lane play the same notes when a voice is enabled. Lead voices mute the guide automatically; Text blend leaves it audible. Unmute Melody in the mixer if you want the doubled guide with a lead voice.
+- The melody guide and the vocals lane play the same notes when a voice is enabled; the harmony lane doubles them a diatonic third/sixth below. Lead voices mute the guide automatically; Text blend leaves it audible. Unmute Melody in the mixer if you want the doubled guide with a lead voice.
 - Smart Chord v1 treats the shared preset progression as harmonic authority and does not support custom progressions or per-bar chord overrides. Weak beats stay scale-safe rather than being forced to passing chord tones.
 - A locked melody keeps absolute pitches and phrase timing. Changing key, scale, preset, medley or length unlocks it instead of transposing it; locked word fitting bottoms out at the 16th-note grid and reports overflow for very dense lyrics.
 - There is no draft manager or rhyme helper; the whole song lives in the settings text field and share link.
 - Production / Textures presets are vibe approximations: they do not add real key modulation, stereo-width control, vocal duet/backing modes or per-voice room size.
 - No true mobile install prompt fallback beyond a toast.
 - Syllable counting is a heuristic; irregular words may be approximate. The live hint is a guide, not a pronunciation dictionary.
-- "Original" means algorithmically generated with no corpus, lookup, sampling or network. It is not a legal guarantee against coincidental similarity; users remain responsible for final clearance.
+- "Original" means algorithmically generated with no corpus, lookup, sampling in the composition or runtime network call. The optional Flip It reference bank is separate static audio. It is not a legal guarantee against coincidental similarity; users remain responsible for final clearance.
 - Long lyrics produce long share URLs; the field is capped at 2000 characters.
 - Medley v1 uses one shared anchor progression; per-section progressions with pivot chords are deferred.
 - Medley effects (reverb/delay) stay anchor-global, and the motif keeps its contour while later sections re-harmonise it rather than fully re-rhythming it.
@@ -103,4 +111,5 @@ These are **NOT TESTED** by automation and should be confirmed before calling th
 - Add an MP3 bitrate/quality selector and optional vocals-only stem export.
 - Add manual syllable/vowel overrides for lyric lines with irregular pronunciation.
 - Refine consonant timing and coarticulation for a more speech-like guide.
+- Add more reference voices or phrase lengths to Flip It, and consider a build-time flag that omits the reference bank for a fully silent-appendix build.
 - Extend the headless Firefox smoke pass into a repeatable Playwright suite if the environment gains one.

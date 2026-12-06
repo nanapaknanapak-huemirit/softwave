@@ -120,6 +120,7 @@ test("lyrics medley keeps the shared progression and mirrors vocals", () => {
   assert.equal(arrangement.medley.length, 5);
   assert.ok(arrangement.parts.melody.length > 0);
   assert.equal(arrangement.parts.vocals.length, arrangement.parts.melody.length);
+  assert.equal(arrangement.parts.harmony.length, arrangement.parts.vocals.length);
   for (const note of arrangement.parts.melody) {
     assert.ok(note.genreId, "lyrics notes carry a genre id");
     assert.ok(note.vowel);
@@ -183,7 +184,7 @@ test("medley default mix averages the selected genre levels", () => {
   const mix = defaultMix("lofi", ["lofi", "ambient"]);
   const expected = (PRESETS.lofi.levels.pad + PRESETS.ambient.levels.pad) / 2;
   assert.ok(Math.abs(mix.pad.volume - expected) < 1e-9);
-  assert.deepEqual(Object.keys(mix).sort(), ["arp", "bass", "chords", "drums", "melody", "pad", "vocals"]);
+  assert.deepEqual(Object.keys(mix).sort(), ["arp", "bass", "chords", "drums", "harmony", "melody", "pad", "vocals"]);
 });
 
 test("medley share links round-trip and legacy links stay single", () => {

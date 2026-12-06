@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   DEFAULT_VOICE,
   VOICE_IDS,
+  blendPlan,
   choirPlan,
   formantsFor,
   normalizeVoiceSettings,
@@ -110,6 +111,17 @@ test("formants and voice profiles differ by voice type", () => {
   assert.equal(blend.formantType, "female");
   assert.ok(blend.level < voiceProfile("female").level, "text blend sits under the lead voices");
   assert.ok(blend.breath > 1, "text blend adds a little more breath");
+});
+
+test("blend plan layers two detuned voices at the same power", () => {
+  const plan = blendPlan();
+  assert.equal(plan.length, 2);
+  assert.deepEqual(plan, blendPlan());
+  assert.ok(plan[0].detune < 0 && plan[1].detune > 0);
+  assert.ok(plan[0].pan < 0 && plan[1].pan > 0);
+  assert.ok(plan.every((voice) => voice.breath > 1));
+  const power = plan.reduce((sum, voice) => sum + voice.level * voice.level, 0);
+  assert.ok(Math.abs(power - voiceProfile("blend").level ** 2) < 1e-9);
 });
 
 test("choir plans are deterministic and bounded", () => {

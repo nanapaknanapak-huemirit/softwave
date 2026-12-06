@@ -1,9 +1,11 @@
 import { PART_LABELS, PART_ORDER, activeParts, buildArrangement } from "./composer.js";
 import { Transport } from "./engine.js";
 import { midiBlob, wavBlob } from "./export.js";
+import { buildLineCards, lineAtBeat, syllableAtBeat } from "./flip.js";
 import { lyricSummary } from "./lyrics.js";
 import { melodyLockContext, melodyLockFromNotes, melodyLockMatches } from "./melody.js";
 import { encodeMp3, mp3Blob } from "./mp3.js";
+import { LinePreview } from "./preview.js";
 import { PRESETS, PRESET_ORDER } from "./presets.js";
 import { renderArrangement } from "./render.js";
 import { SCALE_LABELS, SCALE_IDS } from "./theory.js";
@@ -53,6 +55,7 @@ const els = {
   voiceDictionOut: $("#voice-diction-output"),
   choirSize: $("#choir-size"),
   legendVocals: $("#legend-vocals"),
+  legendHarmony: $("#legend-harmony"),
   presetCount: $("#preset-count"),
   medleyToggle: $("#medley-toggle"),
   medleyPanel: $("#medley-panel"),
@@ -116,10 +119,18 @@ const els = {
   nextButtons: document.querySelectorAll("[data-next-step]"),
   voiceChoices: document.querySelectorAll("[data-voice-choice]"),
   smartChordToggle: $("#smart-chord-toggle"),
-  moreToggle: document.querySelector("[data-more-magic]")
+  moreToggle: document.querySelector("[data-more-magic]"),
+  flipCount: $("#flip-count"),
+  flipEmpty: $("#flip-empty"),
+  flipStage: $("#flip-stage"),
+  flipCardsEl: $("#flip-cards"),
+  flipHearSynth: $("#flip-hear-synth"),
+  flipReference: $("#flip-reference"),
+  flipReferenceHint: $("#flip-reference-hint")
 };
 
 const transport = new Transport();
+const preview = new LinePreview(transport);
 let settings = loadSettings();
 let arrangement = null;
 let dirty = true;
@@ -135,17 +146,23 @@ let mixerPartsKey = "";
 let guideOverride = false;
 let currentStep = "vibe";
 let selectedMelodyIndex = 0;
+let flipCardsData = [];
+let flipCardEls = new Map();
+let flipActiveIndex = -1;
+let flipSyllableIndex = -1;
 
 const STEP_LABELS = {
   vibe: "Pick a vibe",
   words: "Write your song",
   melody: "Shape the melody",
+  flip: "Flip your lines",
   play: "Play your song"
 };
 
 function setStep(step, options = {}) {
   const target = STEP_LABELS[step] ? step : "vibe";
   currentStep = target;
+  if (target !== "flip") preview.stop();
   for (const panel of els.stepPanels) {
     panel.hidden = panel.dataset.stepPanel !== target;
   }
@@ -157,6 +174,12 @@ function setStep(step, options = {}) {
   if (target === "melody" || target === "play") {
     syncMelodyEditor();
     dirty = true;
+  }
+  if (target === "flip") {
+    renderFlipPanel();
+    dirty = true;
+  } else {
+    clearFlipHighlight();
   }
   if (target === "play") {
     updateTransport();
@@ -596,6 +619,7 @@ function updateVoiceUI() {
     els.choirSize.disabled = voice !== "choir";
   }
   syncVoiceChoices();
+  updateFlipReferenceUI();
 }
 
 function updateModeControls() {
@@ -615,8 +639,8 @@ function updateLyricsUI(meta = null) {
       settings.voice === "none"
         ? "Original melody generated on-device from your lyrics and seed. Nothing is looked up or sampled."
         : settings.voice === "blend"
-          ? "Text blend adds a quiet, chord-aware formant layer under the melody. Consonants and vowels are approximate; the melody guide stays audible. Choose No vocals for silence."
-          : "Formant vocals approximate the consonants and vowels of each syllable on-device. The melody guide is muted automatically so the vocal leads — unmute Melody in the mixer to hear both.";
+          ? "Text blend adds a quiet, chord-aware formant layer under the melody. Consonants and vowels are approximate; the melody guide stays audible. A diatonic Harmony lane doubles it a third or sixth below — mute Harmony in the mixer to remove it."
+          : "Formant vocals approximate the consonants and vowels of each syllable on-device. The melody guide is muted automatically so the vocal leads — unmute Melody in the mixer to hear both. A diatonic Harmony lane doubles the guide a third or sixth below.";
   }
   if (!els.lyrics) return;
   const summary = lyricSummary(els.lyrics.value);
@@ -637,6 +661,230 @@ function updateLyricsUI(meta = null) {
   const length = els.lyrics.value.length;
   if (length >= 1800) text += ` · ${length}/2000 characters`;
   if (els.lyricsHint) els.lyricsHint.textContent = text;
+}
+
+function clearFlipHighlight() {
+  for (const entry of flipCardEls.values()) {
+    entry.article.classList.remove("is-current");
+    for (const item of entry.syllables) item.el.classList.remove("is-sung");
+  }
+  flipActiveIndex = -1;
+  flipSyllableIndex = -1;
+}
+
+function syncFlipHighlight(beat) {
+  if (!flipCardsData.length) return;
+  const card = lineAtBeat(flipCardsData, beat);
+  const nextActive = card ? card.index : -1;
+  const nextSyllable = card ? syllableAtBeat(card, beat) : -1;
+  if (nextActive === flipActiveIndex && nextSyllable === flipSyllableIndex) return;
+  flipActiveIndex = nextActive;
+  flipSyllableIndex = nextSyllable;
+  for (const [index, entry] of flipCardEls) {
+    const active = index === flipActiveIndex;
+    entry.article.classList.toggle("is-current", active);
+    entry.syllables.forEach((item, syllableIndex) => {
+      item.el.classList.toggle("is-sung", active && syllableIndex === flipSyllableIndex);
+    });
+  }
+}
+
+function updateFlipReferenceUI() {
+  const voice = settings.voice;
+  if (els.flipReference) els.flipReference.disabled = voice === "none";
+  if (!els.flipReferenceHint) return;
+  if (voice === "none") {
+    els.flipReferenceHint.textContent =
+      "Pick a voice to hear a reference sample. The synth audition still plays the melody guide.";
+  } else if (voice === "choir" || voice === "blend") {
+    els.flipReferenceHint.textContent =
+      "Choir and Text blend references are derived from the female reference clip; the song uses the synth layer.";
+  } else {
+    els.flipReferenceHint.textContent =
+      "Reference clips are short neural previews for comparison; the song uses Softwave's own formant synth.";
+  }
+}
+
+function renderFlipPanel() {
+  const lyricsReady = arrangement?.mode === "lyrics" && arrangement?.lyricsMeta?.lines?.length;
+  if (els.flipEmpty) els.flipEmpty.hidden = Boolean(lyricsReady);
+  if (els.flipStage) els.flipStage.hidden = !lyricsReady;
+  flipCardsData = [];
+  flipCardEls = new Map();
+  flipActiveIndex = -1;
+  flipSyllableIndex = -1;
+  if (els.flipCardsEl) els.flipCardsEl.textContent = "";
+  if (!lyricsReady) {
+    if (els.flipCount) {
+      els.flipCount.textContent = arrangement?.mode === "lyrics" ? "No lines yet" : "Instrumental";
+    }
+    updateFlipReferenceUI();
+    return;
+  }
+
+  flipCardsData = buildLineCards(arrangement);
+  const placed = flipCardsData.filter((card) => card.placed).length;
+  if (els.flipCount) {
+    els.flipCount.textContent = `${flipCardsData.length} line${
+      flipCardsData.length === 1 ? "" : "s"
+    } · ${placed} placed`;
+  }
+
+  for (const card of flipCardsData) {
+    const article = document.createElement("article");
+    article.className = "flip-card";
+    article.dataset.flipIndex = String(card.index);
+    if (!card.placed) article.classList.add("is-unplaced");
+
+    const backId = `flip-back-${card.index}`;
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "flip-toggle";
+    toggle.setAttribute("aria-controls", backId);
+    toggle.setAttribute("aria-expanded", "false");
+
+    const meta = document.createElement("span");
+    meta.className = "flip-card-meta";
+    meta.textContent = `Line ${card.index + 1} · Stanza ${card.stanza + 1}`;
+    const text = document.createElement("span");
+    text.className = "flip-card-text";
+    text.textContent = card.text;
+    const hint = document.createElement("span");
+    hint.className = "flip-card-hint";
+    hint.textContent = card.placed ? "Tap to flip" : "Doesn't fit the arrangement";
+    toggle.append(meta, text, hint);
+
+    const detail = document.createElement("div");
+    detail.className = "flip-detail";
+    detail.id = backId;
+    detail.hidden = true;
+
+    const syllableRow = document.createElement("div");
+    syllableRow.className = "flip-syllables";
+    const tokens = card.syllableTokens.length
+      ? card.syllableTokens
+      : card.notes.map((note) => note.syllable || "la");
+    const syllableEls = [];
+    tokens.forEach((token, syllableIndex) => {
+      const note = card.notes[syllableIndex];
+      const chip = document.createElement(note ? "button" : "span");
+      chip.className = "flip-syllable";
+      chip.textContent = token || "•";
+      if (note) {
+        chip.type = "button";
+        chip.dataset.flipSyllable = String(syllableIndex);
+        chip.addEventListener("click", (event) => {
+          event.stopPropagation();
+          seekToBeat(note.beat);
+          syncFlipHighlight(Number(note.beat) + 1e-4);
+        });
+      } else {
+        chip.classList.add("is-missing");
+      }
+      syllableRow.append(chip);
+      syllableEls.push({ el: chip, note });
+    });
+
+    const actions = document.createElement("div");
+    actions.className = "flip-card-actions";
+    const hear = document.createElement("button");
+    hear.type = "button";
+    hear.className = "button button-quiet button-small";
+    hear.textContent = "Hear line";
+    hear.disabled = !card.placed;
+    hear.addEventListener("click", (event) => {
+      event.stopPropagation();
+      playFlipLine(card);
+    });
+    const seek = document.createElement("button");
+    seek.type = "button";
+    seek.className = "button button-quiet button-small";
+    seek.textContent = "Seek here";
+    seek.disabled = !card.placed;
+    seek.addEventListener("click", (event) => {
+      event.stopPropagation();
+      seekToBeat(card.startBeat);
+      syncFlipHighlight(Number(card.startBeat) + 1e-4);
+    });
+    actions.append(hear, seek);
+    detail.append(syllableRow, actions);
+
+    if (!card.placed) {
+      const note = document.createElement("p");
+      note.className = "flip-card-note";
+      note.textContent =
+        "This line doesn't fit the arrangement. Shorten it, add bars, or lock a melody.";
+      detail.append(note);
+    }
+
+    toggle.addEventListener("click", () => {
+      const open = toggle.getAttribute("aria-expanded") === "true";
+      toggle.setAttribute("aria-expanded", String(!open));
+      detail.hidden = open;
+      article.classList.toggle("is-flipped", !open);
+      hint.textContent = open ? "Tap to flip" : "Tap to close";
+    });
+
+    article.append(toggle, detail);
+    els.flipCardsEl?.append(article);
+    flipCardEls.set(card.index, { article, toggle, detail, syllables: syllableEls });
+  }
+
+  updateFlipReferenceUI();
+  syncFlipHighlight(transport.position().beat);
+}
+
+function seekToBeat(beat) {
+  if (!arrangement) return;
+  preview.stop();
+  const target = clamp(Number(beat) || 0, 0, arrangement.totalBeats - 0.0001);
+  transport.seek(target);
+  const current = transport.currentBeat();
+  els.seek.value = String(current);
+  updatePosition(current);
+  dirty = true;
+  updateTransport();
+}
+
+function playFlipLine(card) {
+  if (!arrangement || !card?.placed) return;
+  if (!preview.playLine(arrangement, card.index)) {
+    showToast(els.toast, "This line has no audio to preview.", "info");
+    return;
+  }
+  transport.pausedBeat = card.startBeat;
+  els.seek.value = String(card.startBeat);
+  updatePosition(card.startBeat);
+  dirty = true;
+  updateTransport();
+  syncFlipHighlight(Number(card.startBeat) + 1e-4);
+}
+
+function hearFlipSynth() {
+  if (!arrangement) return;
+  if (!preview.audition(arrangement, settings.voice)) {
+    showToast(els.toast, "The synth audition could not start.", "error");
+    return;
+  }
+  updateTransport();
+  const beat = transport.currentBeat();
+  els.seek.value = String(beat);
+  updatePosition(beat);
+  dirty = true;
+}
+
+async function hearFlipReference() {
+  if (!arrangement) return;
+  const ok = await preview.reference(settings.voice);
+  if (!ok) {
+    showToast(els.toast, "Reference sample unavailable. Check the local audio files.", "error");
+    return;
+  }
+  updateTransport();
+  const beat = transport.currentBeat();
+  els.seek.value = String(beat);
+  updatePosition(beat);
+  dirty = true;
 }
 
 function focusLyricsEditor() {
@@ -702,6 +950,7 @@ function updateTrack() {
     tags.push(`medley · ${arrangement.medley.length} genres`);
   }
   if (els.legendVocals) els.legendVocals.hidden = arrangement.mode !== "lyrics";
+  if (els.legendHarmony) els.legendHarmony.hidden = arrangement.mode !== "lyrics";
   if (lyricsMode) {
     tags.push(
       `lyrics · ${arrangement.lyricsMeta.syllableCount} syllables`,
@@ -761,6 +1010,7 @@ async function refreshMixer() {
 }
 
 async function generate({ autoplay = false, announce = true } = {}) {
+  preview.stop();
   if (settings.melodyLock && !melodyLockMatches(settings.melodyLock, settings)) {
     settings = normalizeSettings({ ...settings, melodyLock: null, melodyEdits: [] });
     selectedMelodyIndex = 0;
@@ -776,6 +1026,7 @@ async function generate({ autoplay = false, announce = true } = {}) {
   arrangement = next;
   updateTrack();
   if (currentStep === "melody" || currentStep === "play") syncMelodyEditor();
+  if (currentStep === "flip") renderFlipPanel();
   refreshMixer();
   setStatus("Ready when you are.");
   dirty = true;
@@ -837,6 +1088,7 @@ function selectPreset(id) {
 }
 
 async function togglePlay() {
+  preview.stop();
   if (!arrangement) {
     await generate({ autoplay: false, announce: false });
   }
@@ -859,6 +1111,7 @@ async function togglePlay() {
 }
 
 function stopPlayback() {
+  preview.stop();
   transport.stop();
   els.seek.value = "0";
   updatePosition(0);
@@ -959,7 +1212,7 @@ async function exportMp3() {
     const name = `${slugify(target.title)}-${target.tempo}bpm.mp3`;
     downloadBlob(blob, name);
     const size = (blob.size / (1024 * 1024)).toFixed(1);
-    const vocalNote = hasVocals ? " · vocals" : "";
+    const vocalNote = hasVocals ? " · vocals + harmony" : "";
     setStatus(`MP3 ready · ${formatTime(buffer.duration)} · ${size} MB${vocalNote}`, "ok");
     showToast(els.toast, `Downloaded ${name}`, "success");
     celebrate();
@@ -1101,6 +1354,10 @@ function bindEvents() {
       els.voice.dispatchEvent(new Event("change"));
     });
   }
+  els.flipHearSynth?.addEventListener("click", hearFlipSynth);
+  els.flipReference?.addEventListener("click", () => {
+    hearFlipReference().catch((error) => console.error("Reference sample failed:", error));
+  });
   els.melodyHigher?.addEventListener("click", () => nudgeSelectedNote(1));
   els.melodyLower?.addEventListener("click", () => nudgeSelectedNote(-1));
   els.melodyReset?.addEventListener("click", resetMelody);
@@ -1227,6 +1484,7 @@ function bindEvents() {
   window.addEventListener("hashchange", () => {
     const shared = decodeHash(location.hash);
     if (!shared) return;
+    preview.stop();
     guideOverride = false;
     settings = applyGuideAutoMute(
       withAudibleVoice({ ...settings, melodyEdits: [], melodyLock: null, ...shared })
@@ -1291,6 +1549,7 @@ function frameLoop(timestamp) {
   if (timestamp - lastPaint >= 32) {
     lastPaint = timestamp;
     const position = transport.position();
+    if (currentStep === "flip") syncFlipHighlight(position.beat);
     if (transport.playing) {
       els.seek.value = String(position.beat);
       updatePosition(position.beat);

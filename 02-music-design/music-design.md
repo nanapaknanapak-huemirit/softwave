@@ -92,7 +92,7 @@ Scale, key, tempo and length can override the preset. `auto` keeps the preset's 
 ## Lyrics melody guide
 
 - Lyrics mode writes an original guide melody. The melody lane stays the guide so playback, mixing, WAV and MIDI keep working even with vocals disabled.
-- When a voice is enabled, the guide notes are copied into a separate vocals lane so the singer can be balanced, muted or exported independently. With **Text blend**, the copied notes keep the melody guide audible instead of ducking it.
+- When a voice is enabled, the guide notes are copied into separate vocals and harmony lanes so each layer can be balanced, muted or exported independently. With **Text blend**, the copied notes keep the melody guide audible instead of ducking it.
 - `lyrics.js` splits the text into non-empty lines and estimates syllables with a vowel-group heuristic. Hyphenated words are summed; the UI shows the live line and syllable count.
 - Each lyric line gets a two-bar phrase. When the arrangement has too many lines for two bars each, the planner falls back to one bar per line and reports the extra lines that do not fit.
 - Phrases start after the intro and finish before the outro, so the guide sits inside the arrangement.
@@ -101,7 +101,7 @@ Scale, key, tempo and length can override the preset. `auto` keeps the preset's 
 - A lock keeps absolute pitches. Changing key, scale, preset, medley or length clears it automatically with a toast; tempo, voice, diction and mix changes keep it. Locks persist in `localStorage` and as a compact `fit` share parameter, while pitch edits stay in `mel`.
 - Even lines generate a fresh contour and odd lines mutate the previous motif, which keeps the guide singable without sounding random.
 - The lyric RNG is a fork seeded from the preset and a hash of the words, so different lyrics or presets produce different melodies while the same inputs and seed stay reproducible.
-- Originality is structural: there is no melody corpus, no lookup, no sampling and no network call. The arrangement exposes an eight-character melody fingerprint derived from the seed, lyrics and melodic intervals. This guarantees algorithmic generation; it is not a legal guarantee against coincidental similarity, and the user remains responsible for final clearance.
+- Originality is structural: there is no melody corpus, no lookup, no sampling in the composition and no network call. The optional Flip It reference bank is a separate static UI asset and is never used by the composer, transport or exporters. The arrangement exposes an eight-character melody fingerprint derived from the seed, lyrics and melodic intervals. This guarantees algorithmic generation; it is not a legal guarantee against coincidental similarity, and the user remains responsible for final clearance.
 - Syllable counting is approximate for irregular English words. The hint is a guide, not a pronunciation dictionary.
 
 ## Formant vocal guide
@@ -117,8 +117,9 @@ Scale, key, tempo and length can override the preset. `auto` keeps the preset's 
 - The vocal controls are always visible. Selecting a lead voice while in Instrumental mode switches to Lyrics melody and focuses the lyric editor; selecting **No vocals** leaves the mode unchanged.
 - While a voice sings non-empty lyrics, the melody guide is muted automatically and the persisted `guideAutoMuted` flag records that the mute was automatic. Setting the voice to **No vocals**, returning to Instrumental mode, or clearing the lyrics restores the guide. If the user touches the Melody mute/solo controls, the flag clears so the app stops overriding that choice.
 - Consonants are approximate bursts and formant transitions, not timed phonemes. Coarticulation, irregular spellings and word-level stress are not modelled. This is a speech-shaped vowel guide, not intelligible singing, and it is deliberately not a neural voice.
-- The vocals lane exists only in lyrics mode, even when the voice is set to **No vocals**, so the layout does not jump when the user enables a voice. Instrumental mode hides the lane entirely.
-- MIDI adds a seventh track (channel 4, program 53, `Vocals`) only when lyrics are present and a voice is enabled; the melody guide remains track four and Chords is track six (channel 5). With Smart Chord off the Chords track is omitted, keeping six tracks without vocals.
+- The vocals and harmony lanes exist only in lyrics mode, even when the voice is set to **No vocals**, so the layout does not jump when the user enables a voice. Instrumental mode hides both lanes entirely.
+- Vocals and harmony are grouped by lyric line into phrases and rendered with one sustained oscillator/formant graph per phrase, so adjacent notes glide instead of re-attacking. Harmony doubles each vocal note a diatonic third/sixth below, defaults to 32% and can be muted independently.
+- MIDI adds a seventh `Vocals` track (channel 4, program 53) and an eighth `Harmony` track (channel 6, program 53) only when lyrics are present and a voice is enabled; the melody guide remains track four and Chords is track six (channel 5). With Smart Chord off the Chords track is omitted.
 
 ## Rhythm
 

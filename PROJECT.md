@@ -2,7 +2,7 @@
 
 ## Goal
 
-Build a simpler, local alternative to prompt-driven music services: one prompt box in, one original sketch out — instrumental with a Smart Chord harmony layer, a melody guide for your own lyrics, or an optional formant-vocal version of that guide with approximate consonants, including a quiet auto-blended text layer — with no account, upload or API key. The result should feel immediate, sound intentional and be reproducible from a seed.
+Build a simpler, local alternative to prompt-driven music services: one prompt box in, one original sketch out — instrumental with a Smart Chord harmony layer, a melody guide for your own lyrics, or an optional phrase-level formant-vocal version of that guide with approximate consonants, a diatonic harmony lane and a quiet auto-blended text layer — with no account, upload or API key. The result should feel immediate, sound intentional and be reproducible from a seed.
 
 ## Audience
 
@@ -19,20 +19,21 @@ In scope:
 - Deterministic composition: sections, pads, full Smart Chords, bass, arpeggio, melody and drums.
 - **Smart Chord** on by default: a rhythmic full-chord lane plus a harmonic guard that snaps strong melody beats, stressed syllables and phrase endings to the current chord, keeps weak beats scale-safe, and preserves the direction of manual melody edits.
 - A lyrics mode that turns lines and syllables into an original, syllable-aligned guide melody, plus **Match words to melody**: a captured tune is locked and later word edits are fitted to it.
-- Optional local formant vocals on that guide: **Text blend**, soft female, male or choir, with vibrato, breath, choir-size and Diction controls and a dedicated vocals lane. Text blend switches on automatically with lyrics, sits under the music and keeps the melody guide audible; lead voices duck the guide. Diction blends approximate onset/coda consonants and formant transitions into the vowel guide.
+- Optional local formant vocals on that guide: **Text blend**, soft female, male or choir, with vibrato, breath, choir-size and Diction controls and dedicated vocals and harmony lanes. Text blend switches on automatically with lyrics, sits under the music and keeps the melody guide audible; lead voices duck the guide. Diction blends approximate onset/coda consonants and formant transitions into the vowel guide. Vocals and harmony render as line-grouped phrases with sustained legato, and harmony doubles the guide a diatonic third or sixth below at a quieter default level.
 - One whole-song text editor: one line per lyric line, blank lines between sections, bracket labels treated as structure, live line/syllable/section counts and an overflow warning.
-- A playful four-step Song Garden flow (vibe → words → melody → play) with a candy design system, emoji preset cards, voice chips and confetti feedback.
+- A playful five-step Song Garden flow (vibe → words → melody → flip it → play) with a candy design system, emoji preset cards, voice chips and confetti feedback.
+- **Flip It** line cards: one flip card per lyric line, syllable highlighting and click-to-seek, actual synth line/voice auditions, and a separate, clearly labeled build-time neural reference bank for comparison. Reference clips are static local MP3s and never enter the composition, playback or exports.
 - Interactive melody shaping: tap a generated syllable note and move it higher or lower by scale steps, reroll or reset; edits follow playback, exports and share links. Unlocked edits reset when the words change. **Match words to melody** locks the shaped tune, then new words split, merge or redistribute the locked notes to fit while preserving its pitch/rhythm contour.
 - Real-time playback with play/pause, stop, seek, loop and a master volume.
-- A dynamic arrangement timeline and mixer (six instrumental lanes including Chords, plus vocals in lyrics mode) with volume, mute and solo.
-- WAV (16-bit stereo), MP3 (192 kbps stereo, vocals included) and MIDI (Type-1, six tracks or seven with vocals) export.
+- A dynamic arrangement timeline and mixer (six instrumental lanes including Chords, plus vocals and harmony in lyrics mode) with volume, mute and solo.
+- WAV (16-bit stereo), MP3 (192 kbps stereo, vocals included) and MIDI (Type-1, six tracks or eight with vocals and harmony) export.
 - Persistence of settings, mix, prompt and lyrics; a share link using URL parameters.
 - Installable PWA shell with offline caching.
 - Unit tests, a static check and a deployable `_site/` build.
 
 Out of scope:
 
-- Neural audio generation, intelligible singing, voice cloning, covers or sampled vocal libraries. The built-in voices are formant guides with approximate consonants, not a singer.
+- Neural music generation, intelligible singing, voice cloning, covers or sampled vocal libraries in the composition. The built-in voices are formant guides with approximate consonants, not a singer. The optional Flip It reference bank is a static comparison aid, not a sampled instrument or part of the song.
 - Accounts, cloud storage, collaboration or a backend.
 - Mobile-native apps or DAW plugin formats.
 - Sample libraries or downloaded instruments.
@@ -47,7 +48,7 @@ Out of scope:
 
 ## Architecture
 
-Vanilla ES modules with no runtime dependencies except an optional vendored MP3 encoder (`lamejs`, LGPL-3.0) that is loaded only for MP3 export. Pure modules (`seed`, `theory`, `presets`, `lyrics`, `melody`, `phonemes`, `voice`, `composer`, `export`, `mp3`, `state`) are testable in Node. Browser-only modules (`app`, `ui`, `engine`, `render`, `instruments`, `effects`) are kept thin and deterministic where possible.
+Vanilla ES modules with no runtime dependencies except an optional vendored MP3 encoder (`lamejs`, LGPL-3.0) that is loaded only for MP3 export. Pure modules (`seed`, `theory`, `presets`, `lyrics`, `melody`, `phonemes`, `voice`, `flip`, `composer`, `export`, `mp3`, `state`) are testable in Node. Browser-only modules (`app`, `ui`, `preview`, `engine`, `render`, `instruments`, `effects`) are kept thin and deterministic where possible. The optional Flip It reference bank is built separately with Edge TTS at development time via `npm run samples`; there is no model or network call at runtime.
 
 The app follows the AI-Studio convention: deployable app at the project root, numbered production docs around it, and no changes to `.opencode/`, agents or pipelines.
 
@@ -70,18 +71,20 @@ The app follows the AI-Studio convention: deployable app at the project root, nu
 - [x] Syllables are split into approximate onset/vowel/coda phonemes; Diction adds consonant bursts and formant transitions while 0% keeps the vowel-only guide.
 - [x] One plain-text editor accepts the whole song, counts lines, syllables and sections, and ignores bracket section labels.
 - [x] Long songs report how many lines fit the arrangement.
-- [x] The Song Garden stepper walks vibe, words, melody and play without losing the player, mixer or audio state.
+- [x] The Song Garden stepper walks vibe, words, melody, Flip It and play without losing the player, mixer or audio state.
+- [x] Flip It renders one card per lyric line, flips lines with unplaceable overflow, maps the playhead to the active syllable, seeks on tap, and previews a line with the current synth voice.
+- [x] Flip It synth auditions use the actual formant synth, while the separate reference bank is a labeled static MP3 comparison that never enters playback or export.
 - [x] Melody edits move notes by scale steps, clamp to the playable range, mirror to vocals and round-trip through the `mel` share parameter.
 - [x] **Match words to melody** captures the current/edited melody, fits later word edits to it by splitting or merging notes, redistributes lines, reports overflow and round-trips through the `fit` share parameter.
 - [x] A locked melody auto-unlocks when key, scale, preset, medley or length changes, while tempo, voice and mix changes keep it.
 - [x] The same seed and options rebuild the same notes.
-- [x] Melody generation uses no corpus, lookup, sampling or network call.
+- [x] Melody generation uses no corpus, lookup, sampling or network call; the optional reference bank is separate from composition.
 - [x] Play/pause, stop, seek, loop and master volume work in the transport code.
 - [x] Mixer changes update the live mix and the exported mix.
-- [x] The vocals lane appears only in lyrics mode and adds a seventh MIDI track when vocals are enabled; the Chords track is omitted when Smart Chord is off.
+- [x] The vocals and harmony lanes appear only in lyrics mode and add two MIDI tracks when vocals are enabled; the Chords track is omitted when Smart Chord is off.
 - [x] WAV, MP3 and MIDI encoders produce structurally valid files in tests.
 - [x] MP3 export renders the full mix with the vocal guide when a voice is enabled, using a lazily loaded vendored encoder.
 - [x] Settings survive a reload via `localStorage`.
 - [x] Share links round-trip prompt, seed, mode, lyrics and musical settings.
 - [x] App shell, manifest, icons and service worker are present and checked.
-- [ ] Human passes playback, vocal timbre, export and PWA checks in Chrome/Firefox.
+- [ ] Human passes playback, vocal timbre, Flip It, export and PWA checks in Chrome/Firefox.

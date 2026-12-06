@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import {
   PART_ORDER,
+  activeParts,
   applyMelodyEdits,
   buildArrangement,
   countNotes,
@@ -63,12 +64,21 @@ test("buildArrangement is deterministic for the same seed", () => {
 test("every instrumental lane is populated for a 16-bar lo-fi sketch", () => {
   const arrangement = buildArrangement(OPTIONS);
   for (const part of PART_ORDER) {
-    if (part === "vocals") {
-      assert.equal(arrangement.parts[part].length, 0, "vocals stay empty without lyrics");
+    if (part === "vocals" || part === "harmony") {
+      assert.equal(arrangement.parts[part].length, 0, `${part} stays empty without lyrics`);
       continue;
     }
     assert.ok(arrangement.parts[part].length > 0, `${part} should have notes`);
   }
+  assert.deepEqual(arrangement.vocalPhrases, {});
+  assert.deepEqual(activeParts(arrangement), [
+    "pad",
+    "chords",
+    "bass",
+    "arp",
+    "melody",
+    "drums"
+  ]);
   assert.ok(countNotes(arrangement) > 100);
 });
 
@@ -107,17 +117,34 @@ test("lyrics mode writes an original, deterministic guide melody", () => {
   const quiet = buildArrangement({ ...options, voice: "none" });
   assert.equal(quiet.voice.voice, "none");
   assert.equal(quiet.parts.vocals.length, 0);
+  assert.equal(quiet.parts.harmony.length, 0);
 
   const a = buildArrangement(options);
   const b = buildArrangement(options);
   assert.equal(a.mode, "lyrics");
   assert.equal(a.melodyOriginal, true);
+  assert.ok(activeParts(a).includes("vocals"));
+  assert.ok(activeParts(a).includes("harmony"));
   assert.ok(a.lyricsMeta);
   assert.equal(a.lyricsMeta.lineCount, 4);
   assert.equal(a.lyricsMeta.placedLines, 4);
   assert.equal(a.lyricsMeta.overflowLines, 0);
   assert.equal(a.lyricsMeta.barsPerLine, 2);
   assert.match(a.lyricsMeta.fingerprint, /^[0-9a-f]{8}$/);
+  assert.equal(a.lyricsMeta.lines.length, 4);
+  assert.deepEqual(
+    a.lyricsMeta.lines.map((line) => ({ index: line.index, text: line.text, stanza: line.stanza })),
+    [
+      { index: 0, text: "one two three", stanza: 0 },
+      { index: 1, text: "four five six", stanza: 0 },
+      { index: 2, text: "seven eight", stanza: 0 },
+      { index: 3, text: "nine ten", stanza: 0 }
+    ]
+  );
+  for (const note of a.parts.melody) {
+    assert.ok(Number.isInteger(note.lineIndex));
+    assert.ok(note.lineIndex >= 0 && note.lineIndex < a.lyricsMeta.lines.length);
+  }
   assert.deepEqual(a.parts.melody, b.parts.melody);
 
   for (const note of a.parts.melody) {
@@ -130,6 +157,7 @@ test("lyrics mode writes an original, deterministic guide melody", () => {
   assert.equal(a.voice.voice, "female");
   assert.equal(a.voice.diction, 0.6);
   assert.equal(a.parts.vocals.length, a.parts.melody.length);
+  assert.equal(a.parts.harmony.length, a.parts.vocals.length);
   for (const note of a.parts.vocals) {
     assert.equal(note.part, "vocals");
     assert.ok(note.vowel);
@@ -137,10 +165,57 @@ test("lyrics mode writes an original, deterministic guide melody", () => {
     assert.ok(Array.isArray(note.onset));
     assert.ok(Array.isArray(note.coda));
   }
+  for (let index = 0; index < a.parts.harmony.length; index += 1) {
+    const harmony = a.parts.harmony[index];
+    const vocal = a.parts.vocals[index];
+    assert.equal(harmony.part, "harmony");
+    assert.equal(harmony.beat, vocal.beat);
+    assert.equal(harmony.dur, vocal.dur);
+    assert.equal(harmony.vowel, vocal.vowel);
+    assert.equal(harmony.lineIndex, vocal.lineIndex);
+    assert.ok(harmony.velocity <= vocal.velocity);
+    assert.ok(harmony.midi >= 48 && harmony.midi <= 76);
+    assert.ok(Math.abs(harmony.midi - vocal.midi) > 0);
+    assert.ok(Math.abs(harmony.midi - vocal.midi) <= 12);
+  }
+
+  const phrases = Object.values(a.vocalPhrases);
+  assert.ok(phrases.length > 0);
+  assert.ok(phrases.some((phrase) => phrase.part === "vocals"));
+  assert.ok(phrases.some((phrase) => phrase.part === "harmony"));
+  assert.ok(phrases.filter((phrase) => phrase.part === "vocals").length > 1);
+  for (const phrase of phrases) {
+    assert.ok(phrase.notes.length > 0);
+    for (let index = 0; index < phrase.notes.length; index += 1) {
+      const note = phrase.notes[index];
+      assert.equal(note.phraseId, phrase.id);
+      assert.equal(note.phraseIndex, index);
+      assert.equal(note.lineIndex, phrase.lineIndex);
+      assert.ok(Math.abs(note.humanizeMs) <= 8);
+      assert.ok(Math.abs(note.driftCents) <= 5);
+      if (index > 0) {
+        const previous = phrase.notes[index - 1];
+        assert.ok(note.beat - (previous.beat + previous.dur) <= 1);
+      }
+    }
+  }
   const vocalEvents = flatten(a).filter((event) => event.part === "vocals");
   assert.ok(vocalEvents.length > 0);
   assert.ok(vocalEvents.some((event) => (event.onset || []).length > 0));
   assert.ok(vocalEvents.some((event) => (event.coda || []).length > 0));
+  assert.equal(vocalEvents[0].prevMidi, null);
+  assert.equal(vocalEvents[0].legato, false);
+  assert.ok(vocalEvents.slice(1).every((event) => Number.isFinite(event.prevMidi)));
+  assert.ok(vocalEvents.slice(1).every((event) => event.prevVowel));
+  assert.ok(vocalEvents.every((event) => Math.abs(event.humanizeMs) <= 8));
+  assert.ok(vocalEvents.every((event) => Math.abs(event.driftCents) <= 5));
+  assert.ok(vocalEvents.every((event) => event.phraseId));
+  assert.ok(vocalEvents.every((event) => Number.isInteger(event.phraseIndex)));
+  assert.ok(vocalEvents.some((event) => event.legato));
+  for (const entry of vocalEvents.filter((event) => event.legato)) {
+    assert.ok(entry.gapBeats <= 0.35);
+  }
+  assert.deepEqual(flatten(a).filter((event) => event.part === "vocals"), vocalEvents);
 
   const male = buildArrangement({
     ...options,
@@ -154,9 +229,11 @@ test("lyrics mode writes an original, deterministic guide melody", () => {
   assert.equal(male.voice.diction, 0);
   assert.equal(male.voice.choirSize, 5);
   assert.equal(male.parts.vocals.length, male.parts.melody.length);
+  assert.equal(male.parts.harmony.length, male.parts.vocals.length);
 
   const silent = buildArrangement({ ...options, voice: "none" });
   assert.equal(silent.parts.vocals.length, 0);
+  assert.equal(silent.parts.harmony.length, 0);
 
   const other = buildArrangement({ ...options, lyrics: "nine ten\neleven twelve" });
   assert.notDeepEqual(a.parts.melody, other.parts.melody);
@@ -343,6 +420,8 @@ test("locked lyrics melody keeps its notes while new words are fitted", () => {
   const same = buildArrangement({ ...sourceOptions, melodyLock: lock });
   assert.equal(same.melodyLocked, true);
   assert.equal(same.lyricsMeta.locked, true);
+  assert.equal(same.lyricsMeta.lines.length, 1);
+  assert.equal(same.lyricsMeta.lines[0].text, "Automatic Lien as a Remedy");
   assert.equal(same.parts.melody.length, source.parts.melody.length);
   assert.deepEqual(
     same.parts.melody.map((note) => note.midi),
@@ -356,6 +435,7 @@ test("locked lyrics melody keeps its notes while new words are fitted", () => {
   });
   assert.equal(changed.melodyLocked, true);
   assert.equal(changed.lyricsMeta.syllableCount, 6);
+  assert.equal(changed.lyricsMeta.lines[0].text, "Lien as a Remedy");
   assert.equal(changed.parts.melody.length, 6);
   assert.equal(changed.lyricsMeta.overflowSyllables, 0);
   assert.deepEqual(

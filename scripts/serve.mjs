@@ -22,6 +22,7 @@ const MIME = {
   ".wasm": "application/wasm",
   ".txt": "text/plain; charset=utf-8",
   ".wav": "audio/wav",
+  ".mp3": "audio/mpeg",
   ".mid": "audio/midi",
   ".midi": "audio/midi"
 };

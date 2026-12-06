@@ -51,7 +51,8 @@ export class Transport {
       arrangement.preset,
       arrangement.secondsPerBeat,
       arrangement.voice,
-      arrangement.presets
+      arrangement.presets,
+      arrangement.vocalPhrases
     );
     this.mix = buildMix(this.ctx, arrangement.preset);
     applyMix(arrangement.mix, this.mix.parts, { immediate: true });
@@ -104,6 +105,7 @@ export class Transport {
     clearInterval(this.timer);
     this.timer = 0;
     this.stopSources();
+    if (this.kit) this.kit.resetPhrases();
     this.pausedBeat = 0;
     this.fadeOutMaster();
   }
@@ -163,6 +165,7 @@ export class Transport {
         if (this.loop) {
           if (iterationEnd > horizon) break;
           this.iteration += 1;
+          if (this.kit) this.kit.resetPhrases();
           this.nextIndex = 0;
           continue;
         }

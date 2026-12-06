@@ -1,15 +1,16 @@
 {
   "name": "softwave",
-  "version": "0.14.0",
+  "version": "0.16.0",
   "private": true,
   "type": "module",
-  "description": "A local, private, browser-based music generator with formant vocals, locked-to-lyrics melody fitting, Text blend and Smart Chord harmony.",
+  "description": "A local, private, browser-based music generator with phrase-level formant vocals, diatonic harmony, locked-to-lyrics melody fitting, Text blend, Smart Chord harmony and an interactive Flip It lyric playground.",
   "license": "MIT",
   "scripts": {
     "serve": "node scripts/serve.mjs",
     "check": "node scripts/check.mjs",
     "build": "node scripts/build.mjs",
     "icons": "node scripts/make-icons.mjs",
+    "samples": "node scripts/voice-samples.mjs",
     "test": "node --test tests/*.test.mjs"
   }
 }

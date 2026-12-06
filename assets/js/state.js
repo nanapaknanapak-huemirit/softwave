@@ -67,6 +67,7 @@ export function normalizeMedley(raw) {
 
 function mixLevel(preset, part) {
   if (part === "vocals") return preset.levels?.vocals ?? 0.48;
+  if (part === "harmony") return preset.levels?.harmony ?? 0.32;
   if (part === "chords") return preset.levels?.chords ?? 0.34;
   return preset.levels?.[part] ?? 0.5;
 }

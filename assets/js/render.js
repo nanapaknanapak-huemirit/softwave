@@ -17,7 +17,8 @@ export async function renderArrangement(arrangement, options = {}) {
     arrangement.preset,
     arrangement.secondsPerBeat,
     arrangement.voice,
-    arrangement.presets
+    arrangement.presets,
+    arrangement.vocalPhrases
   );
   const registry = [];
   const start = 0.05;

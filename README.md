@@ -1,8 +1,8 @@
 # Softwave
 
-A local, private music sketch studio. Type a mood, press **Generate**, and Softwave composes a short track with pads, full chords, bass, arpeggio, melody and drums — then plays it in the browser and exports WAV, MP3 or MIDI. **Smart Chord** is on by default: it writes a rhythmic full-chord layer and keeps strong melody beats and manual edits inside the current harmony. Switch to **Lyrics melody** and write the whole song in one plain-text box; Softwave turns it into a syllable-aligned original guide, and **Match words to melody** locks a shaped tune so later word edits fit the same notes. You can optionally voice it with a local formant voice: **Text blend** for a quiet chord-aware layer under the music, or soft female, male and choir as lead voices, with an adjustable **Diction** layer for approximate consonants.
+A local, private music sketch studio. Type a mood, press **Generate**, and Softwave composes a short track with pads, full chords, bass, arpeggio, melody and drums — then plays it in the browser and exports WAV, MP3 or MIDI. **Smart Chord** is on by default: it writes a rhythmic full-chord layer and keeps strong melody beats and manual edits inside the current harmony. Switch to **Lyrics melody** and write the whole song in one plain-text box; Softwave turns it into a syllable-aligned original guide, and **Match words to melody** locks a shaped tune so later word edits fit the same notes. You can optionally voice it with a local formant voice: **Text blend** for a quiet chord-aware layer under the music, or soft female, male and choir as lead voices, with an adjustable **Diction** layer for approximate consonants and an automatic diatonic harmony lane.
 
-The **Song Garden** front-end turns that engine into a playful four-step flow: pick a vibe, write your words, shape the melody note by note, then play and share. Melody nudges stay in the chosen scale and follow the lyrics into playback, WAV/MP3/MIDI and share links. Unlocked melodies reset when the words change; **Match words to melody** locks the tune so new words are fitted to it instead. Turn on **Medley** to combine up to 15 genres into one song: the first genre anchors the key, tempo and progression, and every selected genre gets its own 8-bar section with its own groove and timbre.
+The **Song Garden** front-end turns that engine into a playful five-step flow: pick a vibe, write your words, shape the melody note by note, flip through the lines for audio and text, then play and share. Melody nudges stay in the chosen scale and follow the lyrics into playback, WAV/MP3/MIDI and share links. Unlocked melodies reset when the words change; **Match words to melody** locks the tune so new words are fitted to it instead. Turn on **Medley** to combine up to 15 genres into one song: the first genre anchors the key, tempo and progression, and every selected genre gets its own 8-bar section with its own groove and timbre.
 
 **Live site:** https://nanapaknanapak-huemirit.github.io/softwave/
 
@@ -13,13 +13,14 @@ Softwave is **not** a neural clone of a hosted music service. It is a seeded alg
 - **Step 1 · Vibe** — thirty-five presets as emoji cards, plus a short prompt, a one-tap surprise reroll and an optional **Medley** toggle for combining genres in order.
 - **Step 2 · Song text** — one plain-text box for the whole song: one line per lyric line, a blank line between sections, and bracket labels like `[Verse]`/`[Chorus]` ignored. The live hint counts lines, syllables and sections; typing words switches to Lyrics melody and quietly blends the text under the music, while a manual voice or **No vocals** choice takes over. The **Smart Chord** toggle sits beside the mode switch.
 - **Step 3 · Melody** — the syllable melody shown as a colourful note grid. Tap a note, then **Higher** or **Lower** to move it by scale steps; **Match words to melody** locks the tune, **New melody** rerolls and **Reset** returns to the generated version.
-- **Step 4 · Play** — play, balance with the mixer, and export WAV, MP3 or MIDI. Key, scale, tempo, length, seed and the share link live under **More magic**.
+- **Step 4 · Flip It** — one card per lyric line. Flip a card to reveal its syllables, tap a syllable or line to seek, or **Hear line** to preview the line with the current synth voice. **Hear synth** auditions a short three-note phrase; **Reference sample** plays a labeled, pre-rendered neural clip for comparison. The card footer calls out lines that do not fit the arrangement.
+- **Step 5 · Play** — play, balance with the mixer, and export WAV, MP3 or MIDI. Key, scale, tempo, length, seed and the share link live under **More magic**.
 - **More magic** keeps the pro controls close without crowding the play flow. Melody edits and locks are stored in share links (`mel` and `fit`); changing the vibe, key, scale, medley or length unlocks the melody so it cannot drift out of context.
 
 
 ## Status
 
-`beta` — scaffold, composition engine, Smart Chord harmony, Web Audio playback, arrangement timeline, mixer, persistence, sharing, the whole-song text editor, the lyrics melody guide, formant vocal guides (including Text blend) and WAV/MP3/MIDI export are implemented. Unit tests, the static check and the production build pass. Browser audio and visual rendering still need a human pass; see `05-review/review.md`.
+`beta` — scaffold, composition engine, Smart Chord harmony, Web Audio playback, arrangement timeline, mixer, persistence, sharing, the whole-song text editor, the lyrics melody guide, the Flip It line-card explorer with synth auditions and optional neural reference clips, phrase-level formant vocal guides with a diatonic Harmony lane (including Text blend) and WAV/MP3/MIDI export are implemented. Unit tests, the static check and the production build pass. Browser audio and visual rendering still need a human pass; see `05-review/review.md`.
 
 ## Preset palette
 
@@ -57,11 +58,11 @@ Production / Textures cards use tempo, effects and arrangement contrast as vibe 
 
 - **WAV** — 16-bit stereo, 44.1 kHz, with a short reverb/release tail.
 - **MP3** — 192 kbps stereo, encoded offline from the same mix, including the vocal guide when a voice is enabled. Browsers cannot encode MP3 natively, so Softwave lazy-loads a vendored lamejs build only when you ask for an MP3; composition and playback never touch it.
-- **MIDI** — Type-1, six tracks (seven with vocals), drums on channel 10 and the vocal guide on channel 4/program 53. With **Smart Chord** off the Chords track is omitted, keeping the older five-track shape.
+- **MIDI** — Type-1, six tracks (eight with vocals and harmony), drums on channel 10, the vocal guide on channel 4/program 53 and harmony on channel 6/program 53. With **Smart Chord** off the Chords track is omitted, keeping the older five-track shape.
 
 All three render from the same deterministic graph you hear, so the exported mix matches the live mixer. Everything stays on-device; the MP3 encoder is the only third-party runtime code and is documented in `THIRD_PARTY.md`.
 
-## Lyrics, guide melody and formant vocals
+## Lyrics, guide melody, formant vocals and harmony
 
 Lyrics mode composes an original guide melody and can optionally sing it with a lightweight formant synthesizer:
 
@@ -76,11 +77,13 @@ Lyrics mode composes an original guide melody and can optionally sing it with a 
 - Lead voices (**Soft female**, **Male voice**, **Choir**) sing louder and mute the melody guide automatically so the vocal leads; unmute **Melody** in the mixer to hear both, and the guide is restored when the voice is set to **No vocals** or the mode returns to Instrumental.
 - Choosing a voice repairs the mix: a muted, soloed or zero-volume **Vocals** lane is un-muted, un-soloed and given its default level, and stale solos on other lanes are cleared, so the selected voice is always audible. The same repair runs on load and from share links.
 - The vocal bus adds a 110 Hz high-pass, a gentle 2.6 kHz presence lift and light compression, keeping the formant guide clear without clipping the master.
-- A dedicated **Vocals** lane in the timeline and mixer, plus a conditional seventh MIDI track on channel 4 (`Voice Oohs`).
+- Vocals and harmony render as phrases, not isolated notes: notes are grouped by lyric line, share a sustained oscillator/formant graph per phrase, glide across adjacent notes, and restart only at real line or gap breaks. Seeking into the middle of a phrase starts at the current syllable.
+- A second **Harmony** vocal lane doubles the guide a diatonic third below (falling back to a sixth or octave), snaps strong beats to the current chord, stays scale-safe elsewhere and defaults to a quieter 32% level. It follows the voice automatically in lyrics mode; muting the Harmony lane disables it.
+- Dedicated **Vocals** and **Harmony** lanes in the timeline and mixer, plus conditional MIDI tracks on channels 4 and 6 (both `Voice Oohs`).
 
-This is not neural singing or voice cloning. `phonemes.js` splits each syllable into an approximate onset, vowel and coda; `voice.js` maps the vowel to formant frequencies, and the synth adds short unpitched consonant bursts plus formant transitions at the Diction level. The result is a more speech-shaped vocal guide, not intelligible singing: phoneme timing, coarticulation and irregular spellings remain approximate, and Dutch/English pronunciation is heuristic. The vocals lane is hidden in instrumental mode.
+This is not neural singing or voice cloning. `phonemes.js` splits each syllable into an approximate onset, vowel and coda; `voice.js` maps the vowel to formant frequencies, and the synth adds short unpitched consonant bursts plus formant transitions at the Diction level. The result is a more speech-shaped vocal guide, not intelligible singing: phoneme timing, coarticulation and irregular spellings remain approximate, and Dutch/English pronunciation is heuristic. The vocals and harmony lanes are hidden in instrumental mode. The Flip It **Reference sample** button is a separate pre-rendered neural comparison clip; it is never part of the composition, playback or export.
 
-Originality is structural: no melody corpus, no lookup, no sampling and no network call. This guarantees algorithmic generation, not legal clearance against coincidental similarity; the user remains responsible for final clearance.
+Originality is structural: no melody corpus, no lookup, no sampling in the composition and no runtime network call. The only pre-rendered audio is the optional Flip It reference bank, which is a static UI asset. This guarantees algorithmic generation, not legal clearance against coincidental similarity; the user remains responsible for final clearance.
 
 ## Song text
 
@@ -108,6 +111,7 @@ npm test        # node --test tests/*.test.mjs
 npm run check   # static integrity checks
 npm run build   # copy deployable files to _site/
 npm run icons   # regenerate PNG icons and the OG image
+npm run samples # rebuild the optional Flip It reference clips (needs edge-tts)
 ```
 
 The app is plain ES modules and static files. Opening `index.html` directly also works in most browsers, but serving it is recommended so the service worker can register.
@@ -115,15 +119,16 @@ The app is plain ES modules and static files. Opening `index.html` directly also
 ## How it works
 
 1. **Prompt + preset + controls** become a seed and a set of arrangement options.
-2. **`composer.js`** plans sections (intro / A / B / A′ / outro, or one 8-bar section per medley genre), chooses chord progressions, writes full Smart Chord stabs, a motif-based melody, bass pattern, arpeggio and 16-step drums, applies the harmonic guard to strong beats and manual edits, and tags every note with its genre so playback can resolve the right timbre.
+2. **`composer.js`** plans sections (intro / A / B / A′ / outro, or one 8-bar section per medley genre), chooses chord progressions, writes full Smart Chord stabs, a motif-based melody, bass pattern, arpeggio and 16-step drums, derives the vocals/harmony phrase layers, applies the harmonic guard to strong beats and manual edits, and tags every note with its genre so playback can resolve the right timbre.
 3. **`phonemes.js`** splits syllables into approximate onsets, vowels and codas, and provides consonant articulation profiles.
 4. **`lyrics.js`** parses lyric lines and syllables, attaches vowel and consonant tokens, and builds a quantized rhythm for the guide melody.
 5. **`melody.js`** captures, validates, shares and re-fits a locked melody: it splits or merges notes for new syllables, redistributes lines, and reports overflow.
 6. **`voice.js`** maps vowels to formant tables, defines the quiet Text blend profile, normalizes voice settings including Diction, and plans choirs.
 7. **`theory.js`** supplies scales, chord spelling, voice leading and pitch helpers.
-8. **`instruments.js` + `effects.js`** render the parts with subtractive synths, strummed Smart Chord stabs, formant vocals, consonant bursts, noise drums, a vocal bus, reverb, delay and a compressor.
-9. **`engine.js`** schedules events with a 25 ms lookahead transport; **`render.js`** replays the same graph in an `OfflineAudioContext` for export.
-10. **`export.js`** writes a 16-bit stereo WAV or a Type-1 MIDI file; **`mp3.js`** encodes the same offline mix to a 192 kbps stereo MP3 with a lazily loaded, vendored lamejs encoder.
+8. **`instruments.js` + `effects.js`** render the parts with subtractive synths, strummed Smart Chord stabs, phrase-level formant vocals and harmony, consonant bursts, noise drums, a vocal bus, reverb, delay and a compressor.
+9. **`flip.js` + `preview.js`** build one card per lyric line, map the playhead to syllables, and schedule short synth or reference auditions for Flip It.
+10. **`engine.js`** schedules events with a 25 ms lookahead transport; **`render.js`** replays the same graph in an `OfflineAudioContext` for export.
+11. **`export.js`** writes a 16-bit stereo WAV or a Type-1 MIDI file; **`mp3.js`** encodes the same offline mix to a 192 kbps stereo MP3 with a lazily loaded, vendored lamejs encoder.
 
 The same seed, prompt, preset, lyrics and variation always produce the same notes. The share link stores those values in the URL fragment; nothing is sent to a server.
 
@@ -131,10 +136,11 @@ The same seed, prompt, preset, lyrics and variation always produce the same note
 
 | Action | Control |
 | --- | --- |
-| Step navigation | Vibe / Words / Melody / Play stepper, or the next/back buttons |
+| Step navigation | Vibe / Words / Melody / Flip It / Play stepper, or the next/back buttons |
 | Generate | button, `G` |
 | Reroll variation | button, `R` |
 | Shape melody | tap a note, then Higher / Lower / Match words to melody / New melody / Reset |
+| Flip It | tap a card to flip, tap a syllable or line to seek; Hear line, Hear synth, or Reference sample |
 | Play / pause | play button, `Space` |
 | Stop | stop button |
 | Loop | loop button, `L` |
@@ -158,12 +164,13 @@ softwave/
 ├── assets/
 │   ├── css/theme.css          tokens, base controls, modal, toasts
 │   ├── css/studio.css         layout and studio components
-│   ├── css/song-garden.css    candy theme, stepper, melody grid, confetti
+│   ├── css/song-garden.css    candy theme, stepper, melody grid, Flip It cards, confetti
+│   ├── audio/voices/          build-time Flip It reference clips + manifest
 │   ├── favicon.svg
 │   ├── icons/                 generated PNG icons + OG image
-│   ├── js/                    app, state, ui, composer, lyrics, melody, phonemes, voice, engine, export, mp3
+│   ├── js/                    app, state, ui, composer, flip, preview, lyrics, melody, phonemes, voice, engine, export, mp3
 │   └── vendor/lamejs/         vendored LGPL-3.0 MP3 encoder (lazy-loaded)
-├── scripts/                   serve, check, build, icon generation
+├── scripts/                   serve, check, build, samples, icon generation
 ├── tests/                     Node test runner suites
 ├── 01-concept/                brief and scope
 ├── 02-music-design/           harmony, rhythm and instrument decisions
@@ -175,11 +182,11 @@ softwave/
 
 ## Privacy
 
-- No accounts, uploads, analytics, API keys or third-party scripts. The only bundled third-party code is a local MP3 encoder, loaded on demand for export.
-- Tracks, lyric melodies and formant vocals are generated deterministically in the page.
+- No accounts, uploads, analytics, API keys or third-party scripts. The only bundled third-party code is a local MP3 encoder, loaded on demand for export; the optional reference clips are static audio generated at build time.
+- Tracks, lyric melodies, phrase-level vocals and harmony are generated deterministically in the page. Flip It reference clips are not part of that composition path.
 - Settings, mix, the last prompt and the whole song text live in `localStorage` under `softwave:v1`.
-- The service worker caches the app shell, including the vendored MP3 encoder, locally.
-- The static check rejects runtime network APIs in `assets/js`.
+- The service worker caches the app shell, including the vendored MP3 encoder and Flip It reference clips, locally.
+- The static check rejects runtime network APIs in `assets/js`. Reference clips are built at development time with `npm run samples`; the app only reads the local MP3s.
 
 ## Verification
 
@@ -189,7 +196,7 @@ npm run check
 npm run build
 ```
 
-`npm run check` validates JS syntax, local references, duplicate ids, module imports, manifest icons, the service-worker shell, required docs and package scripts, and rejects runtime network APIs. The WAV/MP3/MIDI encoders, composer, lyrics parser, melody lock/fitting, phoneme/articulation helpers, voice/formant helpers and preset palette are covered by unit tests.
+`npm run check` validates JS syntax, local references, duplicate ids, module imports, manifest icons, the service-worker shell, required docs and package scripts, and rejects runtime network APIs. It also checks the Flip It reference bank, its manifest and the `.mp3` server MIME. The WAV/MP3/MIDI encoders, composer, lyrics parser, melody lock/fitting, Flip It cards/preview events, phoneme/articulation helpers, voice/formant helpers and preset palette are covered by unit tests.
 
 ## License
 

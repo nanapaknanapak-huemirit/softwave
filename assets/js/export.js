@@ -121,7 +121,10 @@ export function encodeMidi(arrangement) {
     { part: "melody", channel: 3, program: 79, name: arrangement.mode === "lyrics" ? "Vocal Melody" : "Melody" }
   );
   if (arrangement.mode === "lyrics" && arrangement.voice?.voice !== "none") {
-    definitions.push({ part: "vocals", channel: 4, program: 53, name: "Vocals" });
+    definitions.push(
+      { part: "vocals", channel: 4, program: 53, name: "Vocals" },
+      { part: "harmony", channel: 6, program: 53, name: "Harmony" }
+    );
   }
   definitions.push({ part: "drums", channel: 9, program: null, name: "Drums" });
 
@@ -136,7 +139,7 @@ export function encodeMidi(arrangement) {
         events.push({ tick: tick + Math.round(0.1 * ppq), on: false, note, velocity: 0 });
       }
     } else {
-      for (const note of arrangement.parts[definition.part]) {
+      for (const note of arrangement.parts[definition.part] || []) {
         const tick = Math.max(0, Math.round((note.beat + (note.strum || 0)) * ppq));
         const length = Math.max(1, Math.round(note.dur * ppq));
         const velocity = Math.max(1, Math.min(127, Math.round(note.velocity * 127)));

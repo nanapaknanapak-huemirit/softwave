@@ -89,6 +89,30 @@ export function voiceProfile(type) {
   return { voice, level: 1, octaveShift: 0, formantType: "female" };
 }
 
+export function blendPlan() {
+  const level = 0.58 / Math.SQRT2;
+  return [
+    {
+      formantType: "female",
+      octaveShift: 0,
+      detune: -4,
+      pan: -0.18,
+      delay: 0,
+      level,
+      breath: 1.35
+    },
+    {
+      formantType: "female",
+      octaveShift: 0,
+      detune: 4,
+      pan: 0.18,
+      delay: 0.006,
+      level,
+      breath: 1.35
+    }
+  ];
+}
+
 export function choirPlan(size = 4) {
   const count = Math.min(5, Math.max(3, Math.round(Number(size) || 4)));
   const plans = {

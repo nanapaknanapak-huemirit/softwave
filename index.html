@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Softwave Song Garden — write a little song and sing it</title>
-  <meta name="description" content="Softwave Song Garden turns a few words into an original song — or a multi-genre medley — with optional formant vocals, composed, played and exported as WAV, MP3 or MIDI entirely in your browser.">
+  <meta name="description" content="Softwave Song Garden turns a few words into an original song — or a multi-genre medley — with phrase-level formant vocals and diatonic harmony, composed, played and exported as WAV, MP3 or MIDI entirely in your browser.">
   <meta name="theme-color" content="#fff7fb">
   <meta name="color-scheme" content="light dark">
   <meta property="og:title" content="Softwave Song Garden — a little song from a few words">
@@ -70,7 +70,7 @@
         <p class="hero-lede">Pick a vibe, write your own words, shape the melody note by note and let a local formant voice sing it back. Softwave composes chords, bass and drums in your browser — no account, no upload, no API key.</p>
         <div class="hero-stats">
           <div><span id="preset-count">35</span><p>vibes</p></div>
-          <div><span>4</span><p>easy steps</p></div>
+          <div><span>5</span><p>easy steps</p></div>
           <div><span>3</span><p>export formats</p></div>
         </div>
       </div>
@@ -103,8 +103,12 @@
             <span class="step-num" aria-hidden="true">3</span>
             <span class="step-word">Melody</span>
           </button>
-          <button class="step-pill" type="button" data-go-step="play">
+          <button class="step-pill" type="button" data-go-step="flip">
             <span class="step-num" aria-hidden="true">4</span>
+            <span class="step-word">Flip It</span>
+          </button>
+          <button class="step-pill" type="button" data-go-step="play">
+            <span class="step-num" aria-hidden="true">5</span>
             <span class="step-word">Play</span>
           </button>
         </nav>
@@ -249,7 +253,7 @@
             <textarea id="lyrics-input" rows="12" maxlength="2000" placeholder="[Verse]&#10;Write the first line here&#10;Then another line&#10;&#10;[Chorus]&#10;This becomes the next section" spellcheck="false" aria-describedby="lyrics-hint"></textarea>
           </label>
           <p class="lyrics-hint" id="lyrics-hint" aria-live="polite">0 lines · 0 syllables · 0 sections</p>
-          <p class="lyrics-note" id="lyrics-note" hidden>Formant vocals approximate the consonants and vowels of each syllable on-device. Diction is approximate; no samples, voice cloning or network calls.</p>
+          <p class="lyrics-note" id="lyrics-note" hidden>Formant vocals approximate the consonants and vowels of each syllable on-device. Diction is approximate; the composition uses no samples, voice cloning or network calls. Flip It reference clips are optional static previews and are never part of the song.</p>
 
           <div class="step-nav">
             <button class="button button-quiet" type="button" data-go-step="vibe">← Vibe</button>
@@ -289,6 +293,48 @@
 
           <div class="step-nav">
             <button class="button button-quiet" type="button" data-go-step="words">← Words</button>
+            <button class="button button-solid" type="button" data-next-step="flip">Next: flip your lines →</button>
+          </div>
+        </section>
+
+        <section class="panel step-panel" data-step-panel="flip" aria-labelledby="step-flip-title" hidden>
+          <header class="panel-head">
+            <div>
+              <p class="eyebrow">Step 4 · Flip It</p>
+              <h2 id="step-flip-title">Flip your lines</h2>
+            </div>
+            <span class="chip chip-quiet" id="flip-count">Tap a card</span>
+          </header>
+          <p class="panel-lede">Flip each card to inspect the syllables. Tap a syllable or line to move the playhead, hear the line with the current voice, or compare a short reference sample.</p>
+
+          <div class="field-block">
+            <span class="field-label">Voice for the audition</span>
+            <div class="voice-choices" role="group" aria-label="Flip It vocal choice">
+              <button class="voice-chip" type="button" data-voice-choice="none">🔇 No vocals</button>
+              <button class="voice-chip" type="button" data-voice-choice="blend">✨ Text blend</button>
+              <button class="voice-chip" type="button" data-voice-choice="female">🎤 Soft female</button>
+              <button class="voice-chip" type="button" data-voice-choice="male">🎙️ Male voice</button>
+              <button class="voice-chip" type="button" data-voice-choice="choir">🎶 Choir</button>
+            </div>
+            <div class="flip-audition-actions">
+              <button class="button button-quiet button-small" type="button" id="flip-hear-synth">Hear synth</button>
+              <button class="button button-quiet button-small" type="button" id="flip-reference">Reference sample</button>
+            </div>
+            <p class="voice-hint" id="flip-reference-hint">Reference clips are short neural previews for comparison; the song uses Softwave's own formant synth.</p>
+          </div>
+
+          <div class="flip-empty" id="flip-empty" hidden>
+            <span aria-hidden="true">🃏</span>
+            <p>Write lyrics in <strong>Words</strong> to flip your lines.</p>
+            <button class="button button-solid" type="button" data-go-step="words">Go to Words</button>
+          </div>
+
+          <div class="flip-stage" id="flip-stage" hidden>
+            <div class="flip-cards" id="flip-cards"></div>
+          </div>
+
+          <div class="step-nav">
+            <button class="button button-quiet" type="button" data-go-step="melody">← Melody</button>
             <button class="button button-solid" type="button" data-next-step="play">Next: play &amp; share →</button>
           </div>
         </section>
@@ -296,7 +342,7 @@
         <section class="panel step-panel" data-step-panel="play" aria-labelledby="step-play-title" hidden>
           <header class="panel-head">
             <div>
-              <p class="eyebrow">Step 4 · Play</p>
+              <p class="eyebrow">Step 5 · Play</p>
               <h2 id="step-play-title">Play &amp; share</h2>
             </div>
             <span class="chip chip-quiet">Ready when you are</span>
@@ -319,8 +365,8 @@
             <p class="status-line" id="export-status" aria-live="polite">Ready when you are.</p>
             <ul class="export-notes">
               <li><strong>WAV</strong> · 16-bit stereo, 44.1 kHz, with a short tail</li>
-              <li><strong>MP3</strong> · 192 kbps stereo, with the vocal guide when a voice is on</li>
-              <li><strong>MIDI</strong> · 6 tracks, or 7 with vocals; drums on channel 10</li>
+              <li><strong>MP3</strong> · 192 kbps stereo, with vocals and harmony when a voice is on</li>
+              <li><strong>MIDI</strong> · 6 tracks, or 8 with vocals and harmony; drums on channel 10</li>
               <li><strong>Private</strong> · everything stays in this browser</li>
             </ul>
           </section>
@@ -356,7 +402,7 @@
           </details>
 
           <div class="step-nav">
-            <button class="button button-quiet" type="button" data-go-step="melody">← Melody</button>
+            <button class="button button-quiet" type="button" data-go-step="flip">← Flip It</button>
             <span class="step-nav-note">Everything stays on this device.</span>
           </div>
         </section>
@@ -404,6 +450,7 @@
             <span><i class="legend-dot" style="--dot:#2f7a63"></i>Arp</span>
             <span><i class="legend-dot" style="--dot:#a24e32"></i>Melody</span>
             <span id="legend-vocals" hidden><i class="legend-dot" style="--dot:#9b5f9e"></i>Vocals</span>
+            <span id="legend-harmony" hidden><i class="legend-dot" style="--dot:#c08ac7"></i>Harmony</span>
             <span><i class="legend-dot" style="--dot:#a86b1f"></i>Drums</span>
           </div>
         </section>
@@ -426,7 +473,7 @@
       <div class="section-head">
         <p class="eyebrow">Under the hood</p>
         <h2 id="how-title">Algorithmic, not a model</h2>
-        <p>Softwave is not a neural clone of a hosted music service. It writes music with a seeded random generator, music theory and a small Web Audio synth kit. That keeps it instant, free and reproducible.</p>
+        <p>Softwave is not a neural clone of a hosted music service. It writes music with a seeded random generator, music theory and a small Web Audio synth kit. That keeps it instant, free and reproducible. The only pre-rendered audio is the optional Flip It reference bank; it is never used in the composition or exports.</p>
       </div>
       <div class="how-grid">
         <article>
