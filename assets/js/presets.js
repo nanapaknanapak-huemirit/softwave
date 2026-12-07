@@ -915,6 +915,7 @@ export const PRESETS = {
     category: "production",
     tagline: "Clean and panoramic",
     blurb: "Detuned pads, spacious delay and a crisp, high-quality sheen.",
+    width: 1.7,
     tempo: 104,
     scale: "major",
     chordSize: 4,

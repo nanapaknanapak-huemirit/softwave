@@ -274,6 +274,10 @@ body {
 }
 
 /* Voice chips */
+#voice-panel {
+  scroll-margin-top: calc(var(--header-height) + 76px);
+}
+
 .voice-choices {
   display: flex;
   flex-wrap: wrap;

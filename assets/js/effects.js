@@ -1,5 +1,22 @@
 import { clamp } from "./util.js";
 
+const PART_PANS = Object.freeze({
+  pad: -0.12,
+  chords: 0.16,
+  bass: 0,
+  arp: 0.32,
+  melody: 0.1,
+  vocals: 0,
+  harmony: 0,
+  drums: 0
+});
+
+export function partPan(name, preset = {}) {
+  const base = preset.pan?.[name] ?? PART_PANS[name] ?? 0;
+  const width = Number.isFinite(preset.width) ? preset.width : 1;
+  return clamp(base * width, -1, 1);
+}
+
 export function makeImpulseResponse(ctx, seconds = 2.5, decay = 2.5) {
   const rate = ctx.sampleRate;
   const length = Math.max(1, Math.floor(rate * seconds));
@@ -97,7 +114,16 @@ export function buildMix(ctx, preset, destination = ctx.destination) {
     gain.gain.value = 1;
     const isVoice = name === "vocals" || name === "harmony";
     const output = isVoice ? vocalBus : dry;
-    gain.connect(output);
+    let bus = gain;
+    if (!isVoice && typeof ctx.createStereoPanner === "function") {
+      const panner = track(ctx.createStereoPanner());
+      panner.pan.value = partPan(name, preset);
+      gain.connect(panner);
+      panner.connect(output);
+      bus = panner;
+    } else {
+      gain.connect(output);
+    }
 
     const reverbAmount =
       name === "drums"
@@ -114,7 +140,7 @@ export function buildMix(ctx, preset, destination = ctx.destination) {
     if (reverbAmount > 0) {
       const send = track(ctx.createGain());
       send.gain.value = reverbAmount;
-      (isVoice ? vocalCompressor : gain).connect(send);
+      (isVoice ? vocalCompressor : bus).connect(send);
       send.connect(reverbSend);
     }
 
@@ -133,7 +159,7 @@ export function buildMix(ctx, preset, destination = ctx.destination) {
     if (delayAmount > 0) {
       const send = track(ctx.createGain());
       send.gain.value = delayAmount;
-      (isVoice ? vocalCompressor : gain).connect(send);
+      (isVoice ? vocalCompressor : bus).connect(send);
       send.connect(delaySend);
     }
 

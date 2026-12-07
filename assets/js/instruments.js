@@ -10,6 +10,13 @@ import {
 
 const VOICE_MAKEUP = 5.4;
 
+function makePanner(ctx, value) {
+  if (typeof ctx.createStereoPanner !== "function") return null;
+  const panner = ctx.createStereoPanner();
+  panner.pan.value = clamp(value, -1, 1);
+  return panner;
+}
+
 function applyAmp(param, time, peak, env, hold, options = {}) {
   const attack = Math.max(0.005, env.attack ?? 0.01);
   const decay = Math.max(0.005, env.decay ?? 0.1);
@@ -146,22 +153,32 @@ export class Kit {
 
     const gain = ctx.createGain();
     const sources = [];
-    for (const detune of [-params.detune, 0, params.detune]) {
+    const nodes = [filter, gain];
+    const width = clamp((Number(this.presetFor(event).width) || 1) * 0.6, 0, 0.95);
+    const pans = [-width, 0, width];
+    [-params.detune, 0, params.detune].forEach((detune, index) => {
       const osc = ctx.createOscillator();
       osc.type = params.wave;
       osc.frequency.setValueAtTime(freq, time);
       osc.detune.setValueAtTime(detune, time);
-      osc.connect(filter);
+      const panner = makePanner(ctx, pans[index]);
+      if (panner) {
+        osc.connect(panner);
+        panner.connect(filter);
+        nodes.push(panner);
+      } else {
+        osc.connect(filter);
+      }
       osc.start(time);
       sources.push(osc);
-    }
+    });
 
     filter.connect(gain);
     gain.connect(destination);
     const peak = clamp(event.velocity * params.level * 0.42, 0.0001, 1);
     const end = applyAmp(gain.gain, time, peak, params, hold);
     for (const osc of sources) osc.stop(end + 0.02);
-    finish(registry, sources, [filter, gain]);
+    finish(registry, sources, nodes);
   }
 
   chord(event, time, destination, registry) {
@@ -179,15 +196,24 @@ export class Kit {
 
     const gain = ctx.createGain();
     const sources = [];
-    for (const offset of [-detune, detune]) {
+    const nodes = [filter, gain];
+    const width = clamp((Number(this.presetFor(event).width) || 1) * 0.52, 0, 0.92);
+    [-detune, detune].forEach((offset, index) => {
       const osc = ctx.createOscillator();
       osc.type = params.wave;
       osc.frequency.setValueAtTime(freq, start);
       osc.detune.setValueAtTime(offset, start);
-      osc.connect(filter);
+      const panner = makePanner(ctx, index === 0 ? -width : width);
+      if (panner) {
+        osc.connect(panner);
+        panner.connect(filter);
+        nodes.push(panner);
+      } else {
+        osc.connect(filter);
+      }
       osc.start(start);
       sources.push(osc);
-    }
+    });
 
     filter.connect(gain);
     gain.connect(destination);
@@ -195,7 +221,7 @@ export class Kit {
     const peak = clamp(event.velocity * params.level * 0.52, 0.0001, 1);
     const end = applyAmp(gain.gain, start, peak, env, hold);
     for (const osc of sources) osc.stop(end + 0.02);
-    finish(registry, sources, [filter, gain]);
+    finish(registry, sources, nodes);
   }
 
   bass(event, time, destination, registry) {
