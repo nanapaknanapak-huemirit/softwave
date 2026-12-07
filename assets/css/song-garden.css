@@ -200,6 +200,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 18px;
+  scroll-margin-top: calc(var(--header-height) + 76px);
   animation: step-pop 240ms ease both;
 }
 
