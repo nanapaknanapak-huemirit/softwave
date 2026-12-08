@@ -15,6 +15,7 @@ import {
   vowelKeyForGroup
 } from "../assets/js/voice.js";
 import { analyzeLine, buildLyricRhythm } from "../assets/js/lyrics.js";
+import { articulationPlan, consonantPeak, MIN_CONSONANT_SECONDS } from "../assets/js/instruments.js";
 import { Rng } from "../assets/js/seed.js";
 
 test("normalizeVoiceSettings repairs types and clamps controls", () => {
@@ -143,4 +144,35 @@ test("choir plans keep a constant combined level across sizes", () => {
   for (const total of power) {
     assert.ok(Math.abs(total - 0.55 * 0.55 * 3) < 1e-9);
   }
+});
+
+test("diction plan strengthens syllable consonants but stays bounded", () => {
+  const soft = articulationPlan(0.2, true, 0.4);
+  const strong = articulationPlan(0.9, true, 0.4);
+  assert.ok(strong.level > soft.level);
+  assert.ok(strong.onsetBudget >= soft.onsetBudget);
+  assert.ok(strong.codaBudget >= soft.codaBudget);
+  for (const plan of [soft, strong, articulationPlan(1, false, 2), articulationPlan(0.6, true, 0.08)]) {
+    assert.ok(plan.level >= 0 && plan.level <= 1);
+    assert.ok(plan.onsetBudget > 0 && plan.codaBudget > 0);
+    assert.ok(Number.isFinite(plan.level));
+  }
+  assert.ok(MIN_CONSONANT_SECONDS >= 0.015, "plosives keep an audible minimum length");
+});
+
+test("quieter blend/choir layers keep proportionally quieter consonants", () => {
+  const full = articulationPlan(0.8, false, 0.5, 1);
+  const soft = articulationPlan(0.8, false, 0.5, 0.5);
+  assert.ok(soft.level < full.level);
+  assert.ok(Math.abs(soft.level - full.level * 0.5) < 1e-9);
+});
+
+test("consonantPeak boosts bursts, clamps, and tracks level", () => {
+  const raw = 0.2 * 0.6 * 0.8;
+  const peak = consonantPeak(0.2, 0.6, 0.8);
+  assert.ok(peak > raw, "burst is boosted above the raw product");
+  assert.ok(peak <= 1);
+  assert.ok(peak > consonantPeak(0.2, 0.3, 0.8));
+  assert.equal(consonantPeak(1, 1, 1), 1);
+  assert.ok(consonantPeak(0, 1, 1) >= 0.0001);
 });

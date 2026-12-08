@@ -81,12 +81,12 @@ These are **NOT TESTED** by automation and should be confirmed before calling th
 
 - Melody register can occasionally sit above the pad's top note; this is musical, not a bug.
 - Offline rendering blocks only asynchronously; very long tracks (128 bars) can take several seconds and use a lot of memory.
-- The service worker caches all JS eagerly; the cache name was bumped to `softwave-shell-v19` and navigation/asset fetches are network-first, so a deploy applies on the next load. The vendored MP3 encoder adds ~260 KB to the shell cache, plus the small reference bank.
+- The service worker caches all JS eagerly; the cache name was bumped to `softwave-shell-v20` and navigation/asset fetches are network-first, so a deploy applies on the next load. The vendored MP3 encoder adds ~260 KB to the shell cache, plus the small reference bank.
 - Flip It reference clips are static MP3s generated with Edge TTS; rebuilding them needs `edge-tts` and a network connection. They are comparison aids only and never enter the composition, playback or exports. Choir/blend references are Web Audio approximations of the female clip, not separate neural voices.
 - MP3 encoding runs in the main thread in 1152-sample blocks with periodic yields; a 128-bar track can take several seconds and shows progress while it works.
 - MP3 is fixed at 192 kbps stereo and adds the usual ~25 ms encoder delay; there is no bitrate selector yet.
 - MP3 export depends on the vendored LGPL-3.0 lamejs build. It is separate and replaceable; see `THIRD_PARTY.md`.
-- Formant vocals use approximate consonant bursts and formant transitions, not timed phonemes. Diction, coarticulation and Dutch/English spellings are heuristic, and the result should be treated as a speech-shaped vocal guide rather than a singer.
+- Formant vocals use approximate consonant bursts and formant transitions, not timed phonemes. Diction, coarticulation and Dutch/English spellings are heuristic, and the result should be treated as a speech-shaped vocal guide rather than a singer. Since 0.16.2 every syllable re-articulates with a boosted consonant burst and settles quickly onto its vowel, and the vocal bus is drier, which makes words easier to follow, but it is still a formant approximation rather than text-to-speech.
 - Choir mode runs 3–5 vocal voices per note and is the most CPU-heavy option; it has not been stress-tested on low-end devices.
 - The melody guide and the vocals lane play the same notes when a voice is enabled; the harmony lane doubles them a diatonic third/sixth below. Lead voices mute the guide automatically; Text blend leaves it audible. Unmute Melody in the mixer if you want the doubled guide with a lead voice.
 - Smart Chord v1 treats the shared preset progression as harmonic authority and does not support custom progressions or per-bar chord overrides. Weak beats stay scale-safe rather than being forced to passing chord tones.

@@ -17,6 +17,36 @@ export function partPan(name, preset = {}) {
   return clamp(base * width, -1, 1);
 }
 
+const REVERB_SENDS = Object.freeze({
+  drums: 0,
+  bass: 0.2,
+  pad: 0.7,
+  chords: 0.6,
+  arp: 0.5,
+  melody: 0.5,
+  vocals: 0.3,
+  harmony: 0.28
+});
+
+const DELAY_SENDS = Object.freeze({
+  drums: 0,
+  bass: 0,
+  pad: 0.25,
+  chords: 0.28,
+  arp: 0.45,
+  melody: 0.45,
+  vocals: 0.1,
+  harmony: 0.08
+});
+
+export function partReverbSend(name) {
+  return REVERB_SENDS[name] ?? 0.5;
+}
+
+export function partDelaySend(name) {
+  return DELAY_SENDS[name] ?? 0.45;
+}
+
 export function makeImpulseResponse(ctx, seconds = 2.5, decay = 2.5) {
   const rate = ctx.sampleRate;
   const length = Math.max(1, Math.floor(rate * seconds));
@@ -125,18 +155,7 @@ export function buildMix(ctx, preset, destination = ctx.destination) {
       gain.connect(output);
     }
 
-    const reverbAmount =
-      name === "drums"
-        ? 0
-        : name === "bass"
-          ? 0.2
-          : name === "pad"
-            ? 0.7
-            : name === "chords"
-              ? 0.6
-              : name === "vocals"
-                ? 0.55
-                : 0.5;
+    const reverbAmount = partReverbSend(name);
     if (reverbAmount > 0) {
       const send = track(ctx.createGain());
       send.gain.value = reverbAmount;
@@ -144,18 +163,7 @@ export function buildMix(ctx, preset, destination = ctx.destination) {
       send.connect(reverbSend);
     }
 
-    const delayAmount =
-      name === "drums" || name === "bass"
-        ? 0
-        : name === "pad"
-          ? 0.25
-          : name === "chords"
-            ? 0.28
-            : name === "vocals"
-              ? 0.28
-              : name === "harmony"
-                ? 0.22
-                : 0.45;
+    const delayAmount = partDelaySend(name);
     if (delayAmount > 0) {
       const send = track(ctx.createGain());
       send.gain.value = delayAmount;

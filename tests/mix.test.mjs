@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { partPan } from "../assets/js/effects.js";
+import { partPan, partDelaySend, partReverbSend } from "../assets/js/effects.js";
 import { PRESETS } from "../assets/js/presets.js";
 import { PART_ORDER } from "../assets/js/composer.js";
 
@@ -39,4 +39,21 @@ test("the wide stereo preset is noticeably wider than the default", () => {
   const normal = Math.abs(partPan("arp", {}));
   const wide = Math.abs(partPan("arp", PRESETS.widestereo));
   assert.ok(wide > normal + 0.2);
+});
+
+test("vocals and harmony stay drier so consonants read clearly", () => {
+  for (const name of ["vocals", "harmony"]) {
+    assert.ok(partReverbSend(name) <= 0.3, `${name} reverb send stays low`);
+    assert.ok(partDelaySend(name) < 0.15, `${name} delay send stays low`);
+  }
+  assert.equal(partReverbSend("drums"), 0);
+  assert.equal(partDelaySend("bass"), 0);
+  assert.ok(partReverbSend("pad") > partReverbSend("vocals"));
+});
+
+test("unknown parts fall back to sensibly dry sends", () => {
+  assert.equal(typeof partReverbSend("mystery"), "number");
+  assert.equal(typeof partDelaySend("mystery"), "number");
+  assert.ok(partReverbSend("mystery") <= 0.5);
+  assert.ok(partDelaySend("mystery") <= 0.45);
 });
