@@ -82,7 +82,7 @@ These are **NOT TESTED** by automation and should be confirmed before calling th
 
 - Melody register can occasionally sit above the pad's top note; this is musical, not a bug.
 - Offline rendering blocks only asynchronously; very long tracks (128 bars) can take several seconds and use a lot of memory.
-- The service worker caches all JS eagerly; the cache name was bumped to `softwave-shell-v21` and navigation/asset fetches are network-first, so a deploy applies on the next load. The vendored MP3 encoder adds ~260 KB to the shell cache, plus the small reference bank.
+- The service worker caches all JS eagerly; the cache name was bumped to `softwave-shell-v22` and navigation/asset fetches are network-first, so a deploy applies on the next load. An already-open tab can still run the old app until it reloads or the new worker takes control. The vendored MP3 encoder adds ~260 KB to the shell cache, plus the small reference bank.
 - Flip It reference clips are static MP3s generated with Edge TTS; rebuilding them needs `edge-tts` and a network connection. They are comparison aids only and never enter the composition, playback or exports. Choir/blend references are Web Audio approximations of the female clip, not separate neural voices.
 - MP3 encoding runs in the main thread in 1152-sample blocks with periodic yields; a 128-bar track can take several seconds and shows progress while it works.
 - MP3 is fixed at 192 kbps stereo and adds the usual ~25 ms encoder delay; there is no bitrate selector yet.

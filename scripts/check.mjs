@@ -192,6 +192,11 @@ else {
     if (entry === "./") continue;
     if (!existsSync(join(root, entry))) fail(`Service worker shell file does not exist: ${entry}`);
   }
+  for (const file of readdirSync(join(root, "assets/js"))) {
+    if (!file.endsWith(".js")) continue;
+    const entry = `assets/js/${file}`;
+    if (!shellMatch[1].includes(`"${entry}"`)) fail(`Service worker shell is missing app module: ${entry}`);
+  }
 }
 
 try {
