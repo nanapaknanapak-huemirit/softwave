@@ -317,6 +317,17 @@ body {
   color: var(--muted);
 }
 
+.speak-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.speak-row .field-hint {
+  font-size: 0.72rem;
+}
+
 /* Melody editor */
 .melody-empty {
   display: flex;

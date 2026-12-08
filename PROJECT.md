@@ -23,6 +23,7 @@ In scope:
 - One whole-song text editor: one line per lyric line, blank lines between sections, bracket labels treated as structure, live line/syllable/section counts and an overflow warning.
 - A playful five-step Song Garden flow (vibe → words → melody → flip it → play) with a candy design system, emoji preset cards, voice chips and confetti feedback.
 - **Flip It** line cards: one flip card per lyric line, syllable highlighting and click-to-seek, actual synth line/voice auditions, and a separate, clearly labeled build-time neural reference bank for comparison. Reference clips are static local MP3s and never enter the composition, playback or exports.
+- **Spoken preview**: **Hear words (spoken)** in Words and **Say words** on Flip It cards read the lyrics with the browser's device voice so the text itself is intelligible. It pauses playback, is not part of the formant mix, and never enters the composition or the WAV/MP3/MIDI exports.
 - Interactive melody shaping: tap a generated syllable note and move it higher or lower by scale steps, reroll or reset; edits follow playback, exports and share links. Unlocked edits reset when the words change. **Match words to melody** locks the shaped tune, then new words split, merge or redistribute the locked notes to fit while preserving its pitch/rhythm contour.
 - Real-time playback with play/pause, stop, seek, loop and a master volume.
 - A dynamic arrangement timeline and mixer (six instrumental lanes including Chords, plus vocals and harmony in lyrics mode) with volume, mute and solo.
@@ -74,6 +75,7 @@ The app follows the AI-Studio convention: deployable app at the project root, nu
 - [x] The Song Garden stepper walks vibe, words, melody, Flip It and play without losing the player, mixer or audio state.
 - [x] Flip It renders one card per lyric line, flips lines with unplaceable overflow, maps the playhead to the active syllable, seeks on tap, and previews a line with the current synth voice.
 - [x] Flip It synth auditions use the actual formant synth, while the separate reference bank is a labeled static MP3 comparison that never enters playback or export.
+- [x] Hear words / Say words read the lyrics with the browser device voice, pause playback, and never enter the composition, playback or exports.
 - [x] Melody edits move notes by scale steps, clamp to the playable range, mirror to vocals and round-trip through the `mel` share parameter.
 - [x] **Match words to melody** captures the current/edited melody, fits later word edits to it by splitting or merging notes, redistributes lines, reports overflow and round-trips through the `fit` share parameter.
 - [x] A locked melody auto-unlocks when key, scale, preset, medley or length changes, while tempo, voice and mix changes keep it.

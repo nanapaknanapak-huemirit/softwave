@@ -1,6 +1,6 @@
 {
   "name": "softwave",
-  "version": "0.16.2",
+  "version": "0.16.3",
   "private": true,
   "type": "module",
   "description": "A local, private, browser-based music generator with phrase-level formant vocals, diatonic harmony, locked-to-lyrics melody fitting, Text blend, Smart Chord harmony and an interactive Flip It lyric playground.",

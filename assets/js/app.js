@@ -8,6 +8,7 @@ import { encodeMp3, mp3Blob } from "./mp3.js";
 import { LinePreview } from "./preview.js";
 import { PRESETS, PRESET_ORDER } from "./presets.js";
 import { renderArrangement } from "./render.js";
+import { Speaker, lineTexts, speechSupported } from "./speech.js";
 import { SCALE_LABELS, SCALE_IDS } from "./theory.js";
 import {
   activateVoiceMix,
@@ -46,6 +47,7 @@ const els = {
   lyrics: $("#lyrics-input"),
   lyricsHint: $("#lyrics-hint"),
   lyricsNote: $("#lyrics-note"),
+  speakLyrics: $("#speak-lyrics"),
   voice: $("#voice-select"),
   voiceVibrato: $("#voice-vibrato"),
   voiceVibratoOut: $("#voice-vibrato-output"),
@@ -131,6 +133,7 @@ const els = {
 
 const transport = new Transport();
 const preview = new LinePreview(transport);
+const speaker = new Speaker();
 let settings = loadSettings();
 let arrangement = null;
 let dirty = true;
@@ -162,6 +165,7 @@ const STEP_LABELS = {
 function setStep(step, options = {}) {
   const target = STEP_LABELS[step] ? step : "vibe";
   currentStep = target;
+  stopSpeech();
   if (target !== "flip") preview.stop();
   for (const panel of els.stepPanels) {
     panel.hidden = panel.dataset.stepPanel !== target;
@@ -705,6 +709,51 @@ function updateFlipReferenceUI() {
   }
 }
 
+function speechSources() {
+  return lineTexts(arrangement?.lyricsMeta || els.lyrics?.value || settings.lyrics || "");
+}
+
+function stopSpeech() {
+  speaker.cancel();
+}
+
+function syncSpeechUI() {
+  if (!els.speakLyrics) return;
+  const supported = speechSupported();
+  const hasLines = speechSources().length > 0;
+  els.speakLyrics.disabled = !supported || !hasLines;
+  els.speakLyrics.title = !supported
+    ? "Spoken preview is not available in this browser."
+    : hasLines
+      ? "Speak your words with the device voice (not part of the song or exports)."
+      : "Write some words first.";
+}
+
+function speakLyricsNow() {
+  const texts = speechSources();
+  if (!texts.length) {
+    showToast(els.toast, "Write some words first.", "info");
+    return;
+  }
+  preview.stop();
+  if (transport.playing) transport.pause();
+  updateTransport();
+  if (!speaker.speakLines(texts)) {
+    showToast(els.toast, "Spoken preview is not available in this browser.", "error");
+  }
+}
+
+function speakLineText(text) {
+  const value = String(text ?? "").trim();
+  if (!value) return;
+  preview.stop();
+  if (transport.playing) transport.pause();
+  updateTransport();
+  if (!speaker.speak(value)) {
+    showToast(els.toast, "Spoken preview is not available in this browser.", "error");
+  }
+}
+
 function renderFlipPanel() {
   const lyricsReady = arrangement?.mode === "lyrics" && arrangement?.lyricsMeta?.lines?.length;
   if (els.flipEmpty) els.flipEmpty.hidden = Boolean(lyricsReady);
@@ -806,7 +855,19 @@ function renderFlipPanel() {
       seekToBeat(card.startBeat);
       syncFlipHighlight(Number(card.startBeat) + 1e-4);
     });
-    actions.append(hear, seek);
+    const say = document.createElement("button");
+    say.type = "button";
+    say.className = "button button-quiet button-small";
+    say.textContent = "Say words";
+    say.disabled = !card.text || !speechSupported();
+    say.title = speechSupported()
+      ? "Speak this line with your device voice (not part of the song)"
+      : "Spoken preview is not available in this browser.";
+    say.addEventListener("click", (event) => {
+      event.stopPropagation();
+      speakLineText(card.text);
+    });
+    actions.append(hear, seek, say);
     detail.append(syllableRow, actions);
 
     if (!card.placed) {
@@ -836,6 +897,7 @@ function renderFlipPanel() {
 
 function seekToBeat(beat) {
   if (!arrangement) return;
+  stopSpeech();
   preview.stop();
   const target = clamp(Number(beat) || 0, 0, arrangement.totalBeats - 0.0001);
   transport.seek(target);
@@ -848,6 +910,7 @@ function seekToBeat(beat) {
 
 function playFlipLine(card) {
   if (!arrangement || !card?.placed) return;
+  stopSpeech();
   if (!preview.playLine(arrangement, card.index)) {
     showToast(els.toast, "This line has no audio to preview.", "info");
     return;
@@ -862,6 +925,7 @@ function playFlipLine(card) {
 
 function hearFlipSynth() {
   if (!arrangement) return;
+  stopSpeech();
   if (!preview.audition(arrangement, settings.voice)) {
     showToast(els.toast, "The synth audition could not start.", "error");
     return;
@@ -875,6 +939,7 @@ function hearFlipSynth() {
 
 async function hearFlipReference() {
   if (!arrangement) return;
+  stopSpeech();
   const ok = await preview.reference(settings.voice);
   if (!ok) {
     showToast(els.toast, "Reference sample unavailable. Check the local audio files.", "error");
@@ -1011,6 +1076,7 @@ async function refreshMixer() {
 
 async function generate({ autoplay = false, announce = true } = {}) {
   preview.stop();
+  stopSpeech();
   if (settings.melodyLock && !melodyLockMatches(settings.melodyLock, settings)) {
     settings = normalizeSettings({ ...settings, melodyLock: null, melodyEdits: [] });
     selectedMelodyIndex = 0;
@@ -1025,6 +1091,7 @@ async function generate({ autoplay = false, announce = true } = {}) {
   }
   arrangement = next;
   updateTrack();
+  syncSpeechUI();
   if (currentStep === "melody" || currentStep === "play") syncMelodyEditor();
   if (currentStep === "flip") renderFlipPanel();
   refreshMixer();
@@ -1089,6 +1156,7 @@ function selectPreset(id) {
 
 async function togglePlay() {
   preview.stop();
+  stopSpeech();
   if (!arrangement) {
     await generate({ autoplay: false, announce: false });
   }
@@ -1112,6 +1180,7 @@ async function togglePlay() {
 
 function stopPlayback() {
   preview.stop();
+  stopSpeech();
   transport.stop();
   els.seek.value = "0";
   updatePosition(0);
@@ -1358,12 +1427,14 @@ function bindEvents() {
   els.flipReference?.addEventListener("click", () => {
     hearFlipReference().catch((error) => console.error("Reference sample failed:", error));
   });
+  els.speakLyrics?.addEventListener("click", speakLyricsNow);
   els.melodyHigher?.addEventListener("click", () => nudgeSelectedNote(1));
   els.melodyLower?.addEventListener("click", () => nudgeSelectedNote(-1));
   els.melodyReset?.addEventListener("click", resetMelody);
   els.melodyNew?.addEventListener("click", newMelody);
   els.melodyMatch?.addEventListener("click", toggleMelodyMatch);
   setStep(currentStep);
+  syncSpeechUI();
 
   els.key.addEventListener("change", () => {
     captureForm();
@@ -1399,6 +1470,7 @@ function bindEvents() {
   });
   els.lyrics?.addEventListener("input", () => {
     updateLyricsUI();
+    syncSpeechUI();
     commitLyrics();
   });
   els.voice?.addEventListener("change", () => {

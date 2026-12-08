@@ -4,8 +4,8 @@
 
 | Check | Result |
 | --- | --- |
-| `npm test` | pass (122 tests, including the Flip It card/preview, reference-bank, phoneme/articulation, Text blend, harmony phrase, Smart Chord/harmony, melody lock/fitting, voice/formant, guide-duck, voice-mix activation, expanded palette, medley and MP3 suites) |
-| `npm run check` | pass (20 modules, 95 ids, 9 local references; includes JS syntax, reference-manifest and `.mp3` MIME checks) |
+| `npm test` | pass (135 tests, including the Flip It card/preview, reference-bank, phoneme/articulation, Text blend, harmony phrase, Smart Chord/harmony, melody lock/fitting, voice/formant, guide-duck, voice-mix activation, expanded palette, medley, MP3 and spoken-preview helper suites) |
+| `npm run check` | pass (21 modules, 96 ids, 9 local references; includes JS syntax, reference-manifest and `.mp3` MIME checks) |
 | `npm run build` | pass |
 | Static server responds | pass (HTTP 200 for `/`, modules and `.mp3` with `audio/mpeg`) |
 | Icon generation | pass |
@@ -76,17 +76,19 @@ These are **NOT TESTED** by automation and should be confirmed before calling th
 22. **Text blend** — from a fresh load type lyrics and confirm Text blend is selected automatically and audible under the music with Melody still unmuted; choose No vocals and confirm the layer stops; choose Text blend manually and confirm it stays chosen.
 23. **Match words to melody** — shape a melody, lock it, then change the words; confirm the tune stays put, fewer syllables merge notes, extra syllables split notes, pitch edits survive, Reset clears edits, Unlock returns to generated melodies, and the share link restores the lock.
 24. **Flip It** — generate lyrics, open Step 4, flip cards, confirm syllable highlighting follows playback, tapping a syllable/line seeks correctly, Hear line/Hear synth use the current synth voice, and Reference sample plays the labeled local clip without entering the mix or export. Check 390, 768 and 1440 px, keyboard operation and reduced motion.
+25. **Spoken preview** — in Words press **Hear words (spoken)** and on a Flip It card press **Say words**; confirm the device voice reads the words, playback pauses, bracket labels are not spoken, the buttons disable when the browser has no speech voice, and nothing changes in the WAV/MP3/MIDI output. Voice and rate come from the OS, so wording quality varies by platform.
 
 ## Known limitations
 
 - Melody register can occasionally sit above the pad's top note; this is musical, not a bug.
 - Offline rendering blocks only asynchronously; very long tracks (128 bars) can take several seconds and use a lot of memory.
-- The service worker caches all JS eagerly; the cache name was bumped to `softwave-shell-v20` and navigation/asset fetches are network-first, so a deploy applies on the next load. The vendored MP3 encoder adds ~260 KB to the shell cache, plus the small reference bank.
+- The service worker caches all JS eagerly; the cache name was bumped to `softwave-shell-v21` and navigation/asset fetches are network-first, so a deploy applies on the next load. The vendored MP3 encoder adds ~260 KB to the shell cache, plus the small reference bank.
 - Flip It reference clips are static MP3s generated with Edge TTS; rebuilding them needs `edge-tts` and a network connection. They are comparison aids only and never enter the composition, playback or exports. Choir/blend references are Web Audio approximations of the female clip, not separate neural voices.
 - MP3 encoding runs in the main thread in 1152-sample blocks with periodic yields; a 128-bar track can take several seconds and shows progress while it works.
 - MP3 is fixed at 192 kbps stereo and adds the usual ~25 ms encoder delay; there is no bitrate selector yet.
 - MP3 export depends on the vendored LGPL-3.0 lamejs build. It is separate and replaceable; see `THIRD_PARTY.md`.
 - Formant vocals use approximate consonant bursts and formant transitions, not timed phonemes. Diction, coarticulation and Dutch/English spellings are heuristic, and the result should be treated as a speech-shaped vocal guide rather than a singer. Since 0.16.2 every syllable re-articulates with a boosted consonant burst and settles quickly onto its vowel, and the vocal bus is drier, which makes words easier to follow, but it is still a formant approximation rather than text-to-speech.
+- The spoken preview uses the browser's `speechSynthesis` and therefore the operating system's voices. It reads the words instead of singing them, its voice/rate cannot be tuned beyond the app defaults, it is unavailable in browsers without a speech voice, and it is never captured into the WAV, MP3 or MIDI exports.
 - Choir mode runs 3–5 vocal voices per note and is the most CPU-heavy option; it has not been stress-tested on low-end devices.
 - The melody guide and the vocals lane play the same notes when a voice is enabled; the harmony lane doubles them a diatonic third/sixth below. Lead voices mute the guide automatically; Text blend leaves it audible. Unmute Melody in the mixer if you want the doubled guide with a lead voice.
 - Smart Chord v1 treats the shared preset progression as harmonic authority and does not support custom progressions or per-bar chord overrides. Weak beats stay scale-safe rather than being forced to passing chord tones.
