@@ -8,6 +8,8 @@ import {
   choirPlan,
   formantsFor,
   normalizeVoiceSettings,
+  VOCAL_STYLE_DEFAULT,
+  vocalStyleFor,
   splitVowelGroups,
   syllablePhonemes,
   syllableVowels,
@@ -16,6 +18,7 @@ import {
 } from "../assets/js/voice.js";
 import { analyzeLine, buildLyricRhythm } from "../assets/js/lyrics.js";
 import { articulationPlan, consonantPeak, MIN_CONSONANT_SECONDS } from "../assets/js/instruments.js";
+import { PRESETS } from "../assets/js/presets.js";
 import { Rng } from "../assets/js/seed.js";
 
 test("normalizeVoiceSettings repairs types and clamps controls", () => {
@@ -175,4 +178,67 @@ test("consonantPeak boosts bursts, clamps, and tracks level", () => {
   assert.ok(peak > consonantPeak(0.2, 0.3, 0.8));
   assert.equal(consonantPeak(1, 1, 1), 1);
   assert.ok(consonantPeak(0, 1, 1) >= 0.0001);
+});
+
+test("vocal style follows the musical preset", () => {
+  const lofi = vocalStyleFor(PRESETS.lofi);
+  const synthwave = vocalStyleFor(PRESETS.synthwave);
+  const ambient = vocalStyleFor(PRESETS.ambient);
+  assert.ok(synthwave.consonantGain > lofi.consonantGain);
+  assert.ok(lofi.consonantGain > ambient.consonantGain);
+  assert.ok(synthwave.formantScale > ambient.formantScale);
+  assert.ok(ambient.breath > synthwave.breath);
+  assert.ok(ambient.glide > synthwave.glide);
+  assert.ok(ambient.vibratoDepth > synthwave.vibratoDepth);
+  assert.ok(ambient.attack > synthwave.attack);
+  assert.ok(synthwave.dip < ambient.dip);
+  assert.deepEqual(vocalStyleFor(PRESETS.lofi), lofi);
+  assert.deepEqual(vocalStyleFor(null), vocalStyleFor({}));
+  for (const value of Object.values(lofi)) {
+    assert.ok(Number.isFinite(value) && value > 0);
+  }
+});
+
+test("vocal styles stay in bounded ranges for every preset", () => {
+  for (const preset of Object.values(PRESETS)) {
+    const style = vocalStyleFor(preset);
+    assert.ok(style.consonantGain >= 0.7 && style.consonantGain <= 1.3, preset.id);
+    assert.ok(style.consonantLength >= 0.8 && style.consonantLength <= 1.25, preset.id);
+    assert.ok(style.articulation >= 0.75 && style.articulation <= 1.25, preset.id);
+    assert.ok(style.vibratoRate >= 4 && style.vibratoRate <= 6.1, preset.id);
+    assert.ok(style.vibratoDepth >= 0.8 && style.vibratoDepth <= 1.9, preset.id);
+    assert.ok(style.breath >= 0.75 && style.breath <= 1.5, preset.id);
+    assert.ok(style.formantScale >= 0.9 && style.formantScale <= 1.05, preset.id);
+    assert.ok(style.glide >= 0.7 && style.glide <= 1.7, preset.id);
+    assert.ok(style.dip > 0.6 && style.dip <= 1.05, preset.id);
+  }
+  assert.ok(Object.isFrozen(VOCAL_STYLE_DEFAULT));
+});
+
+test("formant shift scales the vowel table", () => {
+  const base = formantsFor("a", "female");
+  const bright = formantsFor("a", "female", 1.1);
+  const dark = formantsFor("a", "female", 0.92);
+  bright.forEach((entry, index) => {
+    assert.ok(Math.abs(entry.frequency - base[index].frequency * 1.1) < 1e-9);
+    assert.equal(entry.gain, base[index].gain);
+  });
+  assert.ok(dark[1].frequency < base[1].frequency);
+  assert.deepEqual(formantsFor("a", "female"), base);
+});
+
+test("style scales articulation budgets and consonant peak", () => {
+  const base = articulationPlan(0.6, false, 0.4, 1);
+  const styled = articulationPlan(0.6, false, 0.4, 1, {
+    articulation: 1.3,
+    onsetBudget: 1.2,
+    codaBudget: 1.1
+  });
+  assert.ok(styled.level > base.level);
+  assert.ok(styled.onsetBudget > base.onsetBudget);
+  assert.ok(styled.codaBudget > base.codaBudget);
+  const soft = consonantPeak(0.6, 0.7, 0.8, 0.8);
+  const hard = consonantPeak(0.6, 0.7, 0.8, 1.2);
+  assert.ok(hard > soft);
+  assert.equal(consonantPeak(0.6, 0.7, 0.8), consonantPeak(0.6, 0.7, 0.8, 1));
 });

@@ -16,6 +16,63 @@ export {
 
 const clamp01 = (value) => Math.min(1, Math.max(0, Number(value) || 0));
 
+const clampRange = (value, min, max) => {
+  const number = Number(value);
+  return Math.min(max, Math.max(min, Number.isFinite(number) ? number : min));
+};
+
+export const VOCAL_STYLE_DEFAULT = Object.freeze({
+  consonantGain: 1,
+  consonantLength: 1,
+  articulation: 1,
+  onsetBudget: 1,
+  codaBudget: 1,
+  vibratoRate: 5.1,
+  vibratoDepth: 1,
+  vibratoDelay: 1,
+  breath: 1,
+  formantScale: 1,
+  glide: 1,
+  attack: 1,
+  release: 1,
+  sustain: 1,
+  dip: 1
+});
+
+export function vocalStyleFor(preset) {
+  const source = preset && typeof preset === "object" ? preset : {};
+  const lead = source.lead && typeof source.lead === "object" ? source.lead : {};
+  const pad = source.pad && typeof source.pad === "object" ? source.pad : {};
+  const reverb = source.reverb && typeof source.reverb === "object" ? source.reverb : {};
+  const tempo = clampRange(source.tempo ?? 96, 40, 200);
+  const cutoff = clampRange(lead.cutoff ?? 2400, 300, 8000);
+  const padAttack = clampRange(pad.attack ?? 0.4, 0.02, 4);
+  const space = clampRange((reverb.mix ?? 0.3) / 0.6, 0, 1);
+  const energy = clampRange((tempo - 48) / 92, 0, 1);
+  const bright = clampRange((cutoff - 1400) / 2200, 0, 1);
+  const slow = clampRange((padAttack - 0.08) / 3.1, 0, 1);
+  const wave = String(lead.wave || "triangle").toLowerCase();
+  const waveEdge = { sawtooth: 0.8, square: 0.9, triangle: 0.35, sine: 0.12 }[wave] ?? 0.4;
+  const hardness = clampRange(waveEdge * 0.65 + bright * 0.25 + energy * 0.2, 0, 1);
+  return {
+    consonantGain: 0.72 + 0.55 * hardness,
+    consonantLength: 0.82 + 0.4 * hardness,
+    articulation: 0.78 + 0.45 * hardness,
+    onsetBudget: 0.85 + 0.3 * hardness,
+    codaBudget: 0.85 + 0.3 * hardness,
+    vibratoRate: 4.4 + 1.4 * energy + 0.2 * space,
+    vibratoDepth: 0.85 + 0.55 * slow + 0.25 * space,
+    vibratoDelay: 0.75 + 0.6 * slow,
+    breath: 0.8 + 0.45 * space + 0.2 * slow,
+    formantScale: 0.95 + 0.08 * bright - 0.02 * space,
+    glide: 0.75 + 0.7 * slow + 0.2 * space,
+    attack: 0.8 + 0.5 * slow,
+    release: 0.9 + 0.4 * slow + 0.15 * space,
+    sustain: 1,
+    dip: 1.05 - 0.35 * hardness
+  };
+}
+
 export const VOICE_IDS = ["none", "blend", "female", "male", "choir"];
 
 export const VOICE_LABELS = {
@@ -69,10 +126,11 @@ export function syllableVowels(word, count) {
   return syllablePhonemes(word, count).map(({ token, vowel }) => ({ token, vowel }));
 }
 
-export function formantsFor(vowel, formantType = "female") {
+export function formantsFor(vowel, formantType = "female", shift = 1) {
   const key = VOWEL_KEYS.includes(vowel) ? vowel : "schwa";
   const table = formantType === "male" ? MALE_FORMANTS : FEMALE_FORMANTS;
-  return table[key].map(([frequency, gain, q]) => ({ frequency, gain, q }));
+  const scale = clampRange(shift, 0.6, 1.6);
+  return table[key].map(([frequency, gain, q]) => ({ frequency: frequency * scale, gain, q }));
 }
 
 export function voiceProfile(type) {

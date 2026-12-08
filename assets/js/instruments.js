@@ -5,6 +5,7 @@ import {
   consonantProfile,
   formantsFor,
   normalizeVoiceSettings,
+  vocalStyleFor,
   voiceProfile
 } from "./voice.js";
 
@@ -40,23 +41,27 @@ function applyAmp(param, time, peak, env, hold, options = {}) {
   return holdEnd + release;
 }
 
-export function articulationPlan(diction, legato, hold, planLevel = 1) {
+export function articulationPlan(diction, legato, hold, planLevel = 1, style = null) {
   const d = clamp(Number(diction) || 0, 0, 1);
   const window = Math.max(0.08, Number(hold) || 0);
-  const base = clamp(d * (legato ? 0.85 : 1.1), 0, 1);
+  const articulation = clamp(Number(style?.articulation) || 1, 0.4, 2);
+  const base = clamp(d * (legato ? 0.85 : 1.1) * articulation, 0, 1);
   const layer = clamp(Number(planLevel) || 1, 0, 1);
+  const onsetScale = clamp(Number(style?.onsetBudget) || 1, 0.4, 2);
+  const codaScale = clamp(Number(style?.codaBudget) || 1, 0.4, 2);
   return {
     level: clamp(base * layer, 0, 1),
-    onsetBudget: Math.min(window * (legato ? 0.28 : 0.45), legato ? 0.12 : 0.22),
-    codaBudget: Math.min(window * 0.3, 0.18)
+    onsetBudget: Math.min(window * (legato ? 0.28 : 0.45), legato ? 0.12 : 0.22) * onsetScale,
+    codaBudget: Math.min(window * 0.3, 0.18) * codaScale
   };
 }
 
-export function consonantPeak(profileGain, level, velocity) {
+export function consonantPeak(profileGain, level, velocity, gainScale = 1) {
   const gain = Number(profileGain) || 0;
   const l = clamp(Number(level) || 0, 0, 1);
   const v = clamp(Number(velocity) || 0.7, 0.05, 1);
-  return clamp(gain * l * v * CONSONANT_GAIN_BOOST, 0.0001, 1);
+  const s = clamp(Number(gainScale) || 1, 0.3, 2.5);
+  return clamp(gain * l * v * CONSONANT_GAIN_BOOST * s, 0.0001, 1);
 }
 
 export { MIN_CONSONANT_SECONDS };
@@ -139,6 +144,10 @@ export class Kit {
     const id = event?.genreId;
     if (id && this.presets && this.presets[id]) return this.presets[id];
     return this.preset;
+  }
+
+  styleFor(event) {
+    return vocalStyleFor(this.presetFor(event));
   }
 
   play(event, time, destination, registry = []) {
@@ -419,6 +428,7 @@ export class Kit {
     const level = plan.level ?? 1;
     const diction = clamp(settings.diction ?? 0.6, 0, 1);
     const isBlendLayer = isBlend;
+    const style = this.styleFor(first);
 
     const gain = ctx.createGain();
     const makeup = ctx.createGain();
@@ -465,7 +475,10 @@ export class Kit {
         const frequency = midiToFreq(note.midi) * Math.pow(2, shift / 12);
         if (legato) {
           const maxSlide = Math.max(0.008, at - previousAt - 0.002);
-          const slide = Math.min(clamp(0.05 + Math.max(0, gapBeats) * spb, 0.03, 0.09), maxSlide);
+          const slide = Math.min(
+            clamp(0.05 + Math.max(0, gapBeats) * spb, 0.03, 0.09) * style.glide,
+            maxSlide
+          );
           param.setValueAtTime(
             midiToFreq(previous.midi) * Math.pow(2, shift / 12),
             at - slide
@@ -531,7 +544,7 @@ export class Kit {
     sources.push(body);
     nodes.push(bodyGain);
 
-    const formants = formantsFor(first.vowel || "schwa", plan.formantType || "female");
+    const formants = formantsFor(first.vowel || "schwa", plan.formantType || "female", style.formantScale);
     for (let formantIndex = 0; formantIndex < formants.length; formantIndex += 1) {
       const formant = formants[formantIndex];
       const filter = ctx.createBiquadFilter();
@@ -551,13 +564,16 @@ export class Kit {
         const previousAt = noteTime(previous);
         const gapBeats = note.beat - (previous.beat + previous.dur);
         const legato = gapBeats <= 0.35 && Math.abs(note.midi - previous.midi) <= 12;
-        const previousFormants = formantsFor(previous.vowel || "schwa", plan.formantType || "female");
-        const nextFormants = formantsFor(note.vowel || "schwa", plan.formantType || "female");
+        const previousFormants = formantsFor(previous.vowel || "schwa", plan.formantType || "female", style.formantScale);
+        const nextFormants = formantsFor(note.vowel || "schwa", plan.formantType || "female", style.formantScale);
         const from = previousFormants[formantIndex] || formant;
         const to = nextFormants[formantIndex] || formant;
         if (legato) {
           const maxSlide = Math.max(0.008, at - previousAt - 0.002);
-          const slide = Math.min(clamp(0.02 + Math.max(0, gapBeats) * spb * 0.5, 0.015, 0.045), maxSlide);
+          const slide = Math.min(
+            clamp(0.02 + Math.max(0, gapBeats) * spb * 0.5, 0.015, 0.045) * style.glide,
+            maxSlide
+          );
           filter.frequency.setValueAtTime(from.frequency, at - slide);
           filter.frequency.linearRampToValueAtTime(to.frequency, at);
           formantGain.gain.setValueAtTime(from.gain, at - slide);
@@ -569,7 +585,7 @@ export class Kit {
       }
     }
 
-    const breath = clamp(settings.breath * (plan.breath ?? 1), 0, 1);
+    const breath = clamp(settings.breath * (plan.breath ?? 1) * style.breath, 0, 1);
     if (breath > 0) {
       const noise = ctx.createBufferSource();
       noise.buffer = this.noiseBuffer;
@@ -591,11 +607,15 @@ export class Kit {
     if (settings.vibrato > 0 && duration > 0.22) {
       const lfo = ctx.createOscillator();
       lfo.type = "sine";
-      lfo.frequency.setValueAtTime(4.9 + index * 0.17, start);
+      lfo.frequency.setValueAtTime(style.vibratoRate + index * 0.17, start);
       const lfoGain = ctx.createGain();
-      const depth = (4 + settings.vibrato * 26) * (settings.voice === "choir" ? 0.7 : 1);
+      const depth =
+        (4 + settings.vibrato * 26) *
+        style.vibratoDepth *
+        (settings.voice === "choir" ? 0.7 : 1);
       lfoGain.gain.setValueAtTime(0, start);
-      lfoGain.gain.linearRampToValueAtTime(depth, start + Math.min(0.28, duration * 0.45));
+      const vibratoOnset = Math.min(0.28 * style.vibratoDelay, duration * 0.45);
+      lfoGain.gain.linearRampToValueAtTime(depth, start + vibratoOnset);
       lfo.connect(lfoGain);
       lfoGain.connect(osc.detune);
       lfo.start(start);
@@ -620,7 +640,8 @@ export class Kit {
           diction,
           legato,
           hold,
-          level
+          level,
+          style
         );
         const onsetKeys = Array.isArray(note.onset) ? note.onset : [];
         const codaKeys = Array.isArray(note.coda) ? note.coda : [];
@@ -631,14 +652,15 @@ export class Kit {
           for (const key of onsetKeys) {
             const profile = consonantProfile(key, plan.formantType || "female");
             const consonantDuration = Math.min(
-              Math.max(profile.duration, MIN_CONSONANT_SECONDS),
+              Math.max(profile.duration * style.consonantLength, MIN_CONSONANT_SECONDS),
               Math.max(MIN_CONSONANT_SECONDS, onsetBudget - (cursor - at))
             );
             this.consonant(key, cursor, consonantDuration, articulation, registry, {
               frequency,
               formantType: plan.formantType,
               level: consonantLevel,
-              velocity: note.velocity
+              velocity: note.velocity,
+              style
             });
             cursor += Math.min(consonantDuration * 0.85, step);
           }
@@ -649,14 +671,15 @@ export class Kit {
           for (const key of codaKeys) {
             const profile = consonantProfile(key, plan.formantType || "female");
             const consonantDuration = Math.min(
-              Math.max(profile.duration, MIN_CONSONANT_SECONDS),
+              Math.max(profile.duration * style.consonantLength, MIN_CONSONANT_SECONDS),
               Math.max(MIN_CONSONANT_SECONDS, codaBudget)
             );
             this.consonant(key, cursor, consonantDuration, articulation, registry, {
               frequency,
               formantType: plan.formantType,
               level: consonantLevel,
-              velocity: note.velocity
+              velocity: note.velocity,
+              style
             });
             cursor += Math.min(consonantDuration * 0.85, step);
           }
@@ -669,9 +692,9 @@ export class Kit {
       0.0001,
       1
     );
-    const attack = isBlendLayer ? 0.03 : 0.045;
-    const release = isBlendLayer ? 0.3 : 0.22;
-    const sustain = isBlendLayer ? 0.66 : 0.72;
+    const attack = (isBlendLayer ? 0.03 : 0.045) * style.attack;
+    const release = (isBlendLayer ? 0.3 : 0.22) * style.release;
+    const sustain = clamp((isBlendLayer ? 0.66 : 0.72) * style.sustain, 0.2, 1);
     gain.gain.setValueAtTime(0.0001, start);
     gain.gain.linearRampToValueAtTime(peak, start + attack);
     for (let noteIndex = 1; noteIndex < notes.length; noteIndex += 1) {
@@ -687,7 +710,10 @@ export class Kit {
         gain.gain.setValueAtTime(0.0001, Math.max(dipEnd, at - 0.02));
         gain.gain.linearRampToValueAtTime(peak, at);
       } else {
-        gain.gain.setValueAtTime(Math.max(0.0001, peak * 0.62), Math.max(start + attack, at - 0.015));
+        gain.gain.setValueAtTime(
+          Math.max(0.0001, peak * 0.62 * style.dip),
+          Math.max(start + attack, at - 0.015)
+        );
         gain.gain.linearRampToValueAtTime(peak, at + 0.025);
       }
     }
@@ -703,16 +729,19 @@ export class Kit {
     const ctx = this.ctx;
     const start = time + (plan.delay || 0);
     const legato = Boolean(event.legato) && Number.isFinite(event.prevMidi);
+    const style = this.styleFor(event);
     const slide = legato
-      ? clamp(0.05 + (Number(event.gapBeats) || 0) * this.secondsPerBeat, 0.03, 0.09)
+      ? clamp(0.05 + (Number(event.gapBeats) || 0) * this.secondsPerBeat, 0.03, 0.09) * style.glide
       : 0;
     const frequency = midiToFreq(event.midi) * Math.pow(2, (plan.octaveShift || 0) / 12);
     const previousFrequency = legato
       ? midiToFreq(event.prevMidi) * Math.pow(2, (plan.octaveShift || 0) / 12)
       : frequency;
-    const formants = formantsFor(vowel, plan.formantType || "female");
+    const formants = formantsFor(vowel, plan.formantType || "female", style.formantScale);
     const previousFormants =
-      legato && event.prevVowel ? formantsFor(event.prevVowel, plan.formantType || "female") : null;
+      legato && event.prevVowel
+        ? formantsFor(event.prevVowel, plan.formantType || "female", style.formantScale)
+        : null;
     const drift = clamp(Number(event.driftCents) || 0, -5, 5);
     const level = plan.level ?? 1;
     const diction = clamp(settings.diction ?? 0.6, 0, 1);
@@ -824,7 +853,7 @@ export class Kit {
       nodes.push(filter, formantGain);
     }
 
-    const breath = clamp(settings.breath * (plan.breath ?? 1), 0, 1);
+    const breath = clamp(settings.breath * (plan.breath ?? 1) * style.breath, 0, 1);
     if (breath > 0) {
       const noise = ctx.createBufferSource();
       noise.buffer = this.noiseBuffer;
@@ -846,11 +875,15 @@ export class Kit {
     if (settings.vibrato > 0 && hold > 0.22) {
       const lfo = ctx.createOscillator();
       lfo.type = "sine";
-      lfo.frequency.setValueAtTime(4.9 + index * 0.17, start);
+      lfo.frequency.setValueAtTime(style.vibratoRate + index * 0.17, start);
       const lfoGain = ctx.createGain();
-      const depth = (4 + settings.vibrato * 26) * (settings.voice === "choir" ? 0.7 : 1);
+      const depth =
+        (4 + settings.vibrato * 26) *
+        style.vibratoDepth *
+        (settings.voice === "choir" ? 0.7 : 1);
       lfoGain.gain.setValueAtTime(0, start);
-      lfoGain.gain.linearRampToValueAtTime(depth, start + Math.min(0.28, hold * 0.45));
+      const vibratoOnset = Math.min(0.28 * style.vibratoDelay, hold * 0.45);
+      lfoGain.gain.linearRampToValueAtTime(depth, start + vibratoOnset);
       lfo.connect(lfoGain);
       lfoGain.connect(osc.detune);
       lfo.start(start);
@@ -863,7 +896,8 @@ export class Kit {
         diction,
         legato,
         hold,
-        level
+        level,
+        style
       );
       if (onsetKeys.length) {
         const step = Math.max(0.012, onsetBudget / onsetKeys.length);
@@ -871,14 +905,15 @@ export class Kit {
         for (const key of onsetKeys) {
           const profile = consonantProfile(key, plan.formantType || "female");
           const duration = Math.min(
-            Math.max(profile.duration, MIN_CONSONANT_SECONDS),
+            Math.max(profile.duration * style.consonantLength, MIN_CONSONANT_SECONDS),
             Math.max(MIN_CONSONANT_SECONDS, onsetBudget - (cursor - start))
           );
           this.consonant(key, cursor, duration, articulation, registry, {
             frequency,
             formantType: plan.formantType,
             level: consonantLevel,
-            velocity: event.velocity
+            velocity: event.velocity,
+            style
           });
           cursor += Math.min(duration * 0.85, step);
         }
@@ -889,14 +924,15 @@ export class Kit {
         for (const key of codaKeys) {
           const profile = consonantProfile(key, plan.formantType || "female");
           const duration = Math.min(
-            Math.max(profile.duration, MIN_CONSONANT_SECONDS),
+            Math.max(profile.duration * style.consonantLength, MIN_CONSONANT_SECONDS),
             Math.max(MIN_CONSONANT_SECONDS, codaBudget)
           );
           this.consonant(key, cursor, duration, articulation, registry, {
             frequency,
             formantType: plan.formantType,
             level: consonantLevel,
-            velocity: event.velocity
+            velocity: event.velocity,
+            style
           });
           cursor += Math.min(duration * 0.85, step);
         }
@@ -904,12 +940,17 @@ export class Kit {
     }
 
     const env = isBlend
-      ? { attack: 0.03, decay: 0.16, sustain: 0.66, release: 0.3 }
+      ? {
+          attack: 0.03 * style.attack,
+          decay: 0.16,
+          sustain: clamp(0.66 * style.sustain, 0.2, 1),
+          release: 0.3 * style.release
+        }
       : {
-          attack: legato ? 0.008 : 0.045,
+          attack: (legato ? 0.008 : 0.045) * style.attack,
           decay: legato ? 0.05 : 0.12,
-          sustain: 0.72,
-          release: 0.22
+          sustain: clamp(0.72 * style.sustain, 0.2, 1),
+          release: 0.22 * style.release
         };
     const peak = clamp((event.velocity || 0.7) * level * 0.32, 0.0001, 1);
     const end = applyAmp(gain.gain, start, peak, env, hold, { legato });
@@ -919,8 +960,10 @@ export class Kit {
 
   consonant(key, time, duration, destination, registry, options = {}) {
     const ctx = this.ctx;
+    const style = options.style || null;
     const profile = consonantProfile(key, options.formantType || "female");
-    const peak = consonantPeak(profile.gain, options.level, options.velocity);
+    const peak = consonantPeak(profile.gain, options.level, options.velocity, style?.consonantGain);
+    const center = profile.center * clamp(Number(style?.formantScale) || 1, 0.6, 1.6);
     const attack = profile.kind === "plosive" ? 0.002 : 0.006;
     const release = profile.kind === "plosive" ? 0.018 : Math.min(0.05, duration * 0.6);
     const sustainEnd = Math.max(time + attack, time + duration - release);
@@ -930,7 +973,7 @@ export class Kit {
     source.loop = true;
     const filter = ctx.createBiquadFilter();
     filter.type = "bandpass";
-    filter.frequency.setValueAtTime(profile.center, time);
+    filter.frequency.setValueAtTime(center, time);
     filter.Q.setValueAtTime(profile.q, time);
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0.0001, time);

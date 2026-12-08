@@ -4,7 +4,7 @@
 
 | Check | Result |
 | --- | --- |
-| `npm test` | pass (135 tests, including the Flip It card/preview, reference-bank, phoneme/articulation, Text blend, harmony phrase, Smart Chord/harmony, melody lock/fitting, voice/formant, guide-duck, voice-mix activation, expanded palette, medley, MP3 and spoken-preview helper suites) |
+| `npm test` | pass (139 tests, including the Flip It card/preview, reference-bank, phoneme/articulation, Text blend, vocal style, harmony phrase, Smart Chord/harmony, melody lock/fitting, voice/formant, guide-duck, voice-mix activation, expanded palette, medley, MP3 and spoken-preview helper suites) |
 | `npm run check` | pass (21 modules, 96 ids, 9 local references; includes JS syntax, reference-manifest and `.mp3` MIME checks) |
 | `npm run build` | pass |
 | Static server responds | pass (HTTP 200 for `/`, modules and `.mp3` with `audio/mpeg`) |
@@ -22,6 +22,7 @@
 | Voice-mix activation | pass (headless Chromium: a persisted muted/soloed/zero-volume Vocals lane is repaired on load; muting Vocals and soloing Melody then choosing a voice un-mutes and restores Vocals, clears both solos and leaves no console errors) |
 | Vocal makeup gain | pass (offline render: female peak 0.25/RMS 0.038, male 0.33/0.044, choir 0.26/0.025; full mix peak 0.74) |
 | Diction browser pass | pass (headless Chromium, 12/12: slider persists at 0/100%, all voices select, Diction adds high-frequency consonant energy, female/male/choir renders peak at 0.80/0.78/0.79, no console or page errors) |
+| Vocal style coverage | pass (unit: preset mapping is deterministic and bounded for all 35 presets; hard/energetic presets raise consonant gain/length and tighten vibrato, slow/spacious presets raise breath/glide/depth; offline Firefox vocals-only render shows higher transient flux for synthwave than lofi/ambient, no non-finite samples, full mix stays under 0 dBFS) |
 | Text blend unit coverage | pass (auto-switch with lyrics, manual overrides stick, guide stays audible, quieter-than-lead profile, share round-trip) |
 | Text blend browser pass | pass (headless Chromium: chip/select present, lyrics auto-select blend, Vocals lane appears, No vocals and manual blend overrides stick, offline blend RMS 0.108/peak 0.455 vs female 0.155, no clipping) |
 | Harmony/phrase unit coverage | pass (harmony mirrors every vocal note, stays in range and diatonic, carries part/line metadata and a lower velocity; vocal/harmony notes group into deterministic phrases with humanisation; flatten and MIDI export carry the phrase fields and Harmony track) |
@@ -82,7 +83,7 @@ These are **NOT TESTED** by automation and should be confirmed before calling th
 
 - Melody register can occasionally sit above the pad's top note; this is musical, not a bug.
 - Offline rendering blocks only asynchronously; very long tracks (128 bars) can take several seconds and use a lot of memory.
-- The service worker caches all JS eagerly; the cache name was bumped to `softwave-shell-v22` and navigation/asset fetches are network-first, so a deploy applies on the next load. An already-open tab can still run the old app until it reloads or the new worker takes control. The vendored MP3 encoder adds ~260 KB to the shell cache, plus the small reference bank.
+- The service worker caches all JS eagerly; the cache name was bumped to `softwave-shell-v23` and navigation/asset fetches are network-first, so a deploy applies on the next load. An already-open tab can still run the old app until it reloads or the new worker takes control. The vendored MP3 encoder adds ~260 KB to the shell cache, plus the small reference bank.
 - Flip It reference clips are static MP3s generated with Edge TTS; rebuilding them needs `edge-tts` and a network connection. They are comparison aids only and never enter the composition, playback or exports. Choir/blend references are Web Audio approximations of the female clip, not separate neural voices.
 - MP3 encoding runs in the main thread in 1152-sample blocks with periodic yields; a 128-bar track can take several seconds and shows progress while it works.
 - MP3 is fixed at 192 kbps stereo and adds the usual ~25 ms encoder delay; there is no bitrate selector yet.
