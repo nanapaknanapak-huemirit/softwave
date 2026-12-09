@@ -223,7 +223,7 @@ test("activateVoiceMix preserves volume and leaves no-voice mixes alone", () => 
   assert.equal(untouched.mix.vocals.volume, 0);
 });
 
-test("applyTextBlend quietly follows lyrics until a manual voice is chosen", () => {
+test("applyTextBlend quietly follows lyrics and re-engages the voice", () => {
   const auto = normalizeSettings({
     presetId: "lofi",
     mode: "lyrics",
@@ -231,15 +231,28 @@ test("applyTextBlend quietly follows lyrics until a manual voice is chosen", () 
     voice: "none"
   });
   assert.equal(applyTextBlend(auto).voice, "blend");
-  assert.equal(applyTextBlend({ ...auto, voiceAuto: false }).voice, "none");
   assert.equal(applyTextBlend({ ...auto, voice: "male" }).voice, "male");
-  assert.equal(applyTextBlend({ ...auto, lyrics: "" }).voice, "none");
+  assert.equal(applyTextBlend({ ...auto, voice: "blend", lyrics: "" }).voice, "none");
   assert.equal(applyTextBlend({ ...auto, mode: "instrumental" }).voice, "none");
 
   const blend = applyTextBlend(auto);
   const guide = applyGuideAutoMute(blend);
   assert.equal(guide.guideAutoMuted, false, "text blend leaves the melody guide audible");
   assert.equal(guide.mix.melody.muted, false);
+});
+
+test("a voice=none share link no longer disables the automatic blend", () => {
+  const link = normalizeSettings({
+    presetId: "lofi",
+    mode: "lyrics",
+    lyrics: "one two three",
+    voice: "none"
+  });
+  const decoded = decodeHash(`#${encodeHash(link)}`);
+  assert.equal(decoded.voice, "none");
+  assert.equal("voiceAuto" in decoded, false);
+  const merged = normalizeSettings({ ...DEFAULT_SETTINGS, ...decoded });
+  assert.equal(applyTextBlend(merged).voice, "blend");
 });
 
 test("smartChord defaults on, persists and round-trips through share links", () => {

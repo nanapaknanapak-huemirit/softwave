@@ -1,4 +1,4 @@
-const CACHE = "softwave-shell-v23";
+const CACHE = "softwave-shell-v24";
 const SHELL = [
   "./",
   "index.html",

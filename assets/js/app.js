@@ -1476,13 +1476,14 @@ function bindEvents() {
   els.voice?.addEventListener("change", () => {
     captureForm();
     guideOverride = false;
-    settings = normalizeSettings({ ...settings, voiceAuto: false });
+    settings = normalizeSettings(settings);
     let switched = false;
     if (settings.voice !== "none" && settings.mode !== "lyrics") {
       settings = normalizeSettings({ ...settings, mode: "lyrics" });
       switched = true;
     }
-    settings = applyGuideAutoMute(withAudibleVoice(settings));
+    if (settings.mode === "lyrics") settings = activateVoiceMix(settings);
+    settings = applyGuideAutoMute(settings);
     syncControls();
     saveSettings(settings);
     if (switched) {

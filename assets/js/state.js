@@ -24,7 +24,6 @@ export const DEFAULT_SETTINGS = Object.freeze({
   master: 0.85,
   smartChord: true,
   voice: "none",
-  voiceAuto: true,
   voiceVibrato: 0.35,
   voiceBreath: 0.3,
   voiceDiction: 0.6,
@@ -200,7 +199,6 @@ export function normalizeSettings(raw = {}) {
     master,
     smartChord: source.smartChord === undefined ? true : Boolean(source.smartChord),
     voice: VOICE_IDS.includes(voiceSettings.voice) ? voiceSettings.voice : DEFAULT_SETTINGS.voice,
-    voiceAuto: source.voiceAuto === undefined ? true : Boolean(source.voiceAuto),
     voiceVibrato: voiceSettings.vibrato,
     voiceBreath: voiceSettings.breath,
     voiceDiction: voiceSettings.diction,
@@ -237,7 +235,6 @@ export function activateVoiceMix(settings) {
 
 export function applyTextBlend(settings) {
   const normalized = normalizeSettings(settings);
-  if (!normalized.voiceAuto) return normalized;
   const hasLyrics = normalized.lyrics.trim().length > 0;
   const wantsBlend = normalized.mode === "lyrics" && hasLyrics;
   if (wantsBlend && normalized.voice === "none") {
@@ -434,7 +431,6 @@ export function decodeHash(hash) {
   }
   if (params.has("voice")) {
     partial.voice = params.get("voice");
-    partial.voiceAuto = false;
     found = true;
   }
   if (params.has("vibrato")) {
