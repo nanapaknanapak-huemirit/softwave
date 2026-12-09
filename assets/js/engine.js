@@ -24,6 +24,7 @@ export class Transport {
     this.registry = [];
     this.lookahead = 0.2;
     this.intervalMs = 25;
+    this.masterTarget = MASTER_LEVEL;
     this.onEnd = null;
   }
 
@@ -33,6 +34,23 @@ export class Transport {
     if (!Context) throw new Error("Web Audio is not available in this browser.");
     this.ctx = new Context({ latencyHint: "interactive" });
     return this.ctx;
+  }
+
+  async resumeIfSuspended() {
+    const ctx = this.ensureContext();
+    if (ctx.state !== "running") {
+      try {
+        await ctx.resume();
+      } catch {
+        /* resuming still needs a user gesture in some browsers */
+      }
+    }
+    return ctx.state === "running";
+  }
+
+  setMasterVolume(value) {
+    this.masterTarget = clamp(Number(value) || 0, 0, 1);
+    if (this.mix) this.mix.setMasterVolume(this.masterTarget);
   }
 
   async load(arrangement) {
@@ -62,14 +80,8 @@ export class Transport {
 
   async play(fromBeat = this.pausedBeat) {
     if (!this.arrangement) return;
-    this.ensureContext();
-    if (this.ctx.state === "suspended") {
-      try {
-        await this.ctx.resume();
-      } catch {
-        /* ignore */
-      }
-    }
+    const running = await this.resumeIfSuspended();
+    if (!running) throw new Error("audio-blocked");
     if (this.playing) return;
 
     const total = this.arrangement.totalBeats;
@@ -86,7 +98,7 @@ export class Transport {
     if (this.mix) {
       const now = this.ctx.currentTime;
       this.mix.master.gain.cancelScheduledValues(now);
-      this.mix.master.gain.setValueAtTime(MASTER_LEVEL, now);
+      this.mix.master.gain.setValueAtTime(this.masterTarget, now);
     }
 
     clearInterval(this.timer);
@@ -145,7 +157,7 @@ export class Transport {
       const master = this.mix.master.gain;
       master.cancelScheduledValues(time);
       master.setValueAtTime(0.0001, time);
-      master.linearRampToValueAtTime(MASTER_LEVEL, time + 0.05);
+      master.linearRampToValueAtTime(this.masterTarget, time + 0.05);
     }, 80);
   }
 

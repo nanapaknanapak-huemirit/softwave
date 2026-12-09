@@ -18,6 +18,8 @@ import {
   decodeHash,
   defaultMix,
   encodeHash,
+  ensureAudibleMix,
+  isAudibleMix,
   loadSettings,
   normalizeMix,
   normalizeSettings,
@@ -993,6 +995,30 @@ function withAudibleVoice(next = settings) {
   return normalized.mode === "lyrics" ? activateVoiceMix(normalized) : normalized;
 }
 
+let audioUnlockArmed = false;
+
+function armAudioUnlock(retry) {
+  if (audioUnlockArmed) return;
+  audioUnlockArmed = true;
+  showToast(els.toast, "Tap anywhere or press any key to enable sound.", "info", 6000);
+  const events = ["pointerdown", "keydown", "touchstart"];
+  const handler = async () => {
+    for (const type of events) window.removeEventListener(type, handler, true);
+    audioUnlockArmed = false;
+    try {
+      await transport.resumeIfSuspended();
+      await retry?.();
+    } catch (error) {
+      console.error("Audio unlock failed:", error);
+    }
+  };
+  for (const type of events) window.addEventListener(type, handler, true);
+}
+
+function isAudioBlocked(error) {
+  return String(error?.message || "") === "audio-blocked";
+}
+
 function setStatus(message, tone = "") {
   els.exportStatus.textContent = message;
   els.exportStatus.className = tone ? `status-line is-${tone}` : "status-line";
@@ -1105,7 +1131,7 @@ async function generate({ autoplay = false, announce = true } = {}) {
   try {
     await transport.load(arrangement);
     transport.setLoop(settings.loop);
-    transport.mix?.setMasterVolume(settings.master);
+    transport.setMasterVolume(settings.master);
   } catch (error) {
     audioError = error;
     console.error("Softwave audio unavailable:", error);
@@ -1118,7 +1144,8 @@ async function generate({ autoplay = false, announce = true } = {}) {
       await transport.play(resumeBeat);
     } catch (error) {
       console.error("Softwave playback failed:", error);
-      showToast(els.toast, "Press Play to start audio in this browser.", "error");
+      if (isAudioBlocked(error)) armAudioUnlock(() => transport.play(resumeBeat));
+      else showToast(els.toast, "Press Play to start audio in this browser.", "error");
     }
     updateTransport();
   }
@@ -1172,7 +1199,8 @@ async function togglePlay() {
       if (currentStep === "play") celebrate();
     } catch (error) {
       console.error(error);
-      showToast(els.toast, "Audio could not start in this browser.", "error");
+      if (isAudioBlocked(error)) armAudioUnlock(() => togglePlay());
+      else showToast(els.toast, "Audio could not start in this browser.", "error");
     }
   }
   updateTransport();
@@ -1393,6 +1421,13 @@ function handleShortcut(event) {
 }
 
 function bindEvents() {
+  const primeAudio = () => {
+    transport.resumeIfSuspended().catch(() => {});
+    window.removeEventListener("pointerdown", primeAudio, true);
+    window.removeEventListener("keydown", primeAudio, true);
+  };
+  window.addEventListener("pointerdown", primeAudio, true);
+  window.addEventListener("keydown", primeAudio, true);
   els.generate.addEventListener("click", () => {
     captureForm();
     generate({ autoplay: true });
@@ -1535,7 +1570,7 @@ function bindEvents() {
   els.master.addEventListener("input", () => {
     settings.master = clamp(Number(els.master.value) / 100, 0, 1);
     els.masterOut.textContent = `${Math.round(settings.master * 100)}%`;
-    transport.mix?.setMasterVolume(settings.master);
+    transport.setMasterVolume(settings.master);
     saveSettings(settings);
   });
 
@@ -1559,9 +1594,15 @@ function bindEvents() {
     if (!shared) return;
     preview.stop();
     guideOverride = false;
-    settings = applyGuideAutoMute(
-      withAudibleVoice({ ...settings, melodyEdits: [], melodyLock: null, ...shared })
+    const hadSilentMix = !isAudibleMix(settings);
+    settings = ensureAudibleMix(
+      applyGuideAutoMute(
+        withAudibleVoice({ ...settings, melodyEdits: [], melodyLock: null, ...shared })
+      )
     );
+    if (hadSilentMix) {
+      showToast(els.toast, "Restored an audible mix so you can hear the song.", "info", 5000);
+    }
     syncControls();
     updateMixer(els.mixer, settings.mix, activeParts(arrangement));
     generate({ autoplay: false, announce: true });
@@ -1669,7 +1710,11 @@ async function init() {
   populateControls();
   els.presetCount.textContent = String(PRESET_ORDER.length);
   applySharedHash();
-  settings = applyGuideAutoMute(withAudibleVoice(settings));
+  const hadSilentMix = !isAudibleMix(settings);
+  settings = ensureAudibleMix(applyGuideAutoMute(withAudibleVoice(settings)));
+  if (hadSilentMix) {
+    showToast(els.toast, "Restored an audible mix so you can hear the song.", "info", 5000);
+  }
   syncControls();
   bindEvents();
   updateTransport();

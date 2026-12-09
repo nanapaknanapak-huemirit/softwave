@@ -12,6 +12,8 @@ import {
   defaultMix,
   deriveSeed,
   encodeHash,
+  ensureAudibleMix,
+  isAudibleMix,
   loadSettings,
   melodyEditsParam,
   normalizeMelodyEdits,
@@ -455,4 +457,45 @@ test("melody locks round-trip through settings and share links", () => {
   assert.equal(round.melodyLock.context.key, 4);
   assert.equal(round.melodyLock.context.scale, "dorian");
   assert.deepEqual(round.melodyEdits, [0, 2]);
+});
+
+test("isAudibleMix flags silent mixes and ensureAudibleMix repairs them", () => {
+  assert.equal(isAudibleMix(normalizeSettings({})), true);
+
+  assert.equal(isAudibleMix(normalizeSettings({ master: 0 })), false);
+  const repairedMaster = ensureAudibleMix(normalizeSettings({ master: 0 }));
+  assert.equal(repairedMaster.master, DEFAULT_SETTINGS.master);
+  assert.equal(isAudibleMix(repairedMaster), true);
+
+  const allMuted = {};
+  for (const part of PART_ORDER) allMuted[part] = { volume: 0.5, muted: true, solo: false };
+  const mutedMix = normalizeSettings({ mix: allMuted });
+  assert.equal(isAudibleMix(mutedMix), false);
+  assert.equal(isAudibleMix(ensureAudibleMix(mutedMix)), true);
+
+  const allZero = {};
+  for (const part of PART_ORDER) allZero[part] = { volume: 0, muted: false, solo: false };
+  const zeroMix = normalizeSettings({ mix: allZero });
+  assert.equal(isAudibleMix(zeroMix), false);
+  assert.equal(isAudibleMix(ensureAudibleMix(zeroMix)), true);
+});
+
+test("ensureAudibleMix leaves an audible mix unchanged", () => {
+  const base = normalizeSettings({});
+  const result = ensureAudibleMix(base);
+  assert.equal(result.master, base.master);
+  assert.deepEqual(result.mix, base.mix);
+});
+
+test("isAudibleMix respects solo lanes", () => {
+  const soloed = {};
+  for (const part of PART_ORDER) soloed[part] = { volume: 0.6, muted: false, solo: false };
+  soloed[PART_ORDER[0]] = { volume: 0.6, muted: false, solo: true };
+  soloed[PART_ORDER[1]] = { volume: 0, muted: true, solo: false };
+  const settings = normalizeSettings({ mix: soloed });
+  assert.equal(isAudibleMix(settings), true);
+
+  const silentSolo = { ...soloed };
+  silentSolo[PART_ORDER[0]] = { volume: 0, muted: true, solo: true };
+  assert.equal(isAudibleMix(normalizeSettings({ mix: silentSolo })), false);
 });

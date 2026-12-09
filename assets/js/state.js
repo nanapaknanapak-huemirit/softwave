@@ -246,6 +246,29 @@ export function applyTextBlend(settings) {
   return normalized;
 }
 
+export function isAudibleMix(settings) {
+  const normalized = normalizeSettings(settings);
+  if (normalized.master <= 0.02) return false;
+  const mix = normalized.mix;
+  const anySolo = PART_ORDER.some((part) => mix[part]?.solo);
+  return PART_ORDER.some((part) => {
+    const state = mix[part];
+    if (!state) return false;
+    const audible = !state.muted && (!anySolo || state.solo);
+    return audible && state.volume > 0.02;
+  });
+}
+
+export function ensureAudibleMix(settings) {
+  const normalized = normalizeSettings(settings);
+  if (isAudibleMix(normalized)) return normalized;
+  return normalizeSettings({
+    ...normalized,
+    master: DEFAULT_SETTINGS.master,
+    mix: defaultMix(normalized.presetId, normalized.medley)
+  });
+}
+
 export function applyGuideAutoMute(settings) {
   const normalized = normalizeSettings(settings);
   const hasLyrics = normalized.lyrics.trim().length > 0;

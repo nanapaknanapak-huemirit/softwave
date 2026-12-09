@@ -4,7 +4,7 @@
 
 | Check | Result |
 | --- | --- |
-| `npm test` | pass (139 tests, including the Flip It card/preview, reference-bank, phoneme/articulation, Text blend, vocal style, harmony phrase, Smart Chord/harmony, melody lock/fitting, voice/formant, guide-duck, voice-mix activation, expanded palette, medley, MP3 and spoken-preview helper suites) |
+| `npm test` | pass (143 tests, including the Flip It card/preview, reference-bank, phoneme/articulation, Text blend, vocal style, harmony phrase, Smart Chord/harmony, melody lock/fitting, voice/formant, guide-duck, voice-mix activation, audible-mix repair, expanded palette, medley, MP3 and spoken-preview helper suites) |
 | `npm run check` | pass (21 modules, 96 ids, 9 local references; includes JS syntax, reference-manifest and `.mp3` MIME checks) |
 | `npm run build` | pass |
 | Static server responds | pass (HTTP 200 for `/`, modules and `.mp3` with `audio/mpeg`) |
@@ -26,6 +26,7 @@
 | Text blend unit coverage | pass (auto-switch with lyrics, manual overrides stick, guide stays audible, quieter-than-lead profile, share round-trip) |
 | Text blend browser pass | pass (headless Chromium: chip/select present, lyrics auto-select blend, Vocals lane appears, No vocals and manual blend overrides stick, offline blend RMS 0.108/peak 0.455 vs female 0.155, no clipping) |
 | Text blend reconnect (v0.16.6) | unit pass (voiceAuto kill-switch removed; typing words and `voice=none` share links re-engage Text blend; a manual No vocals still mutes until the next lyric edit) — browser re-pass pending |
+| Audio unlock + silent-mix repair (v0.16.7) | unit pass (`isAudibleMix`/`ensureAudibleMix` repair a persisted master-0 or all-muted/zero mix on load and share links; `Transport.play` throws `audio-blocked` instead of pretending to play, surfaces a tap/key unlock prompt, and master fades restore the saved level) — browser listen pending |
 | Harmony/phrase unit coverage | pass (harmony mirrors every vocal note, stays in range and diatonic, carries part/line metadata and a lower velocity; vocal/harmony notes group into deterministic phrases with humanisation; flatten and MIDI export carry the phrase fields and Harmony track) |
 | Harmony/phrase browser pass | pending (needs a human listen for phrase legato, harmony balance/register and mid-phrase seek) |
 | Smart Chord unit coverage | pass (full chord per bar, chord-tone strong beats and phrase endings, edit direction preserved, off = empty lane, conditional MIDI track) |
@@ -49,6 +50,7 @@
 | Service-worker v14 | historical pass (adds `mp3.js`; cache name and shell updated; no browser upgrade pass yet) |
 | Service-worker v15 | pass (adds `melody.js`; cache name and shell updated; the headless run blocks service workers, so the stale-profile upgrade path is not exercised) |
 | Service-worker v18 | historical pass (adds `flip.js`, `preview.js`, the reference bank and manifest; cache name and shell updated; no browser upgrade pass yet) |
+| Service-worker v25 | historical pass (audio-unlock + silent-mix repair; cache name and shell updated; no browser upgrade pass yet) |
 
 ## Human checks still required
 
