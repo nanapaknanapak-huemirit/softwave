@@ -14,6 +14,7 @@ import {
   encodeHash,
   ensureAudibleMix,
   isAudibleMix,
+  isSingingWords,
   loadSettings,
   melodyEditsParam,
   normalizeMelodyEdits,
@@ -498,4 +499,23 @@ test("isAudibleMix respects solo lanes", () => {
   const silentSolo = { ...soloed };
   silentSolo[PART_ORDER[0]] = { volume: 0, muted: true, solo: true };
   assert.equal(isAudibleMix(normalizeSettings({ mix: silentSolo })), false);
+});
+
+test("isSingingWords reflects lyrics mode with an audible voice", () => {
+  assert.equal(isSingingWords(normalizeSettings({})), false);
+
+  const lyricsNone = normalizeSettings({ mode: "lyrics", voice: "none", lyrics: "hello world" });
+  assert.equal(isSingingWords(lyricsNone), false);
+
+  const instrumentalBlend = normalizeSettings({ mode: "instrumental", voice: "blend", lyrics: "hello world" });
+  assert.equal(isSingingWords(instrumentalBlend), false);
+
+  const singing = normalizeSettings({ mode: "lyrics", voice: "blend", lyrics: "hello world" });
+  assert.equal(isSingingWords(singing), true);
+
+  const lead = normalizeSettings({ mode: "lyrics", voice: "female", lyrics: "hello world" });
+  assert.equal(isSingingWords(lead), true);
+
+  const noWords = normalizeSettings({ mode: "lyrics", voice: "female", lyrics: "   " });
+  assert.equal(isSingingWords(noWords), false);
 });

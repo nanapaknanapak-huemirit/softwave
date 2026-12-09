@@ -20,6 +20,7 @@ import {
   encodeHash,
   ensureAudibleMix,
   isAudibleMix,
+  isSingingWords,
   loadSettings,
   normalizeMix,
   normalizeSettings,
@@ -50,6 +51,7 @@ const els = {
   lyricsHint: $("#lyrics-hint"),
   lyricsNote: $("#lyrics-note"),
   speakLyrics: $("#speak-lyrics"),
+  singWords: $("#sing-words-toggle"),
   voice: $("#voice-select"),
   voiceVibrato: $("#voice-vibrato"),
   voiceVibratoOut: $("#voice-vibrato-output"),
@@ -626,6 +628,7 @@ function updateVoiceUI() {
   }
   syncVoiceChoices();
   updateFlipReferenceUI();
+  updateSingWordsUI();
 }
 
 function updateModeControls() {
@@ -635,9 +638,26 @@ function updateModeControls() {
     button.classList.toggle("is-active", active);
     button.setAttribute("aria-pressed", String(active));
   }
+  updateSingWordsUI();
+}
+
+function updateSingWordsUI() {
+  if (!els.singWords) return;
+  const lyricText = els.lyrics ? els.lyrics.value : settings.lyrics;
+  const hasLyrics = String(lyricText ?? "").trim().length > 0;
+  const singing = settings.mode === "lyrics" && settings.voice !== "none" && hasLyrics;
+  els.singWords.setAttribute("aria-pressed", String(singing));
+  els.singWords.classList.toggle("is-on", singing);
+  els.singWords.disabled = !hasLyrics;
+  els.singWords.title = !hasLyrics
+    ? "Write some words first, then sing them."
+    : singing
+      ? "Your words are the vocal. Turn off to keep the lyric melody without vocals."
+      : "Use your typed words as the sung vocal (included in exports).";
 }
 
 function updateLyricsUI(meta = null) {
+  updateSingWordsUI();
   const lyricsMode = settings.mode === "lyrics";
   if (els.lyricsNote) {
     els.lyricsNote.hidden = !lyricsMode;
@@ -1507,6 +1527,30 @@ function bindEvents() {
     updateLyricsUI();
     syncSpeechUI();
     commitLyrics();
+  });
+  els.singWords?.addEventListener("click", () => {
+    captureForm();
+    if (isSingingWords(settings)) {
+      guideOverride = false;
+      settings = normalizeSettings({ ...settings, voice: "none" });
+      settings = applyGuideAutoMute(settings);
+      showToast(els.toast, "Vocals off — the lyric melody stays, without a vocal.", "info");
+    } else {
+      if (!settings.lyrics.trim()) {
+        showToast(els.toast, "Write some words first, then sing them.", "info");
+        focusLyricsEditor();
+        return;
+      }
+      guideOverride = false;
+      const voice = settings.voice !== "none" ? settings.voice : "blend";
+      settings = normalizeSettings({ ...settings, mode: "lyrics", voice });
+      settings = activateVoiceMix(settings);
+      settings = applyGuideAutoMute(settings);
+      showToast(els.toast, "Your words are now the vocal.", "success");
+    }
+    syncControls();
+    saveSettings(settings);
+    generate({ autoplay: transport.playing });
   });
   els.voice?.addEventListener("change", () => {
     captureForm();

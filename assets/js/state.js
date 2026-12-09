@@ -269,6 +269,15 @@ export function ensureAudibleMix(settings) {
   });
 }
 
+export function isSingingWords(settings) {
+  const normalized = normalizeSettings(settings);
+  return (
+    normalized.mode === "lyrics" &&
+    normalized.voice !== "none" &&
+    normalized.lyrics.trim().length > 0
+  );
+}
+
 export function applyGuideAutoMute(settings) {
   const normalized = normalizeSettings(settings);
   const hasLyrics = normalized.lyrics.trim().length > 0;
