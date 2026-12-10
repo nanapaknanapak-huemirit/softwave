@@ -519,3 +519,13 @@ test("isSingingWords reflects lyrics mode with an audible voice", () => {
   const noWords = normalizeSettings({ mode: "lyrics", voice: "female", lyrics: "   " });
   assert.equal(isSingingWords(noWords), false);
 });
+
+test("speakAlong is off by default and survives save/load", () => {
+  assert.equal(normalizeSettings({}).speakAlong, false);
+  assert.equal(normalizeSettings({ speakAlong: true }).speakAlong, true);
+  assert.equal(normalizeSettings({ speakAlong: "yes" }).speakAlong, true);
+
+  const store = memoryStore();
+  saveSettings(normalizeSettings({ lyrics: "hear me now", speakAlong: true }), store);
+  assert.equal(loadSettings(store).speakAlong, true);
+});

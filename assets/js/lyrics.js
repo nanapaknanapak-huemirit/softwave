@@ -157,3 +157,23 @@ export function lyricSummary(text) {
     text: `${analysis.lineCount} ${analysis.lineCount === 1 ? "line" : "lines"} · ${analysis.syllableCount} ${label}`
   };
 }
+
+export function buildLineSchedule(lines, notes) {
+  const lineList = Array.isArray(lines) ? lines : Array.isArray(lines?.lines) ? lines.lines : [];
+  const starts = new Map();
+  for (const note of Array.isArray(notes) ? notes : []) {
+    const index = note?.lineIndex;
+    if (!Number.isInteger(index) || index < 0 || index >= lineList.length) continue;
+    const beat = Number(note.beat) || 0;
+    const previous = starts.get(index);
+    if (previous === undefined || beat < previous) starts.set(index, beat);
+  }
+  return [...starts.entries()]
+    .map(([lineIndex, beat]) => ({
+      lineIndex,
+      beat,
+      text: String(lineList[lineIndex]?.text ?? "").trim()
+    }))
+    .filter((entry) => entry.text)
+    .sort((a, b) => a.beat - b.beat || a.lineIndex - b.lineIndex);
+}

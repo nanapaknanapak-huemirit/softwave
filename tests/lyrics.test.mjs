@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   analyzeLine,
   analyzeLyrics,
+  buildLineSchedule,
   buildLyricRhythm,
   countSyllables,
   lyricSummary,
@@ -137,4 +138,31 @@ test("lyricSummary formats the live hint", () => {
   assert.equal(summary.lineCount, 2);
   assert.equal(summary.syllableCount, 6);
   assert.equal(summary.text, "2 lines · 6 syllables");
+});
+
+test("buildLineSchedule maps sung lines to their first beat", () => {
+  const lines = [
+    { text: "First line here" },
+    { text: "Second line here" },
+    { text: "Unplaced line" }
+  ];
+  const notes = [
+    { lineIndex: 1, beat: 20 },
+    { lineIndex: 0, beat: 8 },
+    { lineIndex: 0, beat: 8.5 },
+    { lineIndex: 1, beat: 24 },
+    { lineIndex: 7, beat: 4 }
+  ];
+  const schedule = buildLineSchedule(lines, notes);
+  assert.deepEqual(schedule, [
+    { lineIndex: 0, beat: 8, text: "First line here" },
+    { lineIndex: 1, beat: 20, text: "Second line here" }
+  ]);
+});
+
+test("buildLineSchedule tolerates a metadata object and missing text", () => {
+  const meta = { lines: [{ text: "  Only line  " }, { text: "   " }] };
+  const schedule = buildLineSchedule(meta, [{ lineIndex: 0, beat: 4 }, { lineIndex: 1, beat: 6 }]);
+  assert.deepEqual(schedule, [{ lineIndex: 0, beat: 4, text: "Only line" }]);
+  assert.deepEqual(buildLineSchedule(null, null), []);
 });

@@ -2,7 +2,7 @@ import { PART_LABELS, PART_ORDER, activeParts, buildArrangement } from "./compos
 import { Transport } from "./engine.js";
 import { midiBlob, wavBlob } from "./export.js";
 import { buildLineCards, lineAtBeat, syllableAtBeat } from "./flip.js";
-import { lyricSummary } from "./lyrics.js";
+import { buildLineSchedule, lyricSummary } from "./lyrics.js";
 import { melodyLockContext, melodyLockFromNotes, melodyLockMatches } from "./melody.js";
 import { encodeMp3, mp3Blob } from "./mp3.js";
 import { LinePreview } from "./preview.js";
@@ -52,6 +52,8 @@ const els = {
   lyricsNote: $("#lyrics-note"),
   speakLyrics: $("#speak-lyrics"),
   singWords: $("#sing-words-toggle"),
+  speakAlong: $("#speak-along-toggle"),
+  speakAlongHint: $("#speak-along-hint"),
   voice: $("#voice-select"),
   voiceVibrato: $("#voice-vibrato"),
   voiceVibratoOut: $("#voice-vibrato-output"),
@@ -658,6 +660,7 @@ function updateSingWordsUI() {
 
 function updateLyricsUI(meta = null) {
   updateSingWordsUI();
+  updateSpeakAlongUI();
   const lyricsMode = settings.mode === "lyrics";
   if (els.lyricsNote) {
     els.lyricsNote.hidden = !lyricsMode;
@@ -773,6 +776,73 @@ function speakLineText(text) {
   updateTransport();
   if (!speaker.speak(value)) {
     showToast(els.toast, "Spoken preview is not available in this browser.", "error");
+  }
+}
+
+let speakSchedule = [];
+let speakScheduleArrangement = null;
+let speakCursor = 0;
+let speakLastBeat = 0;
+
+function refreshSpeakSchedule() {
+  if (!arrangement || arrangement.mode !== "lyrics") {
+    speakSchedule = [];
+    speakScheduleArrangement = arrangement;
+    return;
+  }
+  speakSchedule = buildLineSchedule(arrangement.lyricsMeta?.lines, arrangement.parts?.vocals);
+  speakScheduleArrangement = arrangement;
+}
+
+function seekSpeakCursor(beat) {
+  refreshSpeakSchedule();
+  const value = Number(beat) || 0;
+  const next = speakSchedule.findIndex((entry) => entry.beat >= value - 1e-6);
+  speakCursor = next < 0 ? speakSchedule.length : next;
+  speakLastBeat = value;
+}
+
+function stopSpokenOverlay() {
+  speakSchedule = [];
+  speakScheduleArrangement = null;
+  speakCursor = 0;
+  speakLastBeat = 0;
+  speaker.cancel();
+}
+
+function syncSpokenOverlay(beat) {
+  if (!settings.speakAlong || !transport.playing || !arrangement) return;
+  if (arrangement.mode !== "lyrics") return;
+  if (speakScheduleArrangement !== arrangement) seekSpeakCursor(beat);
+  if (beat + 0.5 < speakLastBeat) seekSpeakCursor(beat);
+  const lead = arrangement.secondsPerBeat ? 0.15 / arrangement.secondsPerBeat : 0.1;
+  while (speakCursor < speakSchedule.length && speakSchedule[speakCursor].beat <= beat + lead) {
+    const entry = speakSchedule[speakCursor];
+    speakCursor += 1;
+    if (entry.text) speaker.speak(entry.text);
+  }
+  speakLastBeat = beat;
+}
+
+function updateSpeakAlongUI() {
+  if (!els.speakAlong) return;
+  const lyricText = els.lyrics ? els.lyrics.value : settings.lyrics;
+  const hasLyrics = String(lyricText ?? "").trim().length > 0;
+  const supported = speechSupported();
+  els.speakAlong.setAttribute("aria-pressed", String(Boolean(settings.speakAlong)));
+  els.speakAlong.classList.toggle("is-on", Boolean(settings.speakAlong));
+  els.speakAlong.disabled = !hasLyrics || !supported;
+  els.speakAlong.title = !supported
+    ? "Spoken playback is not available in this browser."
+    : !hasLyrics
+      ? "Write some words first, then hear them during playback."
+      : settings.speakAlong
+        ? "The device voice reads your lines in time with the song (live only)."
+        : "Read your lyric lines with the device voice while the song plays (live only, not in exports).";
+  if (els.speakAlongHint) {
+    els.speakAlongHint.textContent = supported
+      ? "Device voice · live playback only · not in exports"
+      : "Device voice is not available in this browser.";
   }
 }
 
@@ -1209,6 +1279,7 @@ async function togglePlay() {
   }
   if (transport.playing) {
     transport.pause();
+    stopSpokenOverlay();
     const beat = transport.currentBeat();
     els.seek.value = String(beat);
     updatePosition(beat);
@@ -1216,6 +1287,7 @@ async function togglePlay() {
   } else {
     try {
       await transport.play();
+      if (settings.speakAlong) seekSpeakCursor(transport.currentBeat());
       if (currentStep === "play") celebrate();
     } catch (error) {
       console.error(error);
@@ -1229,6 +1301,7 @@ async function togglePlay() {
 function stopPlayback() {
   preview.stop();
   stopSpeech();
+  stopSpokenOverlay();
   transport.stop();
   els.seek.value = "0";
   updatePosition(0);
@@ -1552,6 +1625,29 @@ function bindEvents() {
     saveSettings(settings);
     generate({ autoplay: transport.playing });
   });
+  els.speakAlong?.addEventListener("click", () => {
+    if (!speechSupported()) {
+      showToast(els.toast, "Spoken playback is not available in this browser.", "error");
+      return;
+    }
+    captureForm();
+    if (!settings.lyrics.trim()) {
+      showToast(els.toast, "Write some words first, then hear them during playback.", "info");
+      focusLyricsEditor();
+      return;
+    }
+    const next = !settings.speakAlong;
+    settings = normalizeSettings({ ...settings, speakAlong: next });
+    if (next) {
+      if (transport.playing) seekSpeakCursor(transport.currentBeat());
+      showToast(els.toast, "Device voice will read each line during playback (not exported).", "success");
+    } else {
+      stopSpokenOverlay();
+      showToast(els.toast, "Spoken overlay off.", "info");
+    }
+    updateSpeakAlongUI();
+    saveSettings(settings);
+  });
   els.voice?.addEventListener("change", () => {
     captureForm();
     guideOverride = false;
@@ -1607,6 +1703,8 @@ function bindEvents() {
     if (!arrangement) return;
     const beat = Number(els.seek.value);
     transport.seek(beat);
+    stopSpokenOverlay();
+    if (settings.speakAlong) seekSpeakCursor(beat);
     updatePosition(beat);
     dirty = true;
     updateTransport();
@@ -1653,6 +1751,7 @@ function bindEvents() {
   });
 
   transport.onEnd = () => {
+    stopSpokenOverlay();
     updateTransport();
     els.seek.value = "0";
     updatePosition(0);
@@ -1668,6 +1767,10 @@ function bindEvents() {
       dirty = true;
     });
   }
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) stopSpokenOverlay();
+  });
 
   const theme = window.matchMedia?.("(prefers-color-scheme: dark)");
   theme?.addEventListener?.("change", () => {
@@ -1711,6 +1814,7 @@ function frameLoop(timestamp) {
     if (transport.playing) {
       els.seek.value = String(position.beat);
       updatePosition(position.beat);
+      syncSpokenOverlay(position.beat);
       dirty = true;
     }
     if (dirty && arrangement) {
