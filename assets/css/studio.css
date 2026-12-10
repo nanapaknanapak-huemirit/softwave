@@ -994,3 +994,82 @@ main {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.blend-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: -4px 0 12px;
+}
+
+.blend-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border: 1px solid color-mix(in srgb, var(--preset-accent, #7a5cc4) 55%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--preset-accent, #7a5cc4) 14%, transparent);
+  color: var(--ink, #1f1b2e);
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.blend-chip:hover {
+  background: color-mix(in srgb, var(--preset-accent, #7a5cc4) 24%, transparent);
+}
+
+.vibe-more {
+  margin: 4px 0 18px;
+  border-top: 1px dashed var(--line, rgba(31, 27, 46, 0.16));
+  padding-top: 12px;
+}
+
+.vibe-more > summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 4px 0;
+}
+
+.vibe-more[open] > summary {
+  margin-bottom: 8px;
+}
+
+.structure-strip {
+  margin: 10px 0 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--line, rgba(31, 27, 46, 0.14));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface, #fff) 70%, transparent);
+}
+
+.structure-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.structure-chip {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent, #7a5cc4) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent, #7a5cc4) 30%, transparent);
+  font-size: 0.76rem;
+  white-space: nowrap;
+}
+
+.structure-chip[data-tempo]::after {
+  content: " · " attr(data-tempo);
+  opacity: 0.72;
+}
+
+.structure-chip[data-styles] {
+  border-style: dashed;
+}
+
+.structure-note {
+  margin: 8px 0 0;
+  font-size: 0.74rem;
+  opacity: 0.72;
+}

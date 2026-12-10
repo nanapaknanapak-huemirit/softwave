@@ -2,7 +2,7 @@
 
 A local, private music sketch studio. Type a mood, press **Generate**, and Softwave composes a short track with pads, full chords, bass, arpeggio, melody and drums — then plays it in the browser and exports WAV, MP3 or MIDI. **Smart Chord** is on by default: it writes a rhythmic full-chord layer and keeps strong melody beats and manual edits inside the current harmony. Switch to **Lyrics melody** and write the whole song in one plain-text box; Softwave turns it into a syllable-aligned original guide, and **Match words to melody** locks a shaped tune so later word edits fit the same notes. You can optionally voice it with a local formant voice: **Text blend** for a quiet chord-aware layer under the music, or soft female, male and choir as lead voices, with an adjustable **Diction** layer for approximate consonants and an automatic diatonic harmony lane.
 
-The **Song Garden** front-end turns that engine into a playful five-step flow: pick a vibe, write your words, shape the melody note by note, flip through the lines for audio and text, then play and share. Melody nudges stay in the chosen scale and follow the lyrics into playback, WAV/MP3/MIDI and share links. Unlocked melodies reset when the words change; **Match words to melody** locks the tune so new words are fitted to it instead. Turn on **Medley** to combine up to 15 genres into one song: the first genre anchors the key, tempo and progression, and every selected genre gets its own 8-bar section with its own groove and timbre.
+The **Song Garden** front-end turns that engine into a playful five-step flow: describe a vibe, write your words, shape the melody note by note, flip through the lines for audio and text, then play and share. Describe several moods and Softwave builds a weighted **genre blend**; write Suno-style `[section]` tags and the tags become the arrangement, complete with optional per-section styles and tempo. Melody nudges stay in the chosen scale and follow the lyrics into playback, WAV/MP3/MIDI and share links. Unlocked melodies reset when the words change; **Match words to melody** locks the tune so new words are fitted to it instead. The older **Medley** links still play as an ordered multi-genre song.
 
 **Live site:** https://nanapaknanapak-huemirit.github.io/softwave/
 
@@ -10,12 +10,12 @@ Softwave is **not** a neural clone of a hosted music service. It is a seeded alg
 
 ## Song Garden
 
-- **Step 1 · Vibe** — thirty-five presets as emoji cards, plus a short prompt, a one-tap surprise reroll and an optional **Medley** toggle for combining genres in order.
-- **Step 2 · Song text** — one plain-text box for the whole song: one line per lyric line, a blank line between sections, and bracket labels like `[Verse]`/`[Chorus]` ignored. The live hint counts lines, syllables and sections; typing words switches to Lyrics melody and quietly blends the text under the music, while a manual voice or **No vocals** choice takes over. The **Smart Chord** toggle sits beside the mode switch.
+- **Step 1 · Vibe** — a free-text field is the main control: it detects every matching genre and shows weighted blend chips you can remove. The thirty-five single-genre cards stay available under **Quick vibes**, next to a one-tap surprise reroll.
+- **Step 2 · Song text** — one plain-text box for the whole song. Bracket tags such as `[Verse]`, `[Chorus: pop, synthwave]` or `[Bridge | cinematic, half-time @90]` set the section structure, local styles and tempo; plain lines become lyric lines and blank lines still separate stanzas. Tags with no words make an instrumental section. A live structure strip shows the sections, bar counts and tempo badges. Typing words switches to Lyrics melody and quietly blends the text under the music, while a manual voice or **No vocals** choice takes over. The **Smart Chord** toggle sits beside the mode switch.
 - **Step 3 · Melody** — the syllable melody shown as a colourful note grid. Tap a note, then **Higher** or **Lower** to move it by scale steps; **Match words to melody** locks the tune, **New melody** rerolls and **Reset** returns to the generated version.
 - **Step 4 · Flip It** — one card per lyric line. Flip a card to reveal its syllables, tap a syllable or line to seek, or **Hear line** to preview the line with the current synth voice. **Hear synth** auditions a short three-note phrase; **Reference sample** plays a labeled, pre-rendered neural clip for comparison. **Say words** reads the line with your device voice so you can check the text itself (spoken, never part of the song or exports). The card footer calls out lines that do not fit the arrangement.
 - **Step 5 · Play** — play, balance with the mixer, and export WAV, MP3 or MIDI. Key, scale, tempo, length, seed and the share link live under **More magic**.
-- **More magic** keeps the pro controls close without crowding the play flow. Melody edits and locks are stored in share links (`mel` and `fit`); changing the vibe, key, scale, medley or length unlocks the melody so it cannot drift out of context.
+- **More magic** keeps the pro controls close without crowding the play flow. Melody edits and locks are stored in share links (`mel` and `fit`); changing the vibe, key, scale, medley or length unlocks the melody so it cannot drift out of context. Length becomes **Auto** whenever tags define the structure.
 
 
 ## Status
@@ -33,16 +33,37 @@ Thirty-five presets are grouped into four categories:
 
 Production / Textures cards use tempo, effects and arrangement contrast as vibe approximations. They do not add vocal duet/backing modes, per-voice room size, stereo-width control or real key modulation. Dynamic contrast is represented by the Slow Burn → Epic Layers build; duet/back-vocal and voice room size are approximated by Duet Glow and Cathedral Reverb.
 
-## Medley mode
+## Song structure, genre blend and tempo
 
-**Medley** treats several genres as one song, not a playlist:
+**Tags make the arrangement.** A bracket tag can carry a section name and, after `|` or `:`, a comma-separated list of styles, a tempo (`@128` or `128bpm`) and `half-time`/`double-time`:
 
-- Turn on Medley and tap cards to add or remove them; the first chip is the **Anchor** and can be reordered with the up/down buttons.
+```text
+[Intro]
+[Verse | lo-fi]
+one two three
+four five six
+[Chorus: pop, synthwave]
+seven eight nine
+[Bridge | cinematic, half-time @90]
+a slower turn
+[Outro]
+```
+
+- Tags are authoritative: no hidden Intro/Outro is added when tags are present. Lines before the first tag become an implicit first section; unknown names stay neutral; tags with no lines become instrumental sections.
+- Section bars come from the lines: `clamp(roundUpTo4(N × 2), 4, 16)`, with per-kind defaults when a section has no words. The total is capped at 128 bars; crowded songs fall back to one bar per line.
+- Per-section styles override the global blend; a section without a style uses the global blend. Key, scale and progression stay shared.
+- A section's tempo token wins; otherwise `half-time`/`double-time` scales the anchor tempo, and untagged sections use the anchor. Playback, seeking, offline render and MIDI all follow the piecewise tempo map, and MIDI gets a tempo meta event at every change.
+- **Genre blend** averages the continuous musical fields (tempo, swing, envelopes, filters, levels, reverb/delay, melody density) of the selected genres, takes waveforms, chord size, progression and bass pattern from the top-weighted genre, and builds a seeded hybrid drum grid. The same blend and seed always produce the same song.
+
+## Medley mode (legacy links)
+
+**Medley** links from earlier versions still work as an ordered section medley:
+
+- A `medley=id1,id2,...` share link decodes into the ordered list; the first genre is the anchor.
 - Up to 15 genres are supported. Each genre owns an 8-bar section, and the song auto-extends to at least `8 + 8 × genres` bars (capped at 128).
-- All sections share the anchor's key, scale, tempo and chord progression, so the harmony never clashes. Genre identity comes from each section's pad voicing, bass pattern, arp motion, drum groove, swing, melody density and instrument timbre.
-- One melody motif is generated in the opening section and carried through the rest of the song; strong beats snap to the shared chords and the final note resolves to the tonic. The Chords lane follows the same anchor progression in every section.
-- The mix is the average of the selected genres' levels, and the share link stores `medley=id1,id2,...` while keeping `preset` as the anchor for older links.
-- Intro and outro are led by the anchor. Vocals and lyrics mode work unchanged, with per-section articulation and one global vocal range.
+- All sections share the anchor's key, scale and chord progression. Genre identity comes from each section's pad voicing, bass pattern, arp motion, drum groove, swing, melody density and instrument timbre.
+- One melody motif is generated in the opening section and carried through the rest of the song; strong beats snap to the shared chords and the final note resolves to the tonic.
+- The mix averages the selected genres' levels. The **Medley** tray is retired from the UI; the new blend chips replace it.
 
 ## Smart Chord
 
@@ -69,7 +90,7 @@ Lyrics mode composes an original guide melody and can optionally sing it with a 
 - One note per syllable, with word-initial syllables and strong beats favouring chord tones.
 - **Match words to melody** captures the current melody — including pitch edits and Smart Chord corrections — as a locked tune. Later word edits fit that tune instead of composing a new one: extra syllables split long notes, fewer syllables merge adjacent notes, and line-count changes redistribute the captured notes proportionally. Very dense lyrics report how many syllables cannot fit the 16th-note grid.
 - The lock is persisted locally and shared as a compact `fit` parameter. Changing key, scale, preset, medley or length unlocks automatically; tempo, voice, diction and mix changes keep the lock.
-- Two bars per line, falling back to one bar per line when the arrangement is crowded.
+- Structured tags place each section's lines inside that section, two bars per line by default and one bar per line when a section is crowded. Untagged songs keep the original Intro/A/B/Outro plan.
 - A separate RNG fork derived from the lyrics, so different words produce different melodies and the same inputs stay reproducible.
 - An eight-character melody fingerprint for provenance.
 - Voice presets: **No vocals**, **Text blend**, **Soft female**, **Male voice** and **Choir** (3–5 voices), with vibrato, breath, choir-size and **Diction** controls. Diction is 60% by default and can be set from 0% (vowel-only guide) to 100% (strongest approximate consonants).
@@ -123,7 +144,7 @@ The app is plain ES modules and static files. Opening `index.html` directly also
 ## How it works
 
 1. **Prompt + preset + controls** become a seed and a set of arrangement options.
-2. **`composer.js`** plans sections (intro / A / B / A′ / outro, or one 8-bar section per medley genre), chooses chord progressions, writes full Smart Chord stabs, a motif-based melody, bass pattern, arpeggio and 16-step drums, derives the vocals/harmony phrase layers, applies the harmonic guard to strong beats and manual edits, and tags every note with its genre so playback can resolve the right timbre.
+2. **`composer.js`** plans sections from lyric tags (or the classic intro / A / B / A′ / outro, or one 8-bar section per legacy medley genre), blends presets, builds the piecewise tempo map, chooses chord progressions, writes full Smart Chord stabs, a motif-based melody, bass pattern, arpeggio and 16-step drums, derives the vocals/harmony phrase layers, applies the harmonic guard to strong beats and manual edits, and tags every note with its section genre and local seconds-per-beat so playback can resolve the right timbre and note length.
 3. **`phonemes.js`** splits syllables into approximate onsets, vowels and codas, and provides consonant articulation profiles.
 4. **`lyrics.js`** parses lyric lines and syllables, attaches vowel and consonant tokens, and builds a quantized rhythm for the guide melody.
 5. **`melody.js`** captures, validates, shares and re-fits a locked melody: it splits or merges notes for new syllables, redistributes lines, and reports overflow.
@@ -132,7 +153,7 @@ The app is plain ES modules and static files. Opening `index.html` directly also
 8. **`instruments.js` + `effects.js`** render the parts with subtractive synths, strummed Smart Chord stabs, phrase-level formant vocals and harmony, consonant bursts, noise drums, a vocal bus, reverb, delay and a compressor.
 9. **`flip.js` + `preview.js`** build one card per lyric line, map the playhead to syllables, and schedule short synth or reference auditions for Flip It.
 10. **`speech.js`** adds the optional spoken preview: it feature-detects the device voice, cleans line text, picks a language-matching voice and queues one utterance per line. It is separate from composition, playback and exports.
-11. **`engine.js`** schedules events with a 25 ms lookahead transport; **`render.js`** replays the same graph in an `OfflineAudioContext` for export.
+11. **`engine.js`** schedules events with a 25 ms lookahead transport over the piecewise tempo map; **`render.js`** replays the same graph in an `OfflineAudioContext` for export.
 12. **`export.js`** writes a 16-bit stereo WAV or a Type-1 MIDI file; **`mp3.js`** encodes the same offline mix to a 192 kbps stereo MP3 with a lazily loaded, vendored lamejs encoder.
 
 The same seed, prompt, preset, lyrics and variation always produce the same notes. The share link stores those values in the URL fragment; nothing is sent to a server.
@@ -152,7 +173,7 @@ The same seed, prompt, preset, lyrics and variation always produce the same note
 | Seek | timeline slider, `←` / `→` (hold `Shift` for 4 beats) |
 | Export | WAV / MP3 / MIDI buttons, `W` / `P` / `M` |
 | Composition mode | Instrumental / Lyrics melody toggle |
-| Medley | Medley toggle; tap cards to add/remove, reorder with ↑/↓, Clear medley |
+| Genre blend | Type several moods in the vibe field; remove detected chips to reweight. Quick vibes cards set a single genre. Legacy `medley=` links still play. |
 | Vocal guide | Voice preset (including Text blend), vibrato, breath, choir size and Diction; text blend follows lyrics automatically; **Hear words (spoken)** reads the text with the device voice (not exported) |
 | Smart Chord | Toggle beside the composition mode; full chords and harmony guard on by default |
 | Shortcuts | header button or footer link |

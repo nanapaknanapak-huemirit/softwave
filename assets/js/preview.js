@@ -109,14 +109,24 @@ export class LinePreview {
     );
     this.kit = kit;
     const voiceOn = arrangement.voice?.voice && arrangement.voice.voice !== "none";
+    const beatToSeconds = arrangement.beatToSeconds
+      ? (beat) => arrangement.beatToSeconds(beat)
+      : (beat) => beat * spb;
+    const startOffset = beatToSeconds(preview.startBeat);
     for (const event of preview.events) {
-      const playEvent =
-        event.part === "melody" && voiceOn
-          ? { ...event, velocity: event.velocity * 0.28 }
-          : event;
-      kit.play(playEvent, now + (event.beat - preview.startBeat) * spb, gain, this.registry);
+      const playEvent = {
+        ...event,
+        secondsPerBeat: arrangement.secondsPerBeatAt
+          ? arrangement.secondsPerBeatAt(event.beat)
+          : spb,
+        ...(event.part === "melody" && voiceOn ? { velocity: event.velocity * 0.28 } : {})
+      };
+      kit.play(playEvent, now + beatToSeconds(event.beat) - startOffset, gain, this.registry);
     }
-    const duration = Math.max(0.2, (preview.endBeat - preview.startBeat) * spb);
+    const duration = Math.max(
+      0.2,
+      beatToSeconds(preview.endBeat) - beatToSeconds(preview.startBeat)
+    );
     const end = now + duration + 0.15;
     gain.gain.setValueAtTime(0.9, end);
     gain.gain.linearRampToValueAtTime(0.0001, end + 0.15);

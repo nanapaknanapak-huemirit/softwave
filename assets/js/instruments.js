@@ -150,6 +150,11 @@ export class Kit {
     return vocalStyleFor(this.presetFor(event));
   }
 
+  spbFor(event) {
+    const value = Number(event?.secondsPerBeat);
+    return Number.isFinite(value) && value > 0 ? value : this.secondsPerBeat;
+  }
+
   play(event, time, destination, registry = []) {
     if (!destination) return;
     switch (event.part) {
@@ -177,7 +182,7 @@ export class Kit {
     const ctx = this.ctx;
     const params = this.presetFor(event).pad;
     const freq = midiToFreq(event.midi);
-    const hold = Math.max(0.15, event.dur * this.secondsPerBeat);
+    const hold = Math.max(0.15, event.dur * this.spbFor(event));
     const filter = ctx.createBiquadFilter();
     filter.type = "lowpass";
     filter.frequency.setValueAtTime(params.cutoff, time);
@@ -217,8 +222,8 @@ export class Kit {
     const ctx = this.ctx;
     const params = this.presetFor(event).pad;
     const freq = midiToFreq(event.midi);
-    const start = time + Math.max(0, Number(event.strum) || 0) * this.secondsPerBeat;
-    const hold = Math.max(0.14, event.dur * this.secondsPerBeat);
+    const start = time + Math.max(0, Number(event.strum) || 0) * this.spbFor(event);
+    const hold = Math.max(0.14, event.dur * this.spbFor(event));
     const detune = params.detune * 0.45;
 
     const filter = ctx.createBiquadFilter();
@@ -260,7 +265,7 @@ export class Kit {
     const ctx = this.ctx;
     const params = this.presetFor(event).bass;
     const freq = midiToFreq(event.midi);
-    const hold = Math.max(0.08, event.dur * this.secondsPerBeat);
+    const hold = Math.max(0.08, event.dur * this.spbFor(event));
 
     const filter = ctx.createBiquadFilter();
     filter.type = "lowpass";
@@ -299,7 +304,7 @@ export class Kit {
     const ctx = this.ctx;
     const params = this.presetFor(event).arp;
     const freq = midiToFreq(event.midi);
-    const hold = Math.max(0.06, event.dur * this.secondsPerBeat);
+    const hold = Math.max(0.06, event.dur * this.spbFor(event));
 
     const filter = ctx.createBiquadFilter();
     filter.type = "lowpass";
@@ -330,7 +335,7 @@ export class Kit {
     const ctx = this.ctx;
     const params = this.presetFor(event).lead;
     const freq = midiToFreq(event.midi);
-    const hold = Math.max(0.1, event.dur * this.secondsPerBeat);
+    const hold = Math.max(0.1, event.dur * this.spbFor(event));
 
     const filter = ctx.createBiquadFilter();
     filter.type = "lowpass";
@@ -378,7 +383,7 @@ export class Kit {
       this.vocalPhrase(phrase, event, time, destination, registry);
       return;
     }
-    const hold = Math.max(0.16, Number(event.dur) * this.secondsPerBeat);
+    const hold = Math.max(0.16, Number(event.dur) * this.spbFor(event));
     const vowel = event.vowel || "schwa";
     const isBlend = this.voice.voice === "blend";
     const plans = this.voicePlans();
@@ -409,13 +414,33 @@ export class Kit {
     const isBlend = this.voice.voice === "blend";
     const plans = this.voicePlans();
     for (let index = 0; index < plans.length; index += 1) {
-      this.renderPhraseLayer(notes, currentBeat, time, destination, registry, plans[index], index, isBlend);
+      this.renderPhraseLayer(
+        notes,
+        currentBeat,
+        time,
+        destination,
+        registry,
+        plans[index],
+        index,
+        isBlend,
+        this.spbFor(event)
+      );
     }
   }
 
-  renderPhraseLayer(notes, currentBeat, timeBase, destination, registry, plan, index, isBlend) {
+  renderPhraseLayer(
+    notes,
+    currentBeat,
+    timeBase,
+    destination,
+    registry,
+    plan,
+    index,
+    isBlend,
+    secondsPerBeat = this.secondsPerBeat
+  ) {
     const ctx = this.ctx;
-    const spb = this.secondsPerBeat;
+    const spb = secondsPerBeat || this.secondsPerBeat;
     const settings = this.voice;
     const first = notes[0];
     const last = notes[notes.length - 1];
@@ -731,7 +756,7 @@ export class Kit {
     const legato = Boolean(event.legato) && Number.isFinite(event.prevMidi);
     const style = this.styleFor(event);
     const slide = legato
-      ? clamp(0.05 + (Number(event.gapBeats) || 0) * this.secondsPerBeat, 0.03, 0.09) * style.glide
+      ? clamp(0.05 + (Number(event.gapBeats) || 0) * this.spbFor(event), 0.03, 0.09) * style.glide
       : 0;
     const frequency = midiToFreq(event.midi) * Math.pow(2, (plan.octaveShift || 0) / 12);
     const previousFrequency = legato

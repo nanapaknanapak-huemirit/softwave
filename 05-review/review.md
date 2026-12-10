@@ -4,8 +4,8 @@
 
 | Check | Result |
 | --- | --- |
-| `npm test` | pass (144 tests, including the Flip It card/preview, reference-bank, phoneme/articulation, Text blend, vocal style, harmony phrase, Smart Chord/harmony, melody lock/fitting, voice/formant, guide-duck, voice-mix activation, audible-mix repair, sing-my-words, expanded palette, medley, MP3 and spoken-preview helper suites) |
-| `npm run check` | pass (21 modules, 96 ids, 9 local references; includes JS syntax, reference-manifest and `.mp3` MIME checks) |
+| `npm test` | pass (161 tests, including structure tags, genre blend, per-section tempo, the Flip It card/preview, reference-bank, phoneme/articulation, Text blend, vocal style, harmony phrase, Smart Chord/harmony, melody lock/fitting, voice/formant, guide-duck, voice-mix activation, audible-mix repair, sing-my-words, expanded palette, medley, MP3 and spoken-preview helper suites) |
+| `npm run check` | pass (21 modules, 101 ids, 9 local references; includes JS syntax, reference-manifest and `.mp3` MIME checks) |
 | `npm run build` | pass |
 | Static server responds | pass (HTTP 200 for `/`, modules and `.mp3` with `audio/mpeg`) |
 | Icon generation | pass |
@@ -13,7 +13,10 @@
 | Headless layout screenshots | pass (1440, 768 and 390 px; instrumental and lyrics modes; grouped presets, mixer labels, no column gaps) |
 | Preset palette coverage | pass (35 presets, four categories, prompt aliases; every preset builds an arrangement) |
 | Song text unit coverage | pass (bracket labels, stanza counts, CRLF handling, opt-in vocals) |
-| Song text browser pass | pending (whole-song box, live hint, overflow warning and cap need a human/headless pass) |
+| Song structure unit coverage | pass (tag separator parsing (`\|` and `:`), section kinds, implicit first section, instrumental tags, per-line bars, per-kind defaults, 128-bar trim, half/double-time and absolute tempo, timing helpers, MIDI tempo changes) |
+| Genre blend unit coverage | pass (genre detection, weighted normalization, continuous-field averaging, discrete top-genre fields, deterministic seeded drums, single-genre equivalence, prompt/share round-trip) |
+| Song text browser pass | pending (prompt/quick-vibes layout, blend chips, structure strip, tagged playback/seek, per-section tempo badges and overflow warning need a human/headless pass) |
+| Structure/blend layout smoke | pass (headless Firefox: prompt-derived Lo-fi 60% / Dreamy 20% / Synthwave 20% chips render; a tagged song shows Intro·4, Verse·4, Chorus·4, Bridge·4·90 BPM and Outro·4 with “5 sections · about 20 bars”, and the hint now agrees on 5 sections) — playback, seek, WAV/MP3 and MIDI still need a listen |
 | Voice unit coverage | pass (normalisation, vowel groups, one vowel per syllable, formant tables, deterministic choir plans, vocals/harmony lanes, phrase grouping and MIDI tracks) |
 | Phoneme/articulation unit coverage | pass (digraphs, clusters, Dutch/English vowel spellings, onset/coda assignment, padding/merging, consonant profiles, Diction propagation and share round-trip) |
 | Headless vocal layout | historical pass (Firefox screenshot at 1440 px: lyrics + choir URL, vocal controls, timeline, vocals mixer strip and voice tag render; no audio check; predates the Harmony lane) |
@@ -55,6 +58,7 @@
 | Service-worker v25 | historical pass (audio-unlock + silent-mix repair; cache name and shell updated; no browser upgrade pass yet) |
 | Service-worker v26 | historical pass (Sing my words toggle; cache name and shell updated; no browser upgrade pass yet) |
 | Service-worker v27 | historical pass (Speak my words overlay; cache name and shell updated; no browser upgrade pass yet) |
+| Service-worker v28 | historical pass (structure tags, genre blend and per-section tempo; cache name and shell updated; no browser upgrade pass yet) |
 
 ## Human checks still required
 
@@ -74,12 +78,13 @@ These are **NOT TESTED** by automation and should be confirmed before calling th
 12. **Accessibility** — keyboard-only pass, focus visibility, dialog focus trap, timer/slider labels, mode-toggle labels.
 13. **Preset palette** — every one of the 35 chips selects, regenerates and shows the correct group, including the Production / Textures cards.
 14. **Lyrics mode** — toggle the mode, paste a whole song with blank-line sections, confirm the live line/syllable/section hint, phrase placement after the intro, overflow warning when lines do not fit, and a stable fingerprint for the same lyrics and seed.
+14a. **Structure tags** — paste a tagged song with `[Verse]`, `[Chorus: pop, synthwave]` and `[Bridge | cinematic, half-time @90]`; confirm the structure strip matches, no hidden intro/outro appears, tags are never sung, tag-only sections are instrumental, and the length select shows Auto.
 15. **Formant vocals** — from a fresh load confirm the default is **No vocals**; pick Soft female, Male and Choir and confirm the app switches to Lyrics melody; move vibrato, breath, choir size and **Diction** from 0% to 100%; confirm the Vocals and Harmony lanes appear, the melody guide is muted automatically and returns with **No vocals**, and the vocal/harmony blend is audible without clipping. Mute Harmony and confirm only the lead voice remains.
 16. **Originality notice** — confirm the lyrics note is visible and the network panel shows no external requests during generation, vocal playback or export (the vendored encoder and reference clips are local; only the local reference MP3 may appear when auditioned).
-17. **Song text edge cases** — paste bracket labels such as `[Verse]` and `[Chorus 2]`; confirm they are treated as structure and are not sung, and that long songs show the overflow warning.
+17. **Song text edge cases** — paste malformed or unknown tags such as `[Chorus 2]`, `[Verse: unknown]` and `[Bridge @500]`; confirm unknown names stay neutral, tempos clamp to 40–200, and long songs show the per-section overflow warning.
 18. **Character cap** — type or paste beyond 2000 characters and confirm the counter warns and the field stays capped.
-19. **Medley** — turn on Medley, add five genres, reorder them, confirm the anchor badge and section preview, that the length auto-extends to at least 48 bars, that each section changes timbre/groove, and that the share link restores the order.
-20. **Medley + vocals** — combine several genres with lyrics and a voice; confirm one vocal register, per-section articulation and no clipping.
+19. **Genre blend** — type several moods, confirm the blend chips appear with plausible weights, remove a chip, confirm the mix changes, pick a Quick vibes card and confirm it replaces the blend, and confirm the share link restores the weighted blend. Confirm legacy `medley=` links still play.
+20. **Blend + vocals + tempo** — combine several genres with tagged lyrics and a voice; confirm one vocal register, per-section articulation, the half-time bridge holds each note longer, seek/time display follow the tempo map, and WAV/MP3/MIDI durations and tempo changes agree.
 21. **Smart Chord** — toggle it off and on; confirm the Chords lane empties and refills, the mixer strip stays visible, strong melody beats stay chord tones, and an up/down melody edit moves rather than snapping back.
 22. **Text blend** — from a fresh load type lyrics and confirm Text blend is selected automatically and audible under the music with Melody still unmuted; choose No vocals and confirm the layer stops, then edit the words and confirm Text blend re-engages; choose Text blend manually and confirm it stays chosen.
 23. **Match words to melody** — shape a melody, lock it, then change the words; confirm the tune stays put, fewer syllables merge notes, extra syllables split notes, pitch edits survive, Reset clears edits, Unlock returns to generated melodies, and the share link restores the lock.

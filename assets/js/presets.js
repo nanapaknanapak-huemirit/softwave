@@ -1117,6 +1117,192 @@ export function parsePrompt(prompt) {
   return { presetId, tempoDelta, scale, matched: bestScore > 0 };
 }
 
+export function detectGenres(text, limit = 8) {
+  const source = String(text || "").toLowerCase();
+  const scores = {};
+  for (const [id, words] of Object.entries(KEYWORDS)) {
+    let score = 0;
+    for (const word of words) {
+      if (!matchesKeyword(source, word)) continue;
+      score += word.includes(" ") || word.includes("-") ? 2 : 1;
+    }
+    if (score > 0) scores[id] = score;
+  }
+  const ranked = Object.entries(scores).sort(
+    (a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)
+  );
+  if (!ranked.length) return [];
+  const top = ranked.slice(0, Math.max(1, Math.floor(limit) || 8));
+  const total = top.reduce((sum, entry) => sum + entry[1], 0);
+  return top.map(([id, score]) => ({
+    id,
+    weight: Math.round((score / total) * 1000) / 1000
+  }));
+}
+
+export function resolveGenreName(value) {
+  const text = String(value || "").trim().toLowerCase();
+  if (!text) return null;
+  if (Object.prototype.hasOwnProperty.call(PRESETS, text)) return text;
+  for (const preset of Object.values(PRESETS)) {
+    if (preset.name.toLowerCase() === text) return preset.id;
+  }
+  for (const [id, words] of Object.entries(KEYWORDS)) {
+    if (words.includes(text)) return id;
+  }
+  for (const [id, words] of Object.entries(KEYWORDS)) {
+    if (words.some((word) => word.length >= 3 && (text.includes(word) || word.includes(text)))) {
+      return id;
+    }
+  }
+  return null;
+}
+
+function clonePreset(preset) {
+  return JSON.parse(JSON.stringify(preset));
+}
+
+function blendValue(entries, read, fallback) {
+  let total = 0;
+  let sum = 0;
+  for (const entry of entries) {
+    const value = Number(read(entry.preset));
+    if (!Number.isFinite(value)) continue;
+    sum += value * entry.weight;
+    total += entry.weight;
+  }
+  return total > 0 ? sum / total : fallback;
+}
+
+const BLEND_NUMERIC_PATHS = [
+  ["swing"],
+  ["pad", "cutoff"],
+  ["pad", "attack"],
+  ["pad", "decay"],
+  ["pad", "sustain"],
+  ["pad", "release"],
+  ["pad", "level"],
+  ["pad", "detune"],
+  ["bass", "cutoff"],
+  ["bass", "attack"],
+  ["bass", "decay"],
+  ["bass", "sustain"],
+  ["bass", "release"],
+  ["bass", "level"],
+  ["bass", "gate"],
+  ["lead", "cutoff"],
+  ["lead", "attack"],
+  ["lead", "decay"],
+  ["lead", "sustain"],
+  ["lead", "release"],
+  ["lead", "level"],
+  ["arp", "cutoff"],
+  ["arp", "level"],
+  ["arp", "gate"],
+  ["arp", "minIntensity"],
+  ["melody", "density"],
+  ["melody", "rest"],
+  ["melody", "minIntensity"],
+  ["melody", "gate"],
+  ["reverb", "seconds"],
+  ["reverb", "decay"],
+  ["reverb", "mix"],
+  ["delay", "time"],
+  ["delay", "feedback"],
+  ["delay", "mix"],
+  ["drums", "minIntensity"],
+  ["width"]
+];
+
+function readPath(object, path) {
+  let cursor = object;
+  for (const key of path) {
+    if (!cursor || typeof cursor !== "object") return undefined;
+    cursor = cursor[key];
+  }
+  return cursor;
+}
+
+function writePath(object, path, value) {
+  let cursor = object;
+  for (let index = 0; index < path.length - 1; index += 1) {
+    const key = path[index];
+    if (!cursor[key] || typeof cursor[key] !== "object") return;
+    cursor = cursor[key];
+  }
+  cursor[path[path.length - 1]] = value;
+}
+
+export function blendPresets(entries, rng = null) {
+  const cleaned = (Array.isArray(entries) ? entries : [])
+    .map((entry) => ({
+      id: typeof entry === "string" ? entry : entry?.id,
+      weight: Math.max(0, Number(typeof entry === "string" ? 1 : entry?.weight) || 0)
+    }))
+    .filter((entry) => PRESETS[entry.id] && entry.weight > 0);
+  if (!cleaned.length) return null;
+  if (cleaned.length === 1) return getPreset(cleaned[0].id);
+
+  const sorted = cleaned
+    .slice()
+    .sort((a, b) => b.weight - a.weight || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const total = sorted.reduce((sum, entry) => sum + entry.weight, 0);
+  const weighted = sorted.map((entry) => ({
+    id: entry.id,
+    weight: entry.weight / total,
+    preset: getPreset(entry.id)
+  }));
+  const top = weighted[0].preset;
+  const blended = clonePreset(top);
+
+  for (const path of BLEND_NUMERIC_PATHS) {
+    const fallback = readPath(top, path);
+    const value = blendValue(weighted, (preset) => readPath(preset, path), fallback);
+    if (Number.isFinite(value)) writePath(blended, path, value);
+  }
+  blended.tempo = Math.round(
+    blendValue(weighted, (preset) => preset.tempo, top.tempo)
+  );
+
+  blended.levels = {};
+  const levelKeys = new Set();
+  for (const entry of weighted) {
+    for (const key of Object.keys(entry.preset.levels || {})) levelKeys.add(key);
+  }
+  for (const key of levelKeys) {
+    blended.levels[key] = blendValue(
+      weighted,
+      (preset) => preset.levels?.[key],
+      top.levels?.[key] ?? 0.5
+    );
+  }
+
+  if (rng && typeof rng.weighted === "function") {
+    const choices = weighted.map((entry) => ({
+      value: entry.preset.drums || {},
+      weight: entry.weight
+    }));
+    for (const type of Object.keys(top.drums || {})) {
+      let pattern = "";
+      for (let step = 0; step < 16; step += 1) {
+        const source = rng.weighted(choices) || top.drums;
+        pattern += source?.[type]?.[step] ?? ".";
+      }
+      blended.drums[type] = pattern;
+    }
+  }
+
+  blended.id = `blend:${weighted
+    .map((entry) => `${entry.id}:${entry.weight.toFixed(2)}`)
+    .join("+")}`;
+  blended.name = weighted.map((entry) => entry.preset.name).join(" + ");
+  blended.category = "blend";
+  blended.tagline = weighted.slice(0, 2).map((entry) => entry.preset.name).join(" × ");
+  blended.blurb = `A hybrid of ${weighted.map((entry) => entry.preset.name).join(", ")}.`;
+  blended.accent = top.accent;
+  return blended;
+}
+
 const STOP_WORDS = new Set([
   "a", "an", "the", "to", "for", "of", "and", "with", "some", "make", "me", "my",
   "please", "music", "song", "track", "beats", "beat", "loop", "instrumental"

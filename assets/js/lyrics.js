@@ -59,16 +59,154 @@ export function analyzeLine(line) {
   return { text, words, syllables, stress, vowels, syllableTokens, phonemes };
 }
 
+const SECTION_ALIASES = [
+  ["pre chorus", "Pre-Chorus"],
+  ["pre-chorus", "Pre-Chorus"],
+  ["prechorus", "Pre-Chorus"],
+  ["post chorus", "Post-Chorus"],
+  ["post-chorus", "Post-Chorus"],
+  ["postchorus", "Post-Chorus"],
+  ["intro", "Intro"],
+  ["outro", "Outro"],
+  ["verse", "Verse"],
+  ["chorus", "Chorus"],
+  ["hook", "Chorus"],
+  ["refrain", "Chorus"],
+  ["bridge", "Bridge"],
+  ["breakdown", "Breakdown"],
+  ["break", "Breakdown"],
+  ["drop", "Drop"],
+  ["instrumental", "Instrumental"],
+  ["interlude", "Instrumental"],
+  ["solo", "Instrumental"],
+  ["build", "Pre-Chorus"],
+  ["tag", "Outro"]
+];
+
+export function classifySectionName(name) {
+  const text = String(name ?? "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+  if (!text) return "Section";
+  for (const [alias, kind] of SECTION_ALIASES) {
+    const pattern = new RegExp(`(^| )${alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}( |$)`);
+    if (pattern.test(text)) return kind;
+  }
+  return "Section";
+}
+
+function clampTempo(value) {
+  return Math.min(200, Math.max(40, Math.round(value)));
+}
+
+function parseTempoToken(token) {
+  const text = String(token ?? "").trim();
+  let match = text.match(/^@\s*(\d{1,3})$/);
+  if (match) return { tempo: clampTempo(Number(match[1])) };
+  match = text.match(/^(\d{1,3})\s*bpm$/i);
+  if (match) return { tempo: clampTempo(Number(match[1])) };
+  if (/^half[\s-]?time$/i.test(text)) return { multiplier: 0.5 };
+  if (/^double[\s-]?time$/i.test(text)) return { multiplier: 2 };
+  return null;
+}
+
+const TEMPO_AT_SUFFIX = /(?:^|\s)@\s*(\d{1,3})\s*$/;
+const TEMPO_BPM_SUFFIX = /(?:^|\s)(\d{1,3})\s*bpm\s*$/i;
+const HALF_TIME_SUFFIX = /(?:^|\s)half[\s-]?time\s*$/i;
+const DOUBLE_TIME_SUFFIX = /(?:^|\s)double[\s-]?time\s*$/i;
+
+export function parseSectionTag(inner) {
+  const raw = String(inner ?? "").trim();
+  const separator = raw.search(/[|:]/);
+  let name = raw;
+  let rest = "";
+  if (separator >= 0) {
+    name = raw.slice(0, separator).trim();
+    rest = raw.slice(separator + 1).trim();
+  }
+
+  const styles = [];
+  let tempo = null;
+  let tempoMultiplier = 1;
+
+  for (const chunkRaw of rest.split(",")) {
+    let chunk = chunkRaw.trim();
+    if (!chunk) continue;
+    for (let guard = 0; guard < 4; guard += 1) {
+      let match = chunk.match(TEMPO_AT_SUFFIX) || chunk.match(TEMPO_BPM_SUFFIX);
+      if (match) {
+        tempo = clampTempo(Number(match[1]));
+        chunk = chunk.slice(0, match.index).trim();
+        continue;
+      }
+      if (HALF_TIME_SUFFIX.test(chunk)) {
+        tempoMultiplier = 0.5;
+        chunk = chunk.replace(HALF_TIME_SUFFIX, "").trim();
+        continue;
+      }
+      if (DOUBLE_TIME_SUFFIX.test(chunk)) {
+        tempoMultiplier = 2;
+        chunk = chunk.replace(DOUBLE_TIME_SUFFIX, "").trim();
+        continue;
+      }
+      break;
+    }
+    if (chunk) styles.push(chunk);
+  }
+
+  return {
+    name: name || "Section",
+    kind: classifySectionName(name),
+    styles,
+    tempo,
+    tempoMultiplier,
+    raw
+  };
+}
+
 export function analyzeLyrics(input) {
   const rawLines = String(input ?? "").replace(/\r\n?/g, "\n").split("\n");
   const lines = [];
+  const sections = [];
   let stanza = 0;
   let pendingBreak = false;
+  let current = null;
+  let hasStructure = false;
+
+  const implicitSection = () => {
+    if (current) return current;
+    current = {
+      name: "Verse",
+      kind: "Verse",
+      styles: [],
+      tempo: null,
+      tempoMultiplier: 1,
+      tag: null,
+      lines: []
+    };
+    sections.push(current);
+    return current;
+  };
 
   for (const raw of rawLines) {
     const text = raw.trim();
-    if (/^\[[^\]]+\]$/.test(text)) {
+    if (/^\[[^\]]*\]$/.test(text)) {
+      const inner = text.slice(1, -1).trim();
+      if (!inner) continue;
+      hasStructure = true;
       if (lines.length) pendingBreak = true;
+      const tag = parseSectionTag(inner);
+      current = {
+        name: tag.name,
+        kind: tag.kind,
+        styles: tag.styles.slice(),
+        tempo: tag.tempo,
+        tempoMultiplier: tag.tempoMultiplier,
+        tag: tag.raw,
+        lines: []
+      };
+      sections.push(current);
       continue;
     }
     if (!text) {
@@ -80,15 +218,35 @@ export function analyzeLyrics(input) {
       pendingBreak = false;
     }
     const line = analyzeLine(text);
-    lines.push({ ...line, index: lines.length, stanza });
+    const section = implicitSection();
+    const entry = {
+      ...line,
+      index: lines.length,
+      stanza,
+      sectionIndex: sections.indexOf(section),
+      sectionName: section.name,
+      sectionKind: section.kind,
+      sectionStyles: section.styles.slice(),
+      sectionTempo: section.tempo,
+      sectionTempoMultiplier: section.tempoMultiplier
+    };
+    lines.push(entry);
+    section.lines.push(entry);
   }
 
   return {
     lines,
     lineCount: lines.length,
     syllableCount: lines.reduce((sum, line) => sum + line.syllables, 0),
-    stanzaCount: lines.length ? stanza + 1 : 0
+    stanzaCount: lines.length ? stanza + 1 : 0,
+    sections,
+    sectionCount: sections.length,
+    hasStructure
   };
+}
+
+export function parseSongText(input) {
+  return analyzeLyrics(input);
 }
 
 export function planLyricPhrases(lines, availableBars) {

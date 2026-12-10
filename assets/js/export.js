@@ -100,14 +100,45 @@ function trackChunk(bytes) {
 export function encodeMidi(arrangement) {
   const ppq = 480;
   const tracks = [];
-  const tempo = Math.round(60000000 / arrangement.tempo);
+  const fallbackTempo = Math.round(60000000 / (arrangement.tempo || 120));
 
-  tracks.push([
-    0x00, ...metaText("Softwave"),
-    0x00, 0xff, 0x51, 0x03,
-    (tempo >>> 16) & 0xff, (tempo >>> 8) & 0xff, tempo & 0xff,
-    0x00, 0xff, 0x2f, 0x00
-  ]);
+  const tempoEvents = [];
+  let lastMicros = null;
+  let fallbackBeat = 0;
+  const sections =
+    Array.isArray(arrangement.sections) && arrangement.sections.length
+      ? arrangement.sections
+      : [{ startBeat: 0, bars: arrangement.bars || 1, tempo: arrangement.tempo || 120 }];
+  for (const section of sections) {
+    const sectionTempo = Number(section.tempo) || arrangement.tempo || 120;
+    const micros = Math.round(60000000 / sectionTempo);
+    const sectionBeat = Number.isFinite(section.startBeat) ? section.startBeat : fallbackBeat;
+    fallbackBeat = sectionBeat + (Number(section.bars) || 0) * 4;
+    if (micros === lastMicros) continue;
+    tempoEvents.push({ tick: Math.max(0, Math.round(sectionBeat * ppq)), micros });
+    lastMicros = micros;
+  }
+  if (!tempoEvents.length || tempoEvents[0].tick !== 0) {
+    tempoEvents.unshift({ tick: 0, micros: fallbackTempo });
+  }
+
+  const conductor = [0x00, ...metaText("Softwave")];
+  let lastTempoTick = 0;
+  for (const event of tempoEvents) {
+    const delta = Math.max(0, event.tick - lastTempoTick);
+    conductor.push(
+      ...variableLength(delta),
+      0xff,
+      0x51,
+      0x03,
+      (event.micros >>> 16) & 0xff,
+      (event.micros >>> 8) & 0xff,
+      event.micros & 0xff
+    );
+    lastTempoTick = event.tick;
+  }
+  conductor.push(0x00, 0xff, 0x2f, 0x00);
+  tracks.push(conductor);
 
   const definitions = [
     { part: "pad", channel: 0, program: 88, name: "Pad" }

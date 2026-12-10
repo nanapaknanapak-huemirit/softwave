@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Softwave Song Garden — write a little song and sing it</title>
-  <meta name="description" content="Softwave Song Garden turns a few words into an original song — or a multi-genre medley — with phrase-level formant vocals and diatonic harmony, composed, played and exported as WAV, MP3 or MIDI entirely in your browser.">
+  <meta name="description" content="Softwave Song Garden turns a few words into an original song with a weighted genre blend, Suno-style [section] tags and per-section tempo, phrase-level formant vocals and diatonic harmony, composed, played and exported as WAV, MP3 or MIDI entirely in your browser.">
   <meta name="theme-color" content="#fff7fb">
   <meta name="color-scheme" content="light dark">
   <meta property="og:title" content="Softwave Song Garden — a little song from a few words">
-  <meta property="og:description" content="Pick a vibe, write your words, shape the melody and sing it with local formant voices. Export WAV, MP3 or MIDI; everything happens in your browser.">
+  <meta property="og:description" content="Describe a vibe and blend genres, tag the song structure, shape the melody and sing it with local formant voices. Export WAV, MP3 or MIDI; everything happens in your browser.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="assets/icons/og.png">
   <meta name="twitter:card" content="summary_large_image">
@@ -25,7 +25,7 @@
       "name": "Softwave Song Garden",
       "applicationCategory": "MultimediaApplication",
       "operatingSystem": "Any modern browser",
-      "description": "A local, private, browser-based song maker: pick a vibe or combine genres into a medley, write lyrics, shape the melody, sing with formant voices and export WAV, MP3 or MIDI.",
+      "description": "A local, private, browser-based song maker: describe a vibe and blend genres, write [section]-tagged lyrics, shape the melody, sing with formant voices and export WAV, MP3 or MIDI.",
       "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
     }
   </script>
@@ -122,38 +122,25 @@
             <span class="chip chip-quiet" id="variation-output">Variation 0</span>
           </header>
 
-          <div class="field-block">
-            <div class="field-row">
-              <span class="field-label">Pick a vibe <span class="field-hint">tap a card</span></span>
-              <button
-                class="medley-toggle"
-                type="button"
-                id="medley-toggle"
-                aria-pressed="false"
-                title="Combine several genres into one song"
-              >
-                <span class="medley-toggle-dot" aria-hidden="true"></span>
-                Medley
-              </button>
-            </div>
-            <div class="preset-groups" id="preset-list" aria-label="Choose a preset"></div>
-            <div class="medley-panel" id="medley-panel" hidden>
-              <div class="medley-head">
-                <span class="field-label">Your medley <span class="field-hint">first is the anchor</span></span>
-                <button class="button button-quiet button-small" type="button" id="medley-clear">
-                  Clear medley
-                </button>
-              </div>
-              <div class="medley-tray" id="medley-tray" aria-label="Medley order"></div>
-              <p class="medley-preview" id="medley-preview"></p>
-              <p class="medley-note" id="medley-note" aria-live="polite"></p>
-            </div>
-          </div>
-
           <label class="field" for="prompt-input">
-            <span class="field-label">Describe it in a few words <span class="field-hint">optional</span></span>
-            <textarea id="prompt-input" rows="2" maxlength="280" placeholder="rainy late-night study, soft piano, brushed drums" spellcheck="false"></textarea>
+            <span class="field-label">Describe it in a few words <span class="field-hint">mix genres freely</span></span>
+            <textarea id="prompt-input" rows="3" maxlength="280" placeholder="dusty lo-fi drums with dreamy synthwave pads, half-time chorus" spellcheck="false"></textarea>
           </label>
+          <div class="blend-chips" id="blend-chips" aria-label="Detected genre blend" hidden></div>
+
+          <details class="vibe-more">
+            <summary>Quick vibes <span class="field-hint">35 single-genre cards</span></summary>
+            <div class="preset-groups" id="preset-list" aria-label="Choose a preset"></div>
+          </details>
+
+          <div hidden aria-hidden="true">
+            <button type="button" id="medley-toggle"></button>
+            <div id="medley-panel" hidden></div>
+            <div id="medley-tray"></div>
+            <button type="button" id="medley-clear"></button>
+            <p id="medley-preview"></p>
+            <p id="medley-note"></p>
+          </div>
 
           <div class="prompt-actions">
             <button class="button button-solid button-large" type="button" id="generate-btn">
@@ -258,10 +245,11 @@
           </div>
 
           <label class="field field-song-text" for="lyrics-input" id="lyrics-field">
-            <span class="field-label">Song text <span class="field-hint">one line per lyric line · blank line between sections</span></span>
-            <textarea id="lyrics-input" rows="12" maxlength="2000" placeholder="[Verse]&#10;Write the first line here&#10;Then another line&#10;&#10;[Chorus]&#10;This becomes the next section" spellcheck="false" aria-describedby="lyrics-hint"></textarea>
+            <span class="field-label">Song text <span class="field-hint">[tags] set structure · add a style or tempo</span></span>
+            <textarea id="lyrics-input" rows="12" maxlength="2000" spellcheck="false" aria-describedby="lyrics-hint" placeholder="[Intro]&#10;&#10;[Verse | lo-fi]&#10;Write the first line here&#10;Then another line&#10;&#10;[Chorus: pop, synthwave]&#10;This becomes the next section&#10;&#10;[Bridge | cinematic, half-time @90]&#10;A slower turn"></textarea>
           </label>
           <p class="lyrics-hint" id="lyrics-hint" aria-live="polite">0 lines · 0 syllables · 0 sections</p>
+          <div class="structure-strip" id="structure-strip" aria-live="polite" hidden></div>
           <p class="lyrics-note" id="lyrics-note" hidden>Formant vocals approximate the consonants and vowels of each syllable on-device. Diction is approximate; the composition uses no samples, voice cloning or network calls. Flip It reference clips are optional static previews and are never part of the song.</p>
 
           <div class="step-nav">

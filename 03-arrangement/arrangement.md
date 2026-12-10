@@ -2,12 +2,19 @@
 
 ## Sections
 
-Length is normalised to multiples of four bars between 8 and 128.
+Two planners share the same lane rules:
 
-- **8 bars**: two halves (A, B).
-- **12–15 bars**: short intro and outro with one middle block.
-- **16+ bars**: 4-bar intro, 4-bar outro and 4- or 8-bar middle blocks named A, B, A2, B2, A3, B3.
-- Intensity rises from Intro → A → B, varies through the middle and drops for the Outro. Each section gets a small deterministic jitter.
+- **Tagged songs** use the bracket tags in the song text. Each tag is a section; its words decide the bars (`clamp(roundUpTo4(N × 2), 4, 16)`), and a tag with no words uses a per-kind default (intro/outro/pre-chorus/bridge/breakdown 4; verse/chorus/drop/instrumental 8). The total is capped at 128 bars; crowded songs fall back to one bar per line. Lines before the first tag form an implicit first section. Tags are authoritative, so no hidden intro/outro is added.
+- **Untagged songs** normalise the requested length to multiples of four bars between 8 and 128: 8 bars become two halves (A, B); 12–15 bars get a short intro/outro and one middle block; 16+ bars get a 4-bar intro, 4-bar outro and 4- or 8-bar middle blocks named A, B, A2, B2, A3, B3.
+- Intensity rises from Intro → Verse → Chorus, varies through the middle and drops for the Outro. Each section gets a small deterministic jitter.
+
+## Tempo map
+
+Every section has its own tempo. A tag may set an absolute tempo (`@128`/`128bpm`) or scale the anchor with `half-time`/`double-time`; otherwise the section uses the anchor tempo. `applySectionTiming()` stores each section's `startBeat`, `startSecond` and `secondsPerBeat`, and the arrangement exposes `beatToSeconds()`, `secondsToBeat()` and `secondsPerBeatAt()` for the transport, offline render, previews and UI. `duration` is the sum of the section durations, not `totalBeats × anchor secondsPerBeat`.
+
+## Genre blend
+
+A global blend is built from the prompt's detected genres (or the user's chip weights). It averages continuous fields (tempo, swing, envelopes, filters, levels, reverb/delay, melody density), takes discrete fields (waveforms, chord size, progression, bass pattern, scale) from the top-weighted genre, and builds a seeded hybrid drum grid by choosing each step from a weighted genre. Per-section tag styles replace the global blend for that section. Legacy `medley=` links map to the ordered section planner below.
 
 ## Lanes
 
@@ -23,7 +30,7 @@ Length is normalised to multiples of four bars between 8 and 128.
 
 Pad chords are one per bar. The Chords lane plays a full chord per bar with off-beat strums at higher intensity, acting as the harmonic reference for Smart Chord. Bass and arp are 16-step patterns. Melody phrases are two bars. Drums are per-bar patterns plus fills.
 
-In lyrics mode the Melody lane carries the vocal guide. Each lyric line is placed in a phrase after the Intro and before the Outro, two bars by default or one bar when the arrangement is crowded. The guide uses one note per syllable and is monophonic. When a voice is enabled, the same notes are copied into a separate Vocals lane and a diatonic Harmony lane; the synth guide and each formant layer can be mixed or muted independently. The Diction setting adds approximate onset/coda consonant bursts and formant transitions without changing the note data. With **No vocals**, the Vocals and Harmony lanes remain visible but empty.
+In lyrics mode the Melody lane carries the vocal guide. Untagged lyrics are placed in phrases after the Intro and before the Outro, two bars by default or one bar when the arrangement is crowded. Tagged lyrics are placed inside their own section, so a chorus starts where the `[Chorus]` tag says it does; overflowing lines are reported per section. The guide uses one note per syllable and is monophonic. When a voice is enabled, the same notes are copied into a separate Vocals lane and a diatonic Harmony lane; the synth guide and each formant layer can be mixed or muted independently. The Diction setting adds approximate onset/coda consonant bursts and formant transitions without changing the note data. With **No vocals**, the Vocals and Harmony lanes remain visible but empty.
 
 While a lead voice sings non-empty lyrics, the Melody strip is muted automatically so the vocal is not masked by an identical guide line. **Text blend** is exempt: it stays under the music and leaves the melody guide audible. The mute is tracked with `guideAutoMuted`, restored when the voice is set to **No vocals**, when the mode returns to Instrumental, or when the lyrics are cleared, and released if the user touches the Melody mute or solo controls (the next voice or mode change may duck again). The vocal synth also has a makeup gain so the solo voice lands near the melody level instead of sitting about 10 dB under it.
 
@@ -41,4 +48,4 @@ Six strips normally: Pad, Chords, Bass, Arp, Melody, Drums. Lyrics mode adds Voc
 
 ## Export lengths
 
-WAV duration = `bars × 4 × 60 / tempo` plus a 3-second tail for reverb and release. MP3 encodes the same rendered buffer at 192 kbps stereo (44.1 kHz), including the vocals and harmony layers when a voice is enabled, with the encoder loaded only for that export. MIDI uses 480 PPQ, a tempo meta event, six tracks in instrumental mode (pad, chords, bass, arp, melody, drums), a seventh Vocals track on channel 4/program 53 and an eighth Harmony track on channel 6/program 53 when lyrics and a voice are enabled. Smart Chord off omits the Chords track. Drums stay on channel 10 and the melody guide keeps its "Vocal Melody" name in lyrics mode.
+WAV duration = the sum of each section's `bars × 4 × 60 / tempo` plus a 3-second tail for reverb and release. MP3 encodes the same rendered buffer at 192 kbps stereo (44.1 kHz), including the vocals and harmony layers when a voice is enabled, with the encoder loaded only for that export. MIDI uses 480 PPQ, a tempo meta event at every tempo change, six tracks in instrumental mode (pad, chords, bass, arp, melody, drums), a seventh Vocals track on channel 4/program 53 and an eighth Harmony track on channel 6/program 53 when lyrics and a voice are enabled. Smart Chord off omits the Chords track. Drums stay on channel 10 and the melody guide keeps its "Vocal Melody" name in lyrics mode.

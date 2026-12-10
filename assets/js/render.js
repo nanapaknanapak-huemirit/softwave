@@ -8,7 +8,8 @@ export async function renderArrangement(arrangement, options = {}) {
 
   const sampleRate = options.sampleRate || 44100;
   const tail = options.tail ?? 3;
-  const duration = arrangement.totalBeats * arrangement.secondsPerBeat + tail;
+  const songDuration = arrangement.duration ?? arrangement.totalBeats * arrangement.secondsPerBeat;
+  const duration = songDuration + tail;
   const ctx = new Offline(2, Math.ceil(duration * sampleRate), sampleRate);
   const mix = buildMix(ctx, arrangement.preset);
   applyMix(arrangement.mix, mix.parts, { immediate: true });
@@ -23,8 +24,11 @@ export async function renderArrangement(arrangement, options = {}) {
   const registry = [];
   const start = 0.05;
 
+  const beatToSeconds = arrangement.beatToSeconds
+    ? (beat) => arrangement.beatToSeconds(beat)
+    : (beat) => beat * arrangement.secondsPerBeat;
   for (const event of flatten(arrangement)) {
-    const time = start + event.beat * arrangement.secondsPerBeat;
+    const time = start + beatToSeconds(event.beat);
     kit.play(event, time, mix.parts[event.part], registry);
   }
 

@@ -4,9 +4,9 @@
   "type": "web-app",
   "status": "beta",
   "created_at": "2026-11-22T11:27:00+00:00",
-  "updated_at": "2026-12-09T13:00:00+00:00",
+  "updated_at": "2026-12-10T00:00:00+00:00",
   "homepage": "https://nanapaknanapak-huemirit.github.io/softwave/",
-  "summary": "A playful, local five-step song maker: pick a vibe from 35 presets or build a multi-genre medley, write the whole song in one text box, shape the melody note by note, lock that melody so new words fit the same tune, flip through lyric cards with synth auditions and labeled neural reference clips, optionally add a quiet Text blend or lead formant voices with approximate consonants, keep strong beats in harmony with Smart Chord, and export WAV, MP3 or MIDI.",
+  "summary": "A playful, local five-step song maker: describe a vibe and mix genres with a weighted blend, write the whole song with Suno-style [section] tags that set structure, styles and per-section tempo, shape the melody note by note, lock that melody so new words fit the same tune, flip through lyric cards with synth auditions and labeled neural reference clips, optionally add a quiet Text blend or lead formant voices with approximate consonants, keep strong beats in harmony with Smart Chord, and export WAV, MP3 or MIDI.",
   "runtime": "browser",
   "dependencies": "none at runtime; optional vendored lamejs (LGPL-3.0) loaded only for MP3 export; edge-tts is used only by `npm run samples` to rebuild the static Flip It reference bank",
   "entry": "index.html",
@@ -31,5 +31,5 @@
     "MIDI Type-1"
   ],
   "privacy": "All composition, playback and rendering happen on the device. No network calls, accounts or API keys. The Flip It reference clips are static local files; Edge TTS is only used at build time to rebuild them.",
-  "version": "0.16.9"
+  "version": "0.17.0"
 }

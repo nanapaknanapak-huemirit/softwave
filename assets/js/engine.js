@@ -163,8 +163,11 @@ export class Transport {
 
   tick() {
     if (!this.playing || !this.ctx || !this.arrangement) return;
-    const spb = this.arrangement.secondsPerBeat;
-    const loopBeats = this.arrangement.totalBeats;
+    const arrangement = this.arrangement;
+    const beatToSeconds = arrangement.beatToSeconds;
+    const loopBeats = arrangement.totalBeats;
+    const duration = arrangement.duration;
+    const startOffset = beatToSeconds(this.startBeat);
     const now = this.ctx.currentTime;
     const horizon = now + this.lookahead;
     let guard = 0;
@@ -172,8 +175,7 @@ export class Transport {
     while (guard < 20000) {
       guard += 1;
       if (this.nextIndex >= this.events.length) {
-        const iterationEnd =
-          this.startTime + (this.iteration * loopBeats + loopBeats - this.startBeat) * spb;
+        const iterationEnd = this.startTime + this.iteration * duration + duration - startOffset;
         if (this.loop) {
           if (iterationEnd > horizon) break;
           this.iteration += 1;
@@ -189,8 +191,9 @@ export class Transport {
       }
 
       const event = this.events[this.nextIndex];
-      const absoluteBeat = this.iteration * loopBeats + event.beat;
-      const time = this.startTime + (absoluteBeat - this.startBeat) * spb;
+      const absoluteSeconds =
+        this.iteration * duration + beatToSeconds(event.beat) - startOffset;
+      const time = this.startTime + absoluteSeconds;
       if (time > horizon) break;
 
       if (time >= now - 0.03) {
@@ -207,13 +210,18 @@ export class Transport {
 
   currentBeat() {
     if (!this.playing || !this.ctx || !this.arrangement) return this.pausedBeat;
-    const spb = this.arrangement.secondsPerBeat;
-    const loopBeats = this.arrangement.totalBeats;
+    const arrangement = this.arrangement;
+    const beatToSeconds = arrangement.beatToSeconds;
+    const secondsToBeat = arrangement.secondsToBeat;
+    const duration = arrangement.duration;
+    const loopBeats = arrangement.totalBeats;
     const elapsed = this.ctx.currentTime - this.startTime;
     if (elapsed <= 0) return this.startBeat;
-    let beat = this.startBeat + elapsed / spb;
-    if (this.loop) beat = ((beat % loopBeats) + loopBeats) % loopBeats;
-    return clamp(beat, 0, loopBeats);
+    let seconds = beatToSeconds(this.startBeat) + elapsed;
+    if (this.loop) {
+      seconds = ((seconds % duration) + duration) % duration;
+    }
+    return clamp(secondsToBeat(seconds), 0, loopBeats);
   }
 
   position() {
@@ -221,7 +229,9 @@ export class Transport {
     const beat = this.currentBeat();
     return {
       beat,
-      seconds: beat * this.arrangement.secondsPerBeat,
+      seconds: this.arrangement.beatToSeconds
+        ? this.arrangement.beatToSeconds(beat)
+        : beat * this.arrangement.secondsPerBeat,
       totalSeconds: this.arrangement.duration,
       playing: this.playing
     };

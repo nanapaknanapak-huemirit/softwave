@@ -78,24 +78,22 @@ Scale, key, tempo and length can override the preset. `auto` keeps the preset's 
 - Chord tones anchor strong beats; weak beats are freer.
 - Rests and note density are controlled by the preset's `melody` settings.
 
-## Multi-genre medley
+## Genre blend, structure tags and tempo
 
-- Medley mode is an ordered section medley, not a simultaneous blend. Up to 15 genres are normalized, deduped and kept in the chosen order; the first genre is the anchor.
-- `planMedleySections()` gives the anchor a 4-bar intro and outro and every genre an 8-bar middle section. The song auto-extends to `8 + 8 × genreCount` bars, capped at 128, and cycles the genre order when the requested length needs extra sections.
-- One global harmonic spine holds the song together: key, scale, tempo and chord progression come from the anchor and do not reset at section boundaries.
-- Each section reads its own preset for pad octave and chord size, bass octave/gate/pattern, arp octave/order/gate, drum pattern, swing and melody density/rest/gate. Intro and outro use the anchor.
-- Melody is composed globally. A two-bar motif is generated in the opening middle section and carried across every later section; strong beats snap to the section's place in the shared progression and the final melody note resolves to the tonic.
-- Every composed note carries a `genreId`. `Kit.presetFor(event)` resolves pad, bass, arp and lead parameters from the arrangement's `presets` map, so a section sounds like its genre while effects stay anchor-global in v1.
-- The default mix averages the selected genres' lane levels. Share links encode `medley=id1,id2,...` and keep `preset` as the anchor for legacy links.
-- Lyrics mode uses the same section plan, per-section melody gate and one global vocal register; vocals remain opt-in.
+- The prompt detects every matching genre and produces weighted entries. `blendPresets()` averages continuous fields (tempo, swing, ADSR/cutoff/level/detune, melody density/rest, reverb/delay, lane levels), takes discrete fields (waveforms, chord size, scale, progression, bass pattern, octaves, arp order) from the top-weighted genre, and chooses each 16-step drum cell from a weighted genre with the seeded RNG. The blend id encodes the weights, so the same blend is stable across renders and share links.
+- Brackets in the song text define sections. `[Chorus: pop, synthwave]` and `[Verse | lo-fi @90]` both parse; `half-time`/`double-time` scale the anchor. Tags are authoritative, lines before the first tag form an implicit section, and tags without words become instrumental sections.
+- Bars per section come from the line count, with per-kind defaults and a 128-bar cap. Per-section styles override the global blend; key, scale and progression stay shared.
+- Tempo is per section. `applySectionTiming()` stores start beats/seconds and each section's seconds-per-beat; the transport, preview, offline render and MIDI all resolve time through `beatToSeconds()`/`secondsToBeat()`. Each flattened event carries its local `secondsPerBeat` so note holds, strums and vocal glides use the right duration, and `encodeMidi()` writes a tempo meta event at every change.
+- Every composed note carries a `genreId`. `Kit.presetFor(event)` resolves pad, bass, arp and lead parameters from the arrangement's `presets` map, so a section sounds like its genre or local blend.
+- Legacy `medley=` links still use `planMedleySections()`: up to 15 genres, the first as anchor, 8-bar sections and a shared harmonic spine. The medley tray is retired; the blend chips replace it.
 
 ## Lyrics melody guide
 
 - Lyrics mode writes an original guide melody. The melody lane stays the guide so playback, mixing, WAV and MIDI keep working even with vocals disabled.
 - When a voice is enabled, the guide notes are copied into separate vocals and harmony lanes so each layer can be balanced, muted or exported independently. With **Text blend**, the copied notes keep the melody guide audible instead of ducking it.
 - `lyrics.js` splits the text into non-empty lines and estimates syllables with a vowel-group heuristic. Hyphenated words are summed; the UI shows the live line and syllable count.
-- Each lyric line gets a two-bar phrase. When the arrangement has too many lines for two bars each, the planner falls back to one bar per line and reports the extra lines that do not fit.
-- Phrases start after the intro and finish before the outro, so the guide sits inside the arrangement.
+- Untagged lyrics place each line in a two-bar phrase after the intro and before the outro. Too many lines fall back to one bar per line and report the overflow.
+- Tagged lyrics place each section's lines inside that section's bars, so the chorus starts exactly where the tag says. Per-section overflow is reported.
 - One note is placed per syllable on a quantized grid. Word-initial syllables and strong beats are more likely to land on chord tones; weak syllables move diatonically.
 - **Match words to melody** captures the current melody as a lock in `melody.js`. Each locked note stores beat, duration, MIDI pitch and source line. On later lyric edits the notes are re-fitted: extra syllables split long notes, fewer syllables merge adjacent notes, and a changed line count redistributes the captured notes proportionally by syllable weight. The 16th-note grid is the floor, so overflow is reported instead of creating unplayable durations.
 - A lock keeps absolute pitches. Changing key, scale, preset, medley or length clears it automatically with a toast; tempo, voice, diction and mix changes keep it. Locks persist in `localStorage` and as a compact `fit` share parameter, while pitch edits stay in `mel`.

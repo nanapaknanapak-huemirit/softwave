@@ -6,7 +6,7 @@ import { buildLineSchedule, lyricSummary } from "./lyrics.js";
 import { melodyLockContext, melodyLockFromNotes, melodyLockMatches } from "./melody.js";
 import { encodeMp3, mp3Blob } from "./mp3.js";
 import { LinePreview } from "./preview.js";
-import { PRESETS, PRESET_ORDER } from "./presets.js";
+import { PRESETS, PRESET_ORDER, detectGenres } from "./presets.js";
 import { renderArrangement } from "./render.js";
 import { Speaker, lineTexts, speechSupported } from "./speech.js";
 import { SCALE_LABELS, SCALE_IDS } from "./theory.js";
@@ -22,6 +22,7 @@ import {
   isAudibleMix,
   isSingingWords,
   loadSettings,
+  normalizeBlend,
   normalizeMix,
   normalizeSettings,
   requiredMedleyBars,
@@ -46,6 +47,8 @@ const BARS_OPTIONS = [8, 16, 24, 32, 48, 64, 96, 128];
 
 const els = {
   prompt: $("#prompt-input"),
+  blendChips: $("#blend-chips"),
+  structureStrip: $("#structure-strip"),
   modeToggle: $("#mode-toggle"),
   lyrics: $("#lyrics-input"),
   lyricsHint: $("#lyrics-hint"),
@@ -153,6 +156,7 @@ let lyricsTimer = 0;
 let voiceTimer = 0;
 let mixerPartsKey = "";
 let guideOverride = false;
+let blendManual = false;
 let currentStep = "vibe";
 let selectedMelodyIndex = 0;
 let flipCardsData = [];
@@ -494,13 +498,123 @@ function medleyActive() {
   return Array.isArray(settings.medley) && settings.medley.length > 0;
 }
 
+function updateBlendChips() {
+  const container = els.blendChips;
+  if (!container) return;
+  container.textContent = "";
+  const entries = Array.isArray(settings.blend) ? settings.blend : [];
+  if (!entries.length) {
+    container.hidden = true;
+    return;
+  }
+  container.hidden = false;
+  for (const entry of entries) {
+    const preset = PRESETS[entry.id];
+    if (!preset) continue;
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "blend-chip";
+    chip.dataset.preset = entry.id;
+    chip.style.setProperty("--preset-accent", preset.accent || "#7a5cc4");
+    chip.textContent = `${preset.name} ${Math.round(entry.weight * 100)}%`;
+    chip.title = "Remove from the blend";
+    chip.addEventListener("click", () => {
+      blendManual = true;
+      settings = normalizeSettings({
+        ...settings,
+        blend: settings.blend.filter((item) => item.id !== entry.id)
+      });
+      syncControls();
+      saveSettings(settings);
+      generate({ autoplay: transport.playing });
+    });
+    container.append(chip);
+  }
+}
+
+function sectionBarsPreview(section) {
+  const lines = section.lines?.length || 0;
+  if (lines > 0) return Math.min(16, Math.max(4, Math.ceil((lines * 2) / 4) * 4));
+  const kind = section.kind || "Section";
+  if (["Intro", "Outro", "Pre-Chorus", "Bridge", "Breakdown"].includes(kind)) return 4;
+  return 8;
+}
+
+function syncBarsControl() {
+  if (!els.bars) return;
+  let auto = els.bars.querySelector('option[data-auto]');
+  const text = els.lyrics ? els.lyrics.value : settings.lyrics;
+  const structured = Boolean(arrangement?.structure) || lyricSummary(text).hasStructure;
+  if (structured) {
+    if (!auto) {
+      auto = document.createElement("option");
+      auto.dataset.auto = "1";
+      auto.value = "__auto";
+      els.bars.append(auto);
+    }
+    auto.textContent = arrangement?.structure
+      ? `Auto · ${arrangement.bars} bars`
+      : "Auto (from tags)";
+    els.bars.value = "__auto";
+    els.bars.disabled = true;
+  } else {
+    if (auto) auto.remove();
+    els.bars.disabled = false;
+    const value = String(settings.bars);
+    if (![...els.bars.options].some((option) => option.value === value)) {
+      for (const extra of els.bars.querySelectorAll("option[data-dynamic]")) extra.remove();
+      const extra = document.createElement("option");
+      extra.dataset.dynamic = "1";
+      extra.value = value;
+      extra.textContent = `${value} bars`;
+      els.bars.append(extra);
+    }
+    els.bars.value = value;
+  }
+}
+
+function updateStructureStrip() {
+  const container = els.structureStrip;
+  if (!container) return;
+  const text = els.lyrics ? els.lyrics.value : settings.lyrics;
+  const analysis = lyricSummary(text);
+  if (!analysis.hasStructure) {
+    container.hidden = true;
+    container.textContent = "";
+    return;
+  }
+  container.hidden = false;
+  container.textContent = "";
+  const list = document.createElement("div");
+  list.className = "structure-list";
+  for (const section of analysis.sections) {
+    const chip = document.createElement("span");
+    chip.className = "structure-chip";
+    const bars = sectionBarsPreview(section);
+    chip.textContent = `${section.name} · ${bars}`;
+    if (section.styles?.length) chip.dataset.styles = section.styles.join(",");
+    if (section.tempo) chip.dataset.tempo = `${section.tempo} BPM`;
+    else if ((section.tempoMultiplier || 1) !== 1) {
+      chip.dataset.tempo = section.tempoMultiplier < 1 ? "half-time" : "double-time";
+    }
+    list.append(chip);
+  }
+  container.append(list);
+  const note = document.createElement("p");
+  note.className = "structure-note";
+  const total = analysis.sections.reduce((sum, section) => sum + sectionBarsPreview(section), 0);
+  note.textContent = `${analysis.sections.length} sections · about ${total} bars`;
+  container.append(note);
+  syncBarsControl();
+}
+
 function sectionPreviewText() {
   if (arrangement?.sections?.length && arrangement.medley?.length) {
     return arrangement.sections
       .map((section) => {
         if (section.name === "Intro") return "Intro";
         if (section.name === "Outro") return "Outro";
-        return PRESETS[section.genreId]?.name || section.genreId;
+        return arrangement.presets?.[section.genreId]?.name || PRESETS[section.genreId]?.name || section.genreId;
       })
       .join(" · ");
   }
@@ -536,7 +650,7 @@ function syncMedleyUI() {
       els.medleyNote.textContent = `Each genre gets an 8-bar section · song is at least ${minimum} bars.`;
     }
   }
-  updatePresetSelection(els.presets, on ? settings.medley : settings.presetId);
+  updatePresetSelection(els.presets, on ? settings.medley : (settings.blend.length ? settings.blend.map((entry) => entry.id) : settings.presetId));
 }
 
 function updateMedley(nextIds) {
@@ -593,7 +707,10 @@ function syncControls() {
   els.loop.classList.toggle("is-on", settings.loop);
   updateModeControls();
   updateLyricsUI();
+  updateStructureStrip();
   updateVoiceUI();
+  updateBlendChips();
+  syncBarsControl();
   syncMedleyUI();
   syncSmartChordUI();
   updateSeedHint();
@@ -661,6 +778,7 @@ function updateSingWordsUI() {
 function updateLyricsUI(meta = null) {
   updateSingWordsUI();
   updateSpeakAlongUI();
+  updateStructureStrip();
   const lyricsMode = settings.mode === "lyrics";
   if (els.lyricsNote) {
     els.lyricsNote.hidden = !lyricsMode;
@@ -675,7 +793,8 @@ function updateLyricsUI(meta = null) {
   const summary = lyricSummary(els.lyrics.value);
   const lines = `${summary.lineCount} line${summary.lineCount === 1 ? "" : "s"}`;
   const syllables = `${summary.syllableCount} syllable${summary.syllableCount === 1 ? "" : "s"}`;
-  const sections = `${summary.stanzaCount} section${summary.stanzaCount === 1 ? "" : "s"}`;
+  const sectionTotal = summary.hasStructure ? summary.sectionCount : summary.stanzaCount;
+  const sections = `${sectionTotal} section${sectionTotal === 1 ? "" : "s"}`;
   let text = `${lines} · ${syllables} · ${sections}`;
   if (meta) {
     if (meta.overflowLines) {
@@ -815,7 +934,10 @@ function syncSpokenOverlay(beat) {
   if (arrangement.mode !== "lyrics") return;
   if (speakScheduleArrangement !== arrangement) seekSpeakCursor(beat);
   if (beat + 0.5 < speakLastBeat) seekSpeakCursor(beat);
-  const lead = arrangement.secondsPerBeat ? 0.15 / arrangement.secondsPerBeat : 0.1;
+  const localSpb = arrangement.secondsPerBeatAt
+    ? arrangement.secondsPerBeatAt(beat)
+    : arrangement.secondsPerBeat;
+  const lead = localSpb ? 0.15 / localSpb : 0.1;
   while (speakCursor < speakSchedule.length && speakSchedule[speakCursor].beat <= beat + lead) {
     const entry = speakSchedule[speakCursor];
     speakCursor += 1;
@@ -1062,7 +1184,7 @@ function formValues() {
     key: els.key.value,
     scale: els.scale.value,
     tempo: els.tempo.value,
-    bars: els.bars.value,
+    bars: els.bars.value === "__auto" ? settings.bars : els.bars.value,
     voice: els.voice ? els.voice.value : settings.voice,
     voiceVibrato: els.voiceVibrato ? Number(els.voiceVibrato.value) / 100 : settings.voiceVibrato,
     voiceBreath: els.voiceBreath ? Number(els.voiceBreath.value) / 100 : settings.voiceBreath,
@@ -1119,10 +1241,14 @@ function updateTrack() {
   const lyricsMode = arrangement.mode === "lyrics" && arrangement.lyricsMeta;
   els.title.textContent = arrangement.title;
   els.eyebrow.textContent = lyricsMode ? `${arrangement.presetName} · Lyrics` : arrangement.presetName;
-  els.meta.textContent = `${arrangement.keyName} ${arrangement.scaleName} · ${arrangement.tempo} BPM · ${arrangement.bars} bars · ${formatTime(arrangement.duration)}`;
+  const maxTempo = arrangement.tempoRange?.max ?? arrangement.tempo;
+  const minTempo = arrangement.tempoRange?.min ?? arrangement.tempo;
+  const tempoLabel =
+    maxTempo !== minTempo ? `${minTempo}–${maxTempo} BPM` : `${arrangement.tempo} BPM`;
+  els.meta.textContent = `${arrangement.keyName} ${arrangement.scaleName} · ${tempoLabel} · ${arrangement.bars} bars · ${formatTime(arrangement.duration)}`;
   const seedTag = arrangement.seed.length > 20 ? `${arrangement.seed.slice(0, 20)}…` : arrangement.seed;
   const tags = [
-    `${arrangement.tempo} BPM`,
+    tempoLabel,
     `${arrangement.keyName} ${arrangement.scaleName}`,
     `${arrangement.bars} bars`,
     `seed · ${seedTag}`
@@ -1155,7 +1281,9 @@ function updateTrack() {
 function updatePosition(beat) {
   if (!arrangement) return;
   const value = clamp(Number(beat) || 0, 0, arrangement.totalBeats);
-  els.current.textContent = formatTime(value * arrangement.secondsPerBeat);
+  els.current.textContent = formatTime(
+    arrangement.beatToSeconds ? arrangement.beatToSeconds(value) : value * arrangement.secondsPerBeat
+  );
   els.canvasHint.textContent = `Bar ${formatBars(value)} · ${settings.loop ? "loop on" : "loop off"}`;
 }
 
@@ -1199,12 +1327,12 @@ async function generate({ autoplay = false, announce = true } = {}) {
     showToast(els.toast, "Melody unlocked because the song settings changed.", "info");
   }
   const next = buildArrangement(arrangementOptions(settings));
-  next.mix = normalizeMix(settings.mix, settings.presetId, settings.medley);
+  next.mix = normalizeMix(settings.mix, settings.presetId, settings.medley, settings.blend);
   settings.mix = next.mix;
   if (settings.bars !== next.bars) {
     settings.bars = next.bars;
-    if (els.bars) els.bars.value = String(next.bars);
   }
+  syncBarsControl();
   arrangement = next;
   updateTrack();
   syncSpeechUI();
@@ -1259,12 +1387,15 @@ function selectPreset(id) {
   captureForm();
   const wasPlaying = transport.playing;
   const preset = PRESETS[id];
+  const blend = [{ id, weight: 1 }];
+  blendManual = true;
   settings = normalizeSettings({
     ...settings,
     presetId: id,
+    blend,
     tempo: preset.tempo,
     scale: "auto",
-    mix: defaultMix(id)
+    mix: defaultMix(id, [], blend)
   });
   syncControls();
   updateMixer(els.mixer, settings.mix, activeParts(arrangement));
@@ -1329,7 +1460,8 @@ function handleMixChange(part, patch) {
   settings.mix = normalizeMix(
     { ...settings.mix, [part]: { ...settings.mix[part], ...patch } },
     settings.presetId,
-    settings.medley
+    settings.medley,
+    settings.blend
   );
   if (part === "melody" && ("muted" in patch || "solo" in patch)) {
     guideOverride = true;
@@ -1352,7 +1484,7 @@ function setExportBusy(busy) {
 function currentExportArrangement() {
   captureForm();
   const target = buildArrangement(arrangementOptions(settings));
-  target.mix = normalizeMix(settings.mix, settings.presetId, settings.medley);
+  target.mix = normalizeMix(settings.mix, settings.presetId, settings.medley, settings.blend);
   settings.mix = target.mix;
   saveSettings(settings);
   return target;
@@ -1526,7 +1658,7 @@ function bindEvents() {
     generate({ autoplay: true });
   });
   els.reroll.addEventListener("click", reroll);
-  renderPresets(els.presets, medleyActive() ? settings.medley : settings.presetId, selectPreset);
+  renderPresets(els.presets, medleyActive() ? settings.medley : (settings.blend.length ? settings.blend.map((entry) => entry.id) : settings.presetId), selectPreset);
   syncMedleyUI();
   els.medleyToggle?.addEventListener("click", toggleMedley);
   els.medleyClear?.addEventListener("click", clearMedley);
@@ -1581,6 +1713,9 @@ function bindEvents() {
     commitTempo();
   });
   els.prompt.addEventListener("input", () => {
+    blendManual = false;
+    settings.blend = detectGenres(els.prompt.value);
+    updateBlendChips();
     updateSeedHint();
     persistPrompt();
   });
