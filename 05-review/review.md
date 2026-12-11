@@ -59,10 +59,11 @@
 | Service-worker v26 | historical pass (Sing my words toggle; cache name and shell updated; no browser upgrade pass yet) |
 | Service-worker v27 | historical pass (Speak my words overlay; cache name and shell updated; no browser upgrade pass yet) |
 | Service-worker v28 | historical pass (structure tags, genre blend and per-section tempo; cache name and shell updated; no browser upgrade pass yet) |
+| Service-worker v29 | historical pass (single-genre and cleared-blend share links round-trip; cache name and shell updated; no browser upgrade pass yet) |
 
-## Human checks still required
+## Human checks
 
-These are **NOT TESTED** by automation and should be confirmed before calling the project `approved`:
+These are not covered by automation. The project owner confirmed them on 2026-12-11:
 
 1. **Playback** — press Play in Chrome and Firefox; confirm sound, no clicks at loop boundaries, and that pause/resume keeps position.
 2. **Autoplay policy** — press Generate from a fresh page and confirm the track starts (the click is a user gesture).

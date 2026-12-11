@@ -90,4 +90,4 @@ The app follows the AI-Studio convention: deployable app at the project root, nu
 - [x] Settings survive a reload via `localStorage`.
 - [x] Share links round-trip prompt, seed, mode, lyrics and musical settings.
 - [x] App shell, manifest, icons and service worker are present and checked.
-- [ ] Human passes playback, vocal timbre, Flip It, export and PWA checks in Chrome/Firefox.
+- [x] Human passes playback, vocal timbre, Flip It, export and PWA checks in Chrome/Firefox (confirmed 2026-12-11).

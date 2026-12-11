@@ -116,5 +116,20 @@ test("prompt-derived blend persists and round-trips through share links", () => 
 
   const cleared = normalizeSettings({ prompt: "dusty lo-fi with dreamy synthwave", blend: [] });
   assert.deepEqual(cleared.blend, []);
-  assert.ok(!encodeHash(cleared).includes("blend="));
+  const clearedHash = encodeHash(cleared);
+  assert.ok(!clearedHash.includes("blend="));
+  assert.equal(normalizeSettings(decodeHash(`#${clearedHash}`)).blend.length, 0);
+});
+
+test("a single quick-vibe pick wins over prompt detection in share links", () => {
+  const settings = normalizeSettings({
+    prompt: "dusty lo-fi with dreamy synthwave pads",
+    presetId: "pop",
+    blend: [{ id: "pop", weight: 1 }]
+  });
+  const encoded = encodeHash(settings);
+  assert.match(encoded, /blend=pop(?:%7E|~)1/);
+  const decoded = normalizeSettings(decodeHash(`#${encoded}`));
+  assert.deepEqual(decoded.blend, [{ id: "pop", weight: 1 }]);
+  assert.equal(buildArrangement(arrangementOptions(decoded)).presetId, "pop");
 });

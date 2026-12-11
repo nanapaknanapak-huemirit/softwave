@@ -104,7 +104,7 @@ export function normalizeBlend(raw) {
 
 export function blendParam(blend) {
   const normalized = normalizeBlend(blend);
-  if (normalized.length < 2) return "";
+  if (!normalized.length) return "";
   return normalized.map((entry) => `${entry.id}~${entry.weight}`).join(",");
 }
 
@@ -447,6 +447,7 @@ export function encodeHash(settings) {
   if (normalized.medley.length >= 2) params.set("medley", normalized.medley.join(","));
   const blend = blendParam(normalized.blend);
   if (blend) params.set("blend", blend);
+  else if (detectGenres(normalized.prompt).length) params.set("blendoff", "1");
   params.set("key", String(normalized.key));
   params.set("scale", normalized.scale);
   params.set("tempo", String(normalized.tempo));
@@ -500,6 +501,9 @@ export function decodeHash(hash) {
   }
   if (params.has("blend")) {
     partial.blend = params.get("blend");
+    found = true;
+  } else if (params.has("blendoff")) {
+    partial.blend = [];
     found = true;
   }
   if (params.has("key")) {
