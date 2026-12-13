@@ -37,9 +37,11 @@ import {
   renderMedleyTray,
   renderMelodyEditor,
   renderMixer,
+  renderGenreSelect,
   renderPresets,
   renderTags,
   showToast,
+  updateGenreSelection,
   updateMixer,
   updatePresetSelection
 } from "./ui.js";
@@ -77,6 +79,8 @@ const els = {
   medleyNote: $("#medley-note"),
   generate: $("#generate-btn"),
   reroll: $("#reroll-btn"),
+  genreSelect: $("#genre-select"),
+  genreHint: $("#genre-hint"),
   presets: $("#preset-list"),
   key: $("#key-select"),
   scale: $("#scale-select"),
@@ -656,6 +660,29 @@ function syncMedleyUI() {
   updatePresetSelection(els.presets, on ? settings.medley : (settings.blend.length ? settings.blend.map((entry) => entry.id) : settings.presetId));
 }
 
+function syncGenreSelect() {
+  const activeId = medleyActive()
+    ? settings.medley[0]
+    : settings.blend[0]?.id ?? settings.presetId;
+  updateGenreSelection(els.genreSelect, activeId);
+  if (!els.genreHint) return;
+  let hint = "";
+  if (medleyActive()) {
+    const names = settings.medley.map((id) => PRESETS[id]?.name || id);
+    hint =
+      settings.medley.length > 1
+        ? `Medley: ${names.join(" + ")}`
+        : `Medley: ${names[0]} — add another genre to blend sections`;
+  } else if (settings.blend.length > 1) {
+    const parts = settings.blend.map(
+      (entry) => `${PRESETS[entry.id]?.name || entry.id} ${Math.round(entry.weight * 100)}%`
+    );
+    hint = `Blending: ${parts.join(" + ")}`;
+  }
+  els.genreHint.textContent = hint;
+  els.genreHint.hidden = !hint;
+}
+
 function updateMedley(nextIds) {
   captureForm();
   const wasPlaying = transport.playing;
@@ -715,6 +742,7 @@ function syncControls() {
   updateBlendChips();
   syncBarsControl();
   syncMedleyUI();
+  syncGenreSelect();
   syncSmartChordUI();
   updateSeedHint();
 }
@@ -1352,9 +1380,9 @@ async function generate({ autoplay = false, announce = true } = {}) {
   }
 }
 
-function selectPreset(id) {
+function selectPreset(id, { single = false } = {}) {
   if (!PRESETS[id]) return;
-  if (medleyActive()) {
+  if (!single && medleyActive()) {
     const next = settings.medley.includes(id)
       ? settings.medley.filter((value) => value !== id)
       : [...settings.medley, id];
@@ -1366,12 +1394,16 @@ function selectPreset(id) {
   const preset = PRESETS[id];
   const blend = [{ id, weight: 1 }];
   blendManual = true;
+  selectedMelodyIndex = 0;
   settings = normalizeSettings({
     ...settings,
     presetId: id,
+    medley: [],
     blend,
     tempo: preset.tempo,
     scale: "auto",
+    melodyLock: null,
+    melodyEdits: [],
     mix: defaultMix(id, [], blend)
   });
   syncControls();
@@ -1633,6 +1665,8 @@ function bindEvents() {
   });
   els.reroll.addEventListener("click", reroll);
   renderPresets(els.presets, medleyActive() ? settings.medley : (settings.blend.length ? settings.blend.map((entry) => entry.id) : settings.presetId), selectPreset);
+  renderGenreSelect(els.genreSelect, (id) => selectPreset(id, { single: true }));
+  syncGenreSelect();
   syncMedleyUI();
   els.medleyToggle?.addEventListener("click", toggleMedley);
   els.medleyClear?.addEventListener("click", clearMedley);
@@ -1690,6 +1724,7 @@ function bindEvents() {
     blendManual = false;
     settings.blend = detectGenres(els.prompt.value);
     updateBlendChips();
+    syncGenreSelect();
     updateSeedHint();
     persistPrompt();
   });

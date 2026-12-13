@@ -57,7 +57,7 @@
 
     <div class="header-actions">
       <span class="header-badge"><span class="pulse-dot"></span>Song Garden</span>
-      <button class="button button-quiet" type="button" id="build-btn" title="Reload the latest build (clears cache)">v0.18.3 · b3</button>
+      <button class="button button-quiet" type="button" id="build-btn" title="Reload the latest build (clears cache)">v0.18.4 · b1</button>
       <button class="button button-quiet" type="button" id="help-btn">Shortcuts</button>
       <button class="button button-quiet" type="button" id="install-btn" hidden>Install</button>
     </div>
@@ -129,8 +129,14 @@
           </label>
           <div class="blend-chips" id="blend-chips" aria-label="Detected genre blend" hidden></div>
 
+          <label class="field" for="genre-select">
+            <span class="field-label">Genre <span class="field-hint">35 single-genre vibes</span></span>
+            <select id="genre-select" aria-describedby="genre-hint"></select>
+          </label>
+          <p class="genre-hint" id="genre-hint" hidden></p>
+
           <details class="vibe-more">
-            <summary>Quick vibes <span class="field-hint">35 single-genre cards</span></summary>
+            <summary>Browse all genre cards <span class="field-hint">tap to switch vibe</span></summary>
             <div class="preset-groups" id="preset-list" aria-label="Choose a preset"></div>
           </details>
 
@@ -507,7 +513,7 @@
     </div>
     <div class="footer-meta">
       <span>No accounts · No uploads · No keys</span>
-      <span id="build-version">v0.18.3 · build 3</span>
+      <span id="build-version">v0.18.4 · build 1</span>
       <button class="link-button" type="button" id="footer-reload">Reload latest</button>
       <button class="link-button" type="button" id="footer-help">Keyboard shortcuts</button>
     </div>

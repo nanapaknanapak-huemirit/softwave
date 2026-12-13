@@ -116,6 +116,34 @@ export function updatePresetSelection(container, active) {
   }
 }
 
+export function renderGenreSelect(container, onSelect) {
+  if (!container) return;
+  container.textContent = "";
+  for (const category of PRESET_CATEGORIES) {
+    const ids = PRESET_ORDER.filter((id) => PRESETS[id]?.category === category.id);
+    if (!ids.length) continue;
+    const group = document.createElement("optgroup");
+    group.label = category.name;
+    for (const id of ids) {
+      const preset = PRESETS[id];
+      const option = document.createElement("option");
+      option.value = id;
+      option.textContent = `${PRESET_EMOJI[id] || "🎵"} ${preset.name}`;
+      group.append(option);
+    }
+    container.append(group);
+  }
+  container.addEventListener("change", () => {
+    if (container.value) onSelect(container.value);
+  });
+}
+
+export function updateGenreSelection(container, activeId) {
+  if (!container) return;
+  const id = PRESETS[activeId] ? activeId : PRESETS[container.value] ? container.value : "lofi";
+  container.value = id;
+}
+
 export function renderMedleyTray(container, medley, handlers = {}) {
   if (!container) return;
   container.textContent = "";

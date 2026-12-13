@@ -61,6 +61,27 @@ test("buildArrangement is deterministic for the same seed", () => {
   assert.notDeepEqual(a.parts, other.parts);
 });
 
+test("instrumental melodies follow the selected genre and reproduce on return", () => {
+  const shared = { ...OPTIONS, bars: 16 };
+  const lofi = buildArrangement({ ...shared, presetId: "lofi" });
+  const triphop = buildArrangement({ ...shared, presetId: "triphop" });
+  const again = buildArrangement({ ...shared, presetId: "lofi" });
+  assert.notDeepEqual(lofi.parts.melody, triphop.parts.melody);
+  assert.deepEqual(lofi.parts.melody, again.parts.melody);
+});
+
+test("lyrics melodies change with the selected genre", () => {
+  const shared = {
+    ...OPTIONS,
+    bars: 16,
+    mode: "lyrics",
+    lyrics: "one two three\nfour five six"
+  };
+  const lofi = buildArrangement({ ...shared, presetId: "lofi" });
+  const triphop = buildArrangement({ ...shared, presetId: "triphop" });
+  assert.notDeepEqual(lofi.parts.melody, triphop.parts.melody);
+});
+
 test("every instrumental lane is populated for a 16-bar lo-fi sketch", () => {
   const arrangement = buildArrangement(OPTIONS);
   for (const part of PART_ORDER) {

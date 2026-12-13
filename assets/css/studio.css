@@ -1020,6 +1020,12 @@ main {
   background: color-mix(in srgb, var(--preset-accent, #7a5cc4) 24%, transparent);
 }
 
+.genre-hint {
+  margin: -8px 0 4px;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
 .vibe-more {
   margin: 4px 0 18px;
   border-top: 1px dashed var(--line, rgba(31, 27, 46, 0.16));

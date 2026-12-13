@@ -538,6 +538,7 @@ export function buildArrangement(options = {}) {
     ? getPreset(activeMedley[0])
     : presetForEntries(blendEntries, rng.fork("blend")) || getPreset(presetId);
   const preset = activeMedley.length ? getPreset(activeMedley[0]) : basePreset;
+  const melodyKey = activeMedley.length ? `medley:${activeMedley.join("+")}` : preset.id;
 
   const lyricsText = String(lyrics ?? "").trim();
   const lyricAnalysis = analyzeLyrics(lyricsText);
@@ -698,7 +699,7 @@ export function buildArrangement(options = {}) {
         beatsPerBar,
         chordAt,
         analysis,
-        rng.fork(`lyrics:${preset.id}:${hashString(lyricsText)}`),
+        rng.fork(`lyrics:${melodyKey}:${hashString(lyricsText)}`),
         seed,
         lyricsText,
         { smartChord: smartChordFinal }
@@ -713,7 +714,7 @@ export function buildArrangement(options = {}) {
         beatsPerBar,
         chordAt,
         analysis,
-        rng.fork(`lyrics:${preset.id}:${hashString(lyricsText)}`),
+        rng.fork(`lyrics:${melodyKey}:${hashString(lyricsText)}`),
         seed,
         lyricsText,
         { medley: activeMedley.length > 0, smartChord: smartChordFinal }
@@ -728,7 +729,7 @@ export function buildArrangement(options = {}) {
       scaleFinal,
       beatsPerBar,
       chordAt,
-      rng.fork("melody"),
+      rng.fork(`melody:${melodyKey}`),
       { medley: activeMedley.length > 0, smartChord: smartChordFinal }
     );
   }
