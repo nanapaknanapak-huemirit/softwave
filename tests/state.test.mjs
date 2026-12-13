@@ -14,6 +14,7 @@ import {
   encodeHash,
   ensureAudibleMix,
   isAudibleMix,
+  isLeadVoice,
   isSingingWords,
   loadSettings,
   melodyEditsParam,
@@ -501,7 +502,7 @@ test("isAudibleMix respects solo lanes", () => {
   assert.equal(isAudibleMix(normalizeSettings({ mix: silentSolo })), false);
 });
 
-test("isSingingWords reflects lyrics mode with an audible voice", () => {
+test("isSingingWords requires a lead voice, not the quiet text blend", () => {
   assert.equal(isSingingWords(normalizeSettings({})), false);
 
   const lyricsNone = normalizeSettings({ mode: "lyrics", voice: "none", lyrics: "hello world" });
@@ -510,22 +511,17 @@ test("isSingingWords reflects lyrics mode with an audible voice", () => {
   const instrumentalBlend = normalizeSettings({ mode: "instrumental", voice: "blend", lyrics: "hello world" });
   assert.equal(isSingingWords(instrumentalBlend), false);
 
-  const singing = normalizeSettings({ mode: "lyrics", voice: "blend", lyrics: "hello world" });
-  assert.equal(isSingingWords(singing), true);
+  const blend = normalizeSettings({ mode: "lyrics", voice: "blend", lyrics: "hello world" });
+  assert.equal(isSingingWords(blend), false, "the automatic text blend is not a lead singer");
 
-  const lead = normalizeSettings({ mode: "lyrics", voice: "female", lyrics: "hello world" });
-  assert.equal(isSingingWords(lead), true);
+  for (const voice of ["female", "male", "choir"]) {
+    const lead = normalizeSettings({ mode: "lyrics", voice, lyrics: "hello world" });
+    assert.equal(isSingingWords(lead), true, `${voice} sings`);
+    assert.equal(isLeadVoice(voice), true);
+  }
+  assert.equal(isLeadVoice("blend"), false);
+  assert.equal(isLeadVoice("none"), false);
 
   const noWords = normalizeSettings({ mode: "lyrics", voice: "female", lyrics: "   " });
   assert.equal(isSingingWords(noWords), false);
-});
-
-test("speakAlong is off by default and survives save/load", () => {
-  assert.equal(normalizeSettings({}).speakAlong, false);
-  assert.equal(normalizeSettings({ speakAlong: true }).speakAlong, true);
-  assert.equal(normalizeSettings({ speakAlong: "yes" }).speakAlong, true);
-
-  const store = memoryStore();
-  saveSettings(normalizeSettings({ lyrics: "hear me now", speakAlong: true }), store);
-  assert.equal(loadSettings(store).speakAlong, true);
 });

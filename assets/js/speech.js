@@ -1,3 +1,5 @@
+export const SPEECH_LANG = "en";
+
 export function speechSupported() {
   return (
     typeof window !== "undefined" &&
@@ -28,11 +30,11 @@ export function lineTexts(source) {
   return out;
 }
 
-export function pickSpeechVoice(voices, lang = "en") {
+export function pickSpeechVoice(voices, lang = SPEECH_LANG) {
   if (!Array.isArray(voices) || !voices.length) return null;
-  const target = String(lang || "en").toLowerCase();
+  const target = String(lang || SPEECH_LANG).toLowerCase();
   const primary = target.split(/[-_]/)[0];
-  let best = voices[0];
+  let best = null;
   let bestScore = 0;
   for (const voice of voices) {
     const code = String(voice?.lang || "").toLowerCase();
@@ -54,7 +56,7 @@ export class Speaker {
     this.rate = rate;
     this.pitch = pitch;
     this.volume = volume;
-    this.lang = lang || (typeof navigator !== "undefined" && navigator.language) || "en";
+    this.lang = lang || SPEECH_LANG;
     this.supported = speechSupported();
     this.synth = this.supported ? window.speechSynthesis : null;
     this.voices = [];
@@ -116,12 +118,8 @@ export class Speaker {
     }
     const utter = new window.SpeechSynthesisUtterance(text);
     const voice = pickSpeechVoice(this.voices, this.lang);
-    if (voice) {
-      utter.voice = voice;
-      if (voice.lang) utter.lang = voice.lang;
-    } else if (this.lang) {
-      utter.lang = this.lang;
-    }
+    if (voice) utter.voice = voice;
+    utter.lang = this.lang;
     utter.rate = this.rate;
     utter.pitch = this.pitch;
     utter.volume = this.volume;

@@ -416,7 +416,10 @@ export function fitWordsToMelody(notes, analysis, options = {}) {
         midi: note.midi,
         velocity: stress ? 0.9 : 0.72,
         vowel: line?.vowels?.[noteIndex] ?? "schwa",
+        glide: phoneme?.glide ?? null,
         syllable: line?.syllableTokens?.[noteIndex] ?? "",
+        wordStart: line?.wordStart?.[noteIndex] ?? noteIndex === 0,
+        wordEnd: line?.wordEnd?.[noteIndex] ?? true,
         onset: Array.isArray(phoneme?.onset) ? phoneme.onset.slice() : [],
         coda: Array.isArray(phoneme?.coda) ? phoneme.coda.slice() : [],
         stress

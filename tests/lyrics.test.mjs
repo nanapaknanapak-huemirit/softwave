@@ -4,7 +4,6 @@ import assert from "node:assert/strict";
 import {
   analyzeLine,
   analyzeLyrics,
-  buildLineSchedule,
   buildLyricRhythm,
   countSyllables,
   lyricSummary,
@@ -34,7 +33,7 @@ test("analyzeLine records words, syllables and word stress", () => {
   assert.equal(line.text, "Hello world");
   assert.deepEqual(line.words, ["Hello", "world"]);
   assert.equal(line.syllables, 3);
-  assert.deepEqual(line.stress, [true, false, true]);
+  assert.deepEqual(line.stress, [false, true, true]);
 });
 
 test("analyzeLine carries approximate consonants per syllable", () => {
@@ -119,6 +118,44 @@ test("buildLyricRhythm is deterministic", () => {
   assert.deepEqual(a.notes, b.notes);
 });
 
+test("buildLyricRhythm spreads a sparse line across its measures", () => {
+  const line = analyzeLine("one two three");
+  const rhythm = buildLyricRhythm(line, 8, new Rng("spread"), 4);
+  assert.equal(rhythm.notes.length, 3);
+  assert.equal(rhythm.notes[0].beat, 0);
+  assert.ok(rhythm.notes.some((note) => note.beat >= 4));
+  for (let i = 1; i < rhythm.notes.length; i += 1) {
+    assert.ok(rhythm.notes[i].beat > rhythm.notes[i - 1].beat);
+  }
+  const last = rhythm.notes[rhythm.notes.length - 1];
+  assert.ok(last.beat >= 4 && last.beat + last.dur <= 8);
+  assert.ok(last.beat + last.dur >= 7);
+});
+
+test("buildLyricRhythm marks word starts and ends for articulation", () => {
+  const line = analyzeLine("Hello darkness my old friend");
+  assert.deepEqual(line.wordStart, [true, false, true, false, true, true, true]);
+  assert.deepEqual(line.wordEnd, [false, true, false, true, true, true, true]);
+  const rhythm = buildLyricRhythm(line, 8, new Rng("boundary"), 4);
+  assert.equal(rhythm.notes.length, 7);
+  assert.deepEqual(rhythm.notes.map((note) => note.wordStart), line.wordStart);
+  assert.deepEqual(rhythm.notes.map((note) => note.wordEnd), line.wordEnd);
+});
+
+test("buildLyricRhythm keeps notes inside the phrase and leaves a breath", () => {
+  const line = analyzeLine("one two three four five");
+  for (const beats of [4, 8]) {
+    const rhythm = buildLyricRhythm(line, beats, new Rng(`breath-${beats}`), 4);
+    for (const note of rhythm.notes) {
+      assert.ok(note.beat >= 0 && note.beat < beats);
+      assert.ok(note.beat + note.dur <= beats);
+    }
+    const last = rhythm.notes[rhythm.notes.length - 1];
+    assert.ok(last.beat + last.dur <= beats);
+    assert.ok(beats - (last.beat + last.dur) >= 0.25);
+  }
+});
+
 test("melodyFingerprint is stable and lyrics-sensitive", () => {
   const notes = [
     { midi: 60 },
@@ -140,29 +177,41 @@ test("lyricSummary formats the live hint", () => {
   assert.equal(summary.text, "2 lines · 6 syllables");
 });
 
-test("buildLineSchedule maps sung lines to their first beat", () => {
-  const lines = [
-    { text: "First line here" },
-    { text: "Second line here" },
-    { text: "Unplaced line" }
-  ];
-  const notes = [
-    { lineIndex: 1, beat: 20 },
-    { lineIndex: 0, beat: 8 },
-    { lineIndex: 0, beat: 8.5 },
-    { lineIndex: 1, beat: 24 },
-    { lineIndex: 7, beat: 4 }
-  ];
-  const schedule = buildLineSchedule(lines, notes);
-  assert.deepEqual(schedule, [
-    { lineIndex: 0, beat: 8, text: "First line here" },
-    { lineIndex: 1, beat: 20, text: "Second line here" }
+test("analyzeLine spells syllables and resolves English endings", () => {
+  const line = analyzeLine("Hidden deep in waters blue.");
+  assert.equal(line.syllables, 7);
+  assert.deepEqual(line.syllableTokens, [
+    "hid",
+    "den",
+    "deep",
+    "in",
+    "wa",
+    "ters",
+    "blue"
   ]);
+  assert.deepEqual(
+    line.phonemes.map((entry) => entry.vowel),
+    ["ih", "schwa", "iy", "ih", "ao", "er", "uw"]
+  );
+  assert.deepEqual(line.phonemes[5].coda, ["z"]);
 });
 
-test("buildLineSchedule tolerates a metadata object and missing text", () => {
-  const meta = { lines: [{ text: "  Only line  " }, { text: "   " }] };
-  const schedule = buildLineSchedule(meta, [{ lineIndex: 0, beat: 4 }, { lineIndex: 1, beat: 6 }]);
-  assert.deepEqual(schedule, [{ lineIndex: 0, beat: 4, text: "Only line" }]);
-  assert.deepEqual(buildLineSchedule(null, null), []);
+test("analyzeLine reduces unstressed function words", () => {
+  const line = analyzeLine("The light of the moon");
+  assert.deepEqual(line.stress, [false, true, false, false, true]);
+  assert.deepEqual(
+    line.vowels,
+    ["schwa", "ay", "schwa", "schwa", "uw"]
+  );
+  assert.deepEqual(line.phonemes[2].onset, []);
+  assert.deepEqual(line.phonemes[2].coda, ["v"]);
+
+  const hold = analyzeLine("Hold on");
+  assert.deepEqual(hold.stress, [true, true]);
+  assert.deepEqual(hold.vowels, ["ow", "aa"]);
+});
+
+test("analyzeLine stresses common non-initial words", () => {
+  assert.deepEqual(analyzeLine("about tonight").stress, [false, true, false, true]);
+  assert.deepEqual(analyzeLine("I believe in you").stress, [false, true, false, false, true]);
 });

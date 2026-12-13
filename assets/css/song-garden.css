@@ -328,7 +328,7 @@ body {
   font-size: 0.72rem;
 }
 
-.speak-along-row {
+.sing-along-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -336,7 +336,7 @@ body {
   margin-top: 10px;
 }
 
-.speak-along-row .field-hint {
+.sing-along-row .field-hint {
   font-size: 0.72rem;
 }
 

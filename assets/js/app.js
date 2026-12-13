@@ -2,7 +2,7 @@ import { PART_LABELS, PART_ORDER, activeParts, buildArrangement } from "./compos
 import { Transport } from "./engine.js";
 import { midiBlob, wavBlob } from "./export.js";
 import { buildLineCards, lineAtBeat, syllableAtBeat } from "./flip.js";
-import { buildLineSchedule, lyricSummary } from "./lyrics.js";
+import { lyricSummary } from "./lyrics.js";
 import { melodyLockContext, melodyLockFromNotes, melodyLockMatches } from "./melody.js";
 import { encodeMp3, mp3Blob } from "./mp3.js";
 import { LinePreview } from "./preview.js";
@@ -20,6 +20,7 @@ import {
   encodeHash,
   ensureAudibleMix,
   isAudibleMix,
+  isLeadVoice,
   isSingingWords,
   loadSettings,
   normalizeBlend,
@@ -55,8 +56,8 @@ const els = {
   lyricsNote: $("#lyrics-note"),
   speakLyrics: $("#speak-lyrics"),
   singWords: $("#sing-words-toggle"),
-  speakAlong: $("#speak-along-toggle"),
-  speakAlongHint: $("#speak-along-hint"),
+  playSingWords: $("#play-sing-words-toggle"),
+  playSingWordsHint: $("#play-sing-words-hint"),
   voice: $("#voice-select"),
   voiceVibrato: $("#voice-vibrato"),
   voiceVibratoOut: $("#voice-vibrato-output"),
@@ -110,6 +111,8 @@ const els = {
   exportCard: document.querySelector(".export-card"),
   help: $("#help-btn"),
   footerHelp: $("#footer-help"),
+  footerReload: $("#footer-reload"),
+  buildBtn: $("#build-btn"),
   helpDialog: $("#help-dialog"),
   closeHelp: $("#close-help"),
   install: $("#install-btn"),
@@ -761,23 +764,64 @@ function updateModeControls() {
 }
 
 function updateSingWordsUI() {
-  if (!els.singWords) return;
   const lyricText = els.lyrics ? els.lyrics.value : settings.lyrics;
   const hasLyrics = String(lyricText ?? "").trim().length > 0;
-  const singing = settings.mode === "lyrics" && settings.voice !== "none" && hasLyrics;
-  els.singWords.setAttribute("aria-pressed", String(singing));
-  els.singWords.classList.toggle("is-on", singing);
-  els.singWords.disabled = !hasLyrics;
-  els.singWords.title = !hasLyrics
-    ? "Write some words first, then sing them."
-    : singing
-      ? "Your words are the vocal. Turn off to keep the lyric melody without vocals."
-      : "Use your typed words as the sung vocal (included in exports).";
+  const singing = settings.mode === "lyrics" && isLeadVoice(settings.voice) && hasLyrics;
+  for (const button of [els.singWords, els.playSingWords]) {
+    if (!button) continue;
+    button.setAttribute("aria-pressed", String(singing));
+    button.classList.toggle("is-on", singing);
+    button.disabled = !hasLyrics;
+    button.title = !hasLyrics
+      ? "Write some words first, then sing them."
+      : singing
+        ? "Your words are the vocal. Turn off to keep the lyric melody without vocals."
+        : "Use your typed words as the sung vocal (included in exports).";
+  }
+  if (els.playSingWordsHint) {
+    if (!hasLyrics) {
+      els.playSingWordsHint.textContent = "Write words in Step 2 to sing them.";
+    } else if (singing) {
+      const voice = VOICE_LABELS[settings.voice] || settings.voice;
+      els.playSingWordsHint.textContent = `Sung with ${voice} · included in playback and exports`;
+    } else if (settings.mode === "lyrics") {
+      els.playSingWordsHint.textContent =
+        settings.voice === "blend"
+          ? "Quiet text blend · press to sing with a lead voice"
+          : "Lyric melody only · turn on to add the formant vocal";
+    } else {
+      els.playSingWordsHint.textContent = "Words drive the melody in Lyrics melody · turn on to sing them";
+    }
+  }
+}
+
+function toggleSingWords() {
+  captureForm();
+  if (isSingingWords(settings)) {
+    guideOverride = false;
+    settings = normalizeSettings({ ...settings, voice: "none" });
+    settings = applyGuideAutoMute(settings);
+    showToast(els.toast, "Vocals off — the lyric melody stays, without a vocal.", "info");
+  } else {
+    if (!settings.lyrics.trim()) {
+      showToast(els.toast, "Write some words first, then sing them.", "info");
+      focusLyricsEditor();
+      return;
+    }
+    guideOverride = false;
+    const voice = isLeadVoice(settings.voice) ? settings.voice : "female";
+    settings = normalizeSettings({ ...settings, mode: "lyrics", voice });
+    settings = activateVoiceMix(settings);
+    settings = applyGuideAutoMute(settings);
+    showToast(els.toast, `Singing your words with ${VOICE_LABELS[voice] || voice}.`, "success");
+  }
+  syncControls();
+  saveSettings(settings);
+  generate({ autoplay: transport.playing });
 }
 
 function updateLyricsUI(meta = null) {
   updateSingWordsUI();
-  updateSpeakAlongUI();
   updateStructureStrip();
   const lyricsMode = settings.mode === "lyrics";
   if (els.lyricsNote) {
@@ -797,6 +841,9 @@ function updateLyricsUI(meta = null) {
   const sections = `${sectionTotal} section${sectionTotal === 1 ? "" : "s"}`;
   let text = `${lines} · ${syllables} · ${sections}`;
   if (meta) {
+    if (meta.barsPerLine) {
+      text += ` · ${meta.barsPerLine} bar${meta.barsPerLine === 1 ? "" : "s"} per line`;
+    }
     if (meta.overflowLines) {
       text += ` · ${meta.overflowLines} line${meta.overflowLines === 1 ? "" : "s"} do not fit the arrangement`;
     } else if (meta.placedLines) {
@@ -895,76 +942,6 @@ function speakLineText(text) {
   updateTransport();
   if (!speaker.speak(value)) {
     showToast(els.toast, "Spoken preview is not available in this browser.", "error");
-  }
-}
-
-let speakSchedule = [];
-let speakScheduleArrangement = null;
-let speakCursor = 0;
-let speakLastBeat = 0;
-
-function refreshSpeakSchedule() {
-  if (!arrangement || arrangement.mode !== "lyrics") {
-    speakSchedule = [];
-    speakScheduleArrangement = arrangement;
-    return;
-  }
-  speakSchedule = buildLineSchedule(arrangement.lyricsMeta?.lines, arrangement.parts?.vocals);
-  speakScheduleArrangement = arrangement;
-}
-
-function seekSpeakCursor(beat) {
-  refreshSpeakSchedule();
-  const value = Number(beat) || 0;
-  const next = speakSchedule.findIndex((entry) => entry.beat >= value - 1e-6);
-  speakCursor = next < 0 ? speakSchedule.length : next;
-  speakLastBeat = value;
-}
-
-function stopSpokenOverlay() {
-  speakSchedule = [];
-  speakScheduleArrangement = null;
-  speakCursor = 0;
-  speakLastBeat = 0;
-  speaker.cancel();
-}
-
-function syncSpokenOverlay(beat) {
-  if (!settings.speakAlong || !transport.playing || !arrangement) return;
-  if (arrangement.mode !== "lyrics") return;
-  if (speakScheduleArrangement !== arrangement) seekSpeakCursor(beat);
-  if (beat + 0.5 < speakLastBeat) seekSpeakCursor(beat);
-  const localSpb = arrangement.secondsPerBeatAt
-    ? arrangement.secondsPerBeatAt(beat)
-    : arrangement.secondsPerBeat;
-  const lead = localSpb ? 0.15 / localSpb : 0.1;
-  while (speakCursor < speakSchedule.length && speakSchedule[speakCursor].beat <= beat + lead) {
-    const entry = speakSchedule[speakCursor];
-    speakCursor += 1;
-    if (entry.text) speaker.speak(entry.text);
-  }
-  speakLastBeat = beat;
-}
-
-function updateSpeakAlongUI() {
-  if (!els.speakAlong) return;
-  const lyricText = els.lyrics ? els.lyrics.value : settings.lyrics;
-  const hasLyrics = String(lyricText ?? "").trim().length > 0;
-  const supported = speechSupported();
-  els.speakAlong.setAttribute("aria-pressed", String(Boolean(settings.speakAlong)));
-  els.speakAlong.classList.toggle("is-on", Boolean(settings.speakAlong));
-  els.speakAlong.disabled = !hasLyrics || !supported;
-  els.speakAlong.title = !supported
-    ? "Spoken playback is not available in this browser."
-    : !hasLyrics
-      ? "Write some words first, then hear them during playback."
-      : settings.speakAlong
-        ? "The device voice reads your lines in time with the song (live only)."
-        : "Read your lyric lines with the device voice while the song plays (live only, not in exports).";
-  if (els.speakAlongHint) {
-    els.speakAlongHint.textContent = supported
-      ? "Device voice · live playback only · not in exports"
-      : "Device voice is not available in this browser.";
   }
 }
 
@@ -1410,7 +1387,6 @@ async function togglePlay() {
   }
   if (transport.playing) {
     transport.pause();
-    stopSpokenOverlay();
     const beat = transport.currentBeat();
     els.seek.value = String(beat);
     updatePosition(beat);
@@ -1418,7 +1394,6 @@ async function togglePlay() {
   } else {
     try {
       await transport.play();
-      if (settings.speakAlong) seekSpeakCursor(transport.currentBeat());
       if (currentStep === "play") celebrate();
     } catch (error) {
       console.error(error);
@@ -1432,7 +1407,6 @@ async function togglePlay() {
 function stopPlayback() {
   preview.stop();
   stopSpeech();
-  stopSpokenOverlay();
   transport.stop();
   els.seek.value = "0";
   updatePosition(0);
@@ -1736,53 +1710,8 @@ function bindEvents() {
     syncSpeechUI();
     commitLyrics();
   });
-  els.singWords?.addEventListener("click", () => {
-    captureForm();
-    if (isSingingWords(settings)) {
-      guideOverride = false;
-      settings = normalizeSettings({ ...settings, voice: "none" });
-      settings = applyGuideAutoMute(settings);
-      showToast(els.toast, "Vocals off — the lyric melody stays, without a vocal.", "info");
-    } else {
-      if (!settings.lyrics.trim()) {
-        showToast(els.toast, "Write some words first, then sing them.", "info");
-        focusLyricsEditor();
-        return;
-      }
-      guideOverride = false;
-      const voice = settings.voice !== "none" ? settings.voice : "blend";
-      settings = normalizeSettings({ ...settings, mode: "lyrics", voice });
-      settings = activateVoiceMix(settings);
-      settings = applyGuideAutoMute(settings);
-      showToast(els.toast, "Your words are now the vocal.", "success");
-    }
-    syncControls();
-    saveSettings(settings);
-    generate({ autoplay: transport.playing });
-  });
-  els.speakAlong?.addEventListener("click", () => {
-    if (!speechSupported()) {
-      showToast(els.toast, "Spoken playback is not available in this browser.", "error");
-      return;
-    }
-    captureForm();
-    if (!settings.lyrics.trim()) {
-      showToast(els.toast, "Write some words first, then hear them during playback.", "info");
-      focusLyricsEditor();
-      return;
-    }
-    const next = !settings.speakAlong;
-    settings = normalizeSettings({ ...settings, speakAlong: next });
-    if (next) {
-      if (transport.playing) seekSpeakCursor(transport.currentBeat());
-      showToast(els.toast, "Device voice will read each line during playback (not exported).", "success");
-    } else {
-      stopSpokenOverlay();
-      showToast(els.toast, "Spoken overlay off.", "info");
-    }
-    updateSpeakAlongUI();
-    saveSettings(settings);
-  });
+  els.singWords?.addEventListener("click", toggleSingWords);
+  els.playSingWords?.addEventListener("click", toggleSingWords);
   els.voice?.addEventListener("change", () => {
     captureForm();
     guideOverride = false;
@@ -1838,8 +1767,6 @@ function bindEvents() {
     if (!arrangement) return;
     const beat = Number(els.seek.value);
     transport.seek(beat);
-    stopSpokenOverlay();
-    if (settings.speakAlong) seekSpeakCursor(beat);
     updatePosition(beat);
     dirty = true;
     updateTransport();
@@ -1860,6 +1787,8 @@ function bindEvents() {
   els.exportMidi.addEventListener("click", exportMidi);
   els.help.addEventListener("click", openHelp);
   els.footerHelp.addEventListener("click", openHelp);
+  els.footerReload?.addEventListener("click", reloadLatest);
+  els.buildBtn?.addEventListener("click", reloadLatest);
   els.closeHelp.addEventListener("click", closeHelp);
   els.helpDialog.addEventListener("click", (event) => {
     if (event.target === els.helpDialog) closeHelp();
@@ -1886,7 +1815,6 @@ function bindEvents() {
   });
 
   transport.onEnd = () => {
-    stopSpokenOverlay();
     updateTransport();
     els.seek.value = "0";
     updatePosition(0);
@@ -1904,7 +1832,7 @@ function bindEvents() {
   }
 
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) stopSpokenOverlay();
+    if (document.hidden) stopSpeech();
   });
 
   const theme = window.matchMedia?.("(prefers-color-scheme: dark)");
@@ -1949,7 +1877,6 @@ function frameLoop(timestamp) {
     if (transport.playing) {
       els.seek.value = String(position.beat);
       updatePosition(position.beat);
-      syncSpokenOverlay(position.beat);
       dirty = true;
     }
     if (dirty && arrangement) {
@@ -1987,6 +1914,24 @@ function registerServiceWorker() {
     .catch((error) => {
       console.warn("Service worker registration failed:", error);
     });
+}
+
+async function reloadLatest() {
+  try {
+    if ("caches" in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map((key) => caches.delete(key)));
+    }
+    if (navigator.serviceWorker) {
+      const registrations = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(registrations.map((registration) => registration.unregister()));
+    }
+  } catch (error) {
+    console.warn("Cache reset failed:", error);
+  }
+  const url = new URL(location.href);
+  url.searchParams.set("fresh", Date.now().toString(36));
+  location.replace(url.toString());
 }
 
 async function init() {

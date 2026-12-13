@@ -31,5 +31,5 @@
     "MIDI Type-1"
   ],
   "privacy": "All composition, playback and rendering happen on the device. No network calls, accounts or API keys. The Flip It reference clips are static local files; Edge TTS is only used at build time to rebuild them.",
-  "version": "0.17.1"
+  "version": "0.18.3"
 }

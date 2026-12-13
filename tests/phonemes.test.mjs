@@ -3,8 +3,10 @@ import assert from "node:assert/strict";
 
 import {
   CONSONANT_PROFILES,
+  FUNCTION_WORDS,
   consonantKeysFor,
   consonantProfile,
+  phonemizeWeakWord,
   phonemizeWord,
   splitVowelGroups,
   syllablePhonemes,
@@ -35,7 +37,7 @@ test("phonemizeWord assigns onsets and codas around vowels", () => {
   const world = phonemizeWord("world");
   assert.equal(world.length, 1);
   assert.deepEqual(world[0].onset, ["w"]);
-  assert.deepEqual(world[0].coda, ["r", "l", "d"]);
+  assert.deepEqual(world[0].coda, ["l", "d"]);
 
   const strength = phonemizeWord("strength");
   assert.equal(strength.length, 1);
@@ -45,10 +47,10 @@ test("phonemizeWord assigns onsets and codas around vowels", () => {
 
 test("phonemizeWord handles Dutch vowel spellings and hyphens", () => {
   assert.deepEqual(phonemizeWord("zijn"), [
-    { token: "ei", vowel: "e", onset: ["z"], coda: ["n"] }
+    { token: "ey", vowel: "ey", glide: "iy", onset: ["z"], coda: ["n"] }
   ]);
   assert.deepEqual(phonemizeWord("huis"), [
-    { token: "ui", vowel: "u", onset: ["h"], coda: ["s"] }
+    { token: "uw", vowel: "uw", glide: null, onset: ["h"], coda: ["s"] }
   ]);
   const liefde = phonemizeWord("liefde");
   assert.equal(liefde.length, 2);
@@ -57,16 +59,16 @@ test("phonemizeWord handles Dutch vowel spellings and hyphens", () => {
   assert.deepEqual(liefde[1].onset, ["d"]);
   const mooi = phonemizeWord("mooi-e");
   assert.equal(mooi.length, 2);
-  assert.equal(mooi[0].token, "ooi");
-  assert.equal(mooi[1].token, "e");
+  assert.equal(mooi[0].token, "oy");
+  assert.equal(mooi[1].token, "eh");
 });
 
 test("phonemizeWord falls back for words without vowels and handles qu", () => {
   assert.deepEqual(phonemizeWord("hmm"), [
-    { token: "", vowel: "schwa", onset: ["h", "m"], coda: [] }
+    { token: "", vowel: "schwa", glide: null, onset: ["h", "m"], coda: [] }
   ]);
   assert.deepEqual(phonemizeWord("quick"), [
-    { token: "i", vowel: "i", onset: ["k", "w"], coda: ["k"] }
+    { token: "ih", vowel: "ih", glide: null, onset: ["k", "w"], coda: ["k"] }
   ]);
 });
 
@@ -75,11 +77,11 @@ test("syllablePhonemes pads and merges to the counted syllable total", () => {
   assert.equal(padded.length, 3);
   assert.deepEqual(padded[0].onset, ["h"]);
   assert.deepEqual(padded[1].onset, []);
-  assert.ok(padded.every((entry) => entry.vowel === "u"));
+  assert.ok(padded.every((entry) => entry.vowel === "uw"));
 
   const merged = syllablePhonemes("beautiful", 2);
   assert.equal(merged.length, 2);
-  assert.deepEqual(merged[0].onset, ["b"]);
+  assert.deepEqual(merged[0].onset, ["b", "y"]);
   assert.deepEqual(merged[1].coda, ["l"]);
 
   assert.deepEqual(syllablePhonemes("hello", 0), []);
@@ -88,8 +90,8 @@ test("syllablePhonemes pads and merges to the counted syllable total", () => {
 
 test("vowel helpers remain compatible with the voice module", () => {
   assert.deepEqual(splitVowelGroups("mooi-e"), ["ooi", "e"]);
-  assert.equal(vowelKeyForGroup("ooi"), "o");
-  assert.equal(vowelKeyForGroup("ui"), "u");
+  assert.equal(vowelKeyForGroup("ooi"), "oy");
+  assert.equal(vowelKeyForGroup("ui"), "uw");
 });
 
 test("consonant profiles are deterministic and voice-aware", () => {
@@ -105,4 +107,107 @@ test("consonant profiles are deterministic and voice-aware", () => {
     assert.ok(profile.duration > 0);
     assert.ok(profile.gain > 0);
   }
+});
+
+test("phonemizeWord handles plural and third-person suffixes", () => {
+  const waters = phonemizeWord("waters");
+  assert.equal(waters.length, 2);
+  assert.equal(waters[0].vowel, "ao");
+  assert.deepEqual(waters[1].coda, ["z"]);
+
+  const makes = phonemizeWord("makes");
+  assert.equal(makes.length, 1);
+  assert.deepEqual(makes[0].coda, ["k", "s"]);
+
+  const loves = phonemizeWord("loves");
+  assert.deepEqual(loves[0].coda, ["v", "z"]);
+
+  const kisses = phonemizeWord("kisses");
+  assert.equal(kisses.length, 2);
+  assert.equal(kisses[1].vowel, "ih");
+  assert.deepEqual(kisses[1].coda, ["z"]);
+
+  const voices = phonemizeWord("voices");
+  assert.equal(voices.length, 2);
+  assert.equal(voices[1].vowel, "ih");
+  assert.deepEqual(voices[1].coda, ["z"]);
+});
+
+test("r-coloured vowels consume the following r without doubling it", () => {
+  const better = phonemizeWord("better");
+  assert.equal(better.length, 2);
+  assert.equal(better[1].vowel, "er");
+  assert.deepEqual(better[1].coda, []);
+
+  const bird = phonemizeWord("bird");
+  assert.equal(bird[0].vowel, "er");
+  assert.deepEqual(bird[0].coda, ["d"]);
+
+  const car = phonemizeWord("car");
+  assert.equal(car[0].vowel, "aa");
+  assert.deepEqual(car[0].coda, ["r"]);
+});
+
+test("weak forms reduce common unstressed function words", () => {
+  assert.ok(FUNCTION_WORDS.has("the"));
+  assert.ok(FUNCTION_WORDS.has("to"));
+  assert.deepEqual(phonemizeWeakWord("to", 1), [
+    { token: "schwa", vowel: "schwa", glide: null, onset: ["t"], coda: [] }
+  ]);
+  assert.deepEqual(phonemizeWeakWord("and", 1), [
+    { token: "schwa", vowel: "schwa", glide: null, onset: [], coda: ["n", "d"] }
+  ]);
+  assert.equal(phonemizeWeakWord("garden", 2), null);
+});
+
+test("English spelling resolves irregular words, silent letters and suffixes", () => {
+  const heard = phonemizeWord("heard");
+  assert.equal(heard.length, 1);
+  assert.equal(heard[0].vowel, "er");
+  assert.deepEqual(heard[0].coda, ["d"]);
+
+  const through = phonemizeWord("through");
+  assert.equal(through.length, 1);
+  assert.deepEqual(through[0].onset, ["thr"]);
+  assert.equal(through[0].vowel, "uw");
+
+  const island = phonemizeWord("island");
+  assert.equal(island.length, 2);
+  assert.equal(island[0].vowel, "ay");
+  assert.deepEqual(island[1].onset, ["l"]);
+  assert.deepEqual(island[1].coda, ["n", "d"]);
+
+  const listen = phonemizeWord("listen");
+  assert.equal(listen.length, 2);
+  assert.deepEqual(listen[1].onset, ["s"]);
+  assert.equal(listen[1].vowel, "schwa");
+  assert.deepEqual(listen[1].coda, ["n"]);
+
+  const nature = phonemizeWord("nature");
+  assert.equal(nature[0].vowel, "ey");
+  assert.deepEqual(nature[1].onset, ["ch"]);
+  assert.equal(nature[1].vowel, "er");
+
+  const special = phonemizeWord("special");
+  assert.deepEqual(special[special.length - 1].onset, ["sh"]);
+  assert.equal(special[special.length - 1].vowel, "schwa");
+  assert.deepEqual(special[special.length - 1].coda, ["l"]);
+
+  const famous = phonemizeWord("famous");
+  assert.deepEqual(famous[famous.length - 1].onset, ["m"]);
+  assert.equal(famous[famous.length - 1].vowel, "schwa");
+  assert.deepEqual(famous[famous.length - 1].coda, ["s"]);
+
+  const vision = phonemizeWord("vision");
+  assert.deepEqual(vision[vision.length - 1].onset, ["zh"]);
+  assert.deepEqual(vision[vision.length - 1].coda, ["n"]);
+
+  const question = phonemizeWord("question");
+  assert.deepEqual(question[0].onset, ["k", "w"]);
+  assert.deepEqual(question[question.length - 1].onset, ["ch"]);
+  assert.deepEqual(question[question.length - 1].coda, ["n"]);
+
+  const action = phonemizeWord("action");
+  assert.deepEqual(action[action.length - 1].onset, ["sh"]);
+  assert.deepEqual(action[action.length - 1].coda, ["n"]);
 });

@@ -151,6 +151,7 @@ test("lyrics mode writes an original, deterministic guide melody", () => {
     assert.ok(note.beat >= 16, "lyrics start after the intro");
     assert.ok(note.beat < 48, "lyrics finish before the outro");
     assert.ok(note.dur > 0);
+    assert.ok(note.midi >= 55 && note.midi <= 80, "lyric guide stays in the vocal register");
     assert.ok(note.vowel);
     assert.ok(note.syllable);
   }
@@ -164,6 +165,10 @@ test("lyrics mode writes an original, deterministic guide melody", () => {
     assert.ok(note.syllable);
     assert.ok(Array.isArray(note.onset));
     assert.ok(Array.isArray(note.coda));
+    assert.ok(note.vocalDur >= 0.15);
+    assert.equal(note.dur, note.vocalDur);
+    assert.equal(typeof note.wordStart, "boolean");
+    assert.equal(typeof note.wordEnd, "boolean");
   }
   for (let index = 0; index < a.parts.harmony.length; index += 1) {
     const harmony = a.parts.harmony[index];
@@ -174,7 +179,7 @@ test("lyrics mode writes an original, deterministic guide melody", () => {
     assert.equal(harmony.vowel, vocal.vowel);
     assert.equal(harmony.lineIndex, vocal.lineIndex);
     assert.ok(harmony.velocity <= vocal.velocity);
-    assert.ok(harmony.midi >= 48 && harmony.midi <= 76);
+    assert.ok(harmony.midi >= 40 && harmony.midi <= 76);
     assert.ok(Math.abs(harmony.midi - vocal.midi) > 0);
     assert.ok(Math.abs(harmony.midi - vocal.midi) <= 12);
   }
@@ -195,7 +200,7 @@ test("lyrics mode writes an original, deterministic guide melody", () => {
       assert.ok(Math.abs(note.driftCents) <= 5);
       if (index > 0) {
         const previous = phrase.notes[index - 1];
-        assert.ok(note.beat - (previous.beat + previous.dur) <= 1);
+        assert.ok(note.beat - (previous.beat + previous.dur) <= 0.35);
       }
     }
   }
@@ -211,6 +216,9 @@ test("lyrics mode writes an original, deterministic guide melody", () => {
   assert.ok(vocalEvents.every((event) => Math.abs(event.driftCents) <= 5));
   assert.ok(vocalEvents.every((event) => event.phraseId));
   assert.ok(vocalEvents.every((event) => Number.isInteger(event.phraseIndex)));
+  assert.ok(a.parts.vocals.some((note) => note.wordStart === true));
+  assert.ok(a.parts.vocals.some((note) => note.wordStart === false));
+  assert.ok(vocalEvents.some((event) => event.wordStart === true));
   assert.ok(vocalEvents.some((event) => event.legato));
   for (const entry of vocalEvents.filter((event) => event.legato)) {
     assert.ok(entry.gapBeats <= 0.35);
@@ -242,6 +250,109 @@ test("lyrics mode writes an original, deterministic guide melody", () => {
   const synthwave = buildArrangement({ ...shared, presetId: "synthwave" });
   const triphop = buildArrangement({ ...shared, presetId: "triphop" });
   assert.notEqual(synthwave.lyricsMeta.fingerprint, triphop.lyricsMeta.fingerprint);
+});
+
+test("lyrics guide stays inside each line's measure phrase", () => {
+  const lyrics = "one two three\nfour five six\nseven eight\nnine ten";
+  const arrangement = buildArrangement({
+    ...OPTIONS,
+    bars: 16,
+    mode: "lyrics",
+    lyrics,
+    voice: "female"
+  });
+  const phraseBeats = arrangement.lyricsMeta.barsPerLine * 4;
+  const byLine = new Map();
+  for (const note of arrangement.parts.melody) {
+    if (!byLine.has(note.lineIndex)) byLine.set(note.lineIndex, []);
+    byLine.get(note.lineIndex).push(note);
+  }
+  const starts = [];
+  for (let lineIndex = 0; lineIndex < arrangement.lyricsMeta.placedLines; lineIndex += 1) {
+    const notes = byLine.get(lineIndex);
+    assert.ok(notes?.length, `line ${lineIndex} has notes`);
+    const start = Math.min(...notes.map((note) => note.beat));
+    starts.push(start);
+    assert.equal(start % 4, 0, `line ${lineIndex} starts on a bar`);
+    if (lineIndex > 0) assert.equal(start - starts[lineIndex - 1], phraseBeats);
+    for (const note of notes) {
+      assert.ok(note.beat >= start && note.beat < start + phraseBeats);
+      assert.ok(note.beat + note.dur <= start + phraseBeats);
+    }
+    const end = Math.max(...notes.map((note) => note.beat + note.dur));
+    assert.ok(end <= start + phraseBeats - 0.2, `line ${lineIndex} leaves a breath`);
+    if (arrangement.lyricsMeta.lines[lineIndex].syllables >= 3) {
+      assert.ok(notes.some((note) => note.beat >= start + 4), `line ${lineIndex} uses its second bar`);
+    }
+  }
+});
+
+test("lyrics stay in register and phrase legato across presets", () => {
+  const lyrics = "one two three\nfour five six\nseven eight\nnine ten";
+  for (const preset of Object.values(PRESETS)) {
+    const arrangement = buildArrangement({
+      ...OPTIONS,
+      presetId: preset.id,
+      bars: 16,
+      mode: "lyrics",
+      lyrics,
+      voice: "female"
+    });
+    const byLine = new Map();
+    for (const note of arrangement.parts.melody) {
+      assert.ok(note.midi >= 55 && note.midi <= 80, `${preset.id} register`);
+      if (!byLine.has(note.lineIndex)) byLine.set(note.lineIndex, []);
+      byLine.get(note.lineIndex).push(note);
+    }
+    for (const [lineIndex, notes] of byLine) {
+      for (let index = 1; index < notes.length; index += 1) {
+        assert.notEqual(
+          notes[index].midi,
+          notes[index - 1].midi,
+          `${preset.id} line ${lineIndex} repeats a pitch`
+        );
+      }
+    }
+    for (let index = 1; index < arrangement.parts.vocals.length; index += 1) {
+      const note = arrangement.parts.vocals[index];
+      const previous = arrangement.parts.vocals[index - 1];
+      if (note.lineIndex !== previous.lineIndex) continue;
+      assert.ok(note.beat - (previous.beat + previous.dur) <= 0.35, `${preset.id} legato`);
+    }
+  }
+});
+
+test("lyric guide follows a rising/falling contour instead of one pitch", () => {
+  const lyrics = "hold the line and let it rise\nlet it rise into the sky";
+  for (const preset of Object.values(PRESETS)) {
+    const arrangement = buildArrangement({
+      ...OPTIONS,
+      presetId: preset.id,
+      bars: 16,
+      mode: "lyrics",
+      lyrics,
+      voice: "female"
+    });
+    const byLine = new Map();
+    for (const note of arrangement.parts.melody) {
+      if (!byLine.has(note.lineIndex)) byLine.set(note.lineIndex, []);
+      byLine.get(note.lineIndex).push(note.midi);
+    }
+    for (const [lineIndex, pitches] of byLine) {
+      assert.ok(pitches.length >= 4, `${preset.id} line ${lineIndex} has enough notes`);
+      const span = Math.max(...pitches) - Math.min(...pitches);
+      assert.ok(span >= 2, `${preset.id} line ${lineIndex} spans a contour`);
+      const directions = [];
+      for (let index = 1; index < pitches.length; index += 1) {
+        if (pitches[index] === pitches[index - 1]) continue;
+        directions.push(Math.sign(pitches[index] - pitches[index - 1]));
+      }
+      const turns = directions.some(
+        (direction, index) => index > 0 && direction !== directions[index - 1]
+      );
+      assert.ok(turns, `${preset.id} line ${lineIndex} changes direction`);
+    }
+  }
 });
 
 test("lyrics mode reports lines that do not fit", () => {

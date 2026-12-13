@@ -25,7 +25,6 @@ export const DEFAULT_SETTINGS = Object.freeze({
   loop: true,
   master: 0.85,
   smartChord: true,
-  speakAlong: false,
   voice: "none",
   voiceVibrato: 0.35,
   voiceBreath: 0.3,
@@ -259,7 +258,6 @@ export function normalizeSettings(raw = {}) {
     loop: source.loop === undefined ? true : Boolean(source.loop),
     master,
     smartChord: source.smartChord === undefined ? true : Boolean(source.smartChord),
-    speakAlong: Boolean(source.speakAlong),
     voice: VOICE_IDS.includes(voiceSettings.voice) ? voiceSettings.voice : DEFAULT_SETTINGS.voice,
     voiceVibrato: voiceSettings.vibrato,
     voiceBreath: voiceSettings.breath,
@@ -336,8 +334,13 @@ export function isSingingWords(settings) {
   return (
     normalized.mode === "lyrics" &&
     normalized.voice !== "none" &&
+    normalized.voice !== "blend" &&
     normalized.lyrics.trim().length > 0
   );
+}
+
+export function isLeadVoice(voice) {
+  return voice === "female" || voice === "male" || voice === "choir";
 }
 
 export function applyGuideAutoMute(settings) {

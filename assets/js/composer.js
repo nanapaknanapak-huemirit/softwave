@@ -45,6 +45,17 @@ export const PART_COLORS = {
   drums: "#a86b1f"
 };
 
+const LYRIC_LOW = 55;
+const LYRIC_HIGH = 80;
+
+const LYRIC_CONTOURS = [
+  [0, 1, 2, 3, 2, 1, 0],
+  [4, 3, 2, 1, 0, 1, 2],
+  [1, 2, 3, 2, 1, 2, 3],
+  [0, 2, 1, 3, 2, 4, 3],
+  [2, 1, 3, 2, 4, 3, 2]
+];
+
 export function activeParts(arrangement) {
   return PART_ORDER.filter((part) => {
     if (part !== "vocals" && part !== "harmony") return true;
@@ -139,7 +150,7 @@ function harmonyMidiFor(note, rootMidi, scaleName, beatsPerBar, chordAt) {
   const strong = isStrongBeat(note.beat);
   for (const interval of [3, 4, 8, 9, 12]) {
     const midi = note.midi - interval;
-    if (midi < 48 || midi > 76) continue;
+    if (midi < 40 || midi > 76) continue;
     const pitch = ((midi % 12) + 12) % 12;
     const chordTone = classes.has(pitch);
     if (strong && !chordTone) continue;
@@ -147,7 +158,7 @@ function harmonyMidiFor(note, rootMidi, scaleName, beatsPerBar, chordAt) {
     if (!chordTone && !diatonic) continue;
     return midi;
   }
-  return nearestChordMidi(note.midi - 5, rootMidi, scaleName, degree, 48, Math.min(76, note.midi - 1), {
+  return nearestChordMidi(note.midi - 5, rootMidi, scaleName, degree, 40, Math.min(76, note.midi - 1), {
     origin: note.midi,
     direction: -1
   });
@@ -655,7 +666,7 @@ export function buildArrangement(options = {}) {
         velocity: 0.8
       }));
       const prepared = hasEdits
-        ? applyMelodyEdits(lockedNotes, editList, keyFinal, scaleFinal, 55, 88, harmony)
+        ? applyMelodyEdits(lockedNotes, editList, keyFinal, scaleFinal, LYRIC_LOW, LYRIC_HIGH, harmony)
         : lockedNotes;
       const fitted = fitWordsToMelody(prepared, analysis, {
         barsPerLine: melodyLock.barsPerLine,
@@ -666,6 +677,7 @@ export function buildArrangement(options = {}) {
         const intensity = section?.intensity ?? 0.6;
         return {
           ...note,
+          midi: fitSingle(note.midi, LYRIC_LOW, LYRIC_HIGH),
           genreId: section?.genreId,
           velocity: clamp(note.velocity * (0.82 + intensity * 0.18), 0.2, 1)
         };
@@ -760,9 +772,11 @@ export function buildArrangement(options = {}) {
 
   composeDrums(parts.drums, sections, beatsPerBar, rng.fork("drums"));
 
+  if (lyricsMode) applyVocalDurations(parts.melody);
+
   if (lyricsMode && voiceSettings.voice !== "none") {
     for (const note of parts.melody) {
-      parts.vocals.push({ ...note, part: "vocals" });
+      parts.vocals.push({ ...note, part: "vocals", dur: note.vocalDur ?? note.dur });
     }
     for (const note of parts.vocals) {
       parts.harmony.push({
@@ -1159,7 +1173,7 @@ function composeStructuredLyrics(
   options = {}
 ) {
   const smartChord = Boolean(options.smartChord);
-  const base = melodyBase(key, preset.melody.octave);
+  const base = melodyBase(key, 4);
   let previousStep = rng.int(0, 6);
   let capacity = 0;
   let placedLines = 0;
@@ -1182,26 +1196,13 @@ function composeStructuredLyrics(
       const line = plan.placed[i];
       const lineStartBar = sectionStartBar + i * plan.barsPerLine;
       const phraseBeats = plan.barsPerLine * beatsPerBar;
-      const rhythm = buildLyricRhythm(line, phraseBeats, rng.fork(`line-${line.index}`));
-      const steps = [];
-
-      for (let n = 0; n < rhythm.notes.length; n += 1) {
-        const note = rhythm.notes[n];
+      const rhythm = buildLyricRhythm(line, phraseBeats, rng.fork(`line-${line.index}`), beatsPerBar);
+      const degreeFor = (note) => {
         const barOffset = Math.min(plan.barsPerLine - 1, Math.floor(note.beat / beatsPerBar));
-        const degree = chordAt(lineStartBar + barOffset);
-        const strong = note.stress || Math.abs(note.beat % 2) < 1e-6;
-        let step;
-        if (motif && i % 2 === 1) {
-          const prior = motif.steps[n] ?? motif.steps[motif.steps.length - 1] ?? previousStep;
-          step = prior + rng.pick([-1, 0, 0, 1]);
-        } else {
-          step = previousStep + rng.pick(strong ? [-2, -1, 0, 1, 2] : [-1, 0, 0, 1]);
-        }
-        step = clamp(step, -5, 14);
-        if (strong) step = snapToChord(rng, step, degree, scale);
-        steps.push(step);
-        previousStep = step;
-      }
+        return chordAt(lineStartBar + barOffset);
+      };
+      const steps = lyricStepLine(rhythm, rng, degreeFor, scale, previousStep, motif, i);
+      if (steps.length) previousStep = steps[steps.length - 1];
 
       if (smartChord && rhythm.notes.length) {
         const lastIndex = rhythm.notes.length - 1;
@@ -1214,7 +1215,8 @@ function composeStructuredLyrics(
           rng,
           steps[lastIndex],
           chordAt(lineStartBar + barOffset),
-          scale
+          scale,
+          lastIndex > 0 ? steps[lastIndex - 1] : null
         );
       }
 
@@ -1222,7 +1224,7 @@ function composeStructuredLyrics(
 
       for (let n = 0; n < rhythm.notes.length; n += 1) {
         const note = rhythm.notes[n];
-        const midi = clamp(base + scaleDegree(0, scale, steps[n]), 55, 88);
+        const midi = clamp(base + scaleDegree(0, scale, steps[n]), LYRIC_LOW, LYRIC_HIGH);
         part.push({
           part: "melody",
           melodyIndex: part.length,
@@ -1235,7 +1237,10 @@ function composeStructuredLyrics(
             1
           ),
           vowel: note.vowel,
+          glide: note.glide ?? null,
           syllable: note.syllable,
+          wordStart: Boolean(note.wordStart),
+          wordEnd: Boolean(note.wordEnd),
           onset: note.onset,
           coda: note.coda,
           lineIndex: line.index,
@@ -1278,7 +1283,7 @@ function composeLyricMelody(
   const plan = planLyricPhrases(analysis.lines, middleBars);
   const slots = buildLyricSlots(sections, plan.barsPerLine);
   const smartChord = Boolean(options.smartChord);
-  const base = melodyBase(key, preset.melody.octave);
+  const base = melodyBase(key, 4);
   let previousStep = rng.int(0, 6);
   let motif = null;
 
@@ -1287,26 +1292,13 @@ function composeLyricMelody(
     const slot = slots[i];
     if (!slot) break;
     const phraseBeats = plan.barsPerLine * beatsPerBar;
-    const rhythm = buildLyricRhythm(line, phraseBeats, rng.fork(`line-${line.index}`));
-    const steps = [];
-
-    for (let n = 0; n < rhythm.notes.length; n += 1) {
-      const note = rhythm.notes[n];
+    const rhythm = buildLyricRhythm(line, phraseBeats, rng.fork(`line-${line.index}`), beatsPerBar);
+    const degreeFor = (note) => {
       const barOffset = Math.min(plan.barsPerLine - 1, Math.floor(note.beat / beatsPerBar));
-      const degree = chordAt(slot.startBar + barOffset);
-      const strong = note.stress || Math.abs(note.beat % 2) < 1e-6;
-      let step;
-      if (motif && i % 2 === 1) {
-        const prior = motif.steps[n] ?? motif.steps[motif.steps.length - 1] ?? previousStep;
-        step = prior + rng.pick([-1, 0, 0, 1]);
-      } else {
-        step = previousStep + rng.pick(strong ? [-2, -1, 0, 1, 2] : [-1, 0, 0, 1]);
-      }
-      step = clamp(step, -5, 14);
-      if (strong) step = snapToChord(rng, step, degree, scale);
-      steps.push(step);
-      previousStep = step;
-    }
+      return chordAt(slot.startBar + barOffset);
+    };
+    const steps = lyricStepLine(rhythm, rng, degreeFor, scale, previousStep, motif, i);
+    if (steps.length) previousStep = steps[steps.length - 1];
 
     if (smartChord && rhythm.notes.length) {
       const lastIndex = rhythm.notes.length - 1;
@@ -1319,7 +1311,8 @@ function composeLyricMelody(
         rng,
         steps[lastIndex],
         chordAt(slot.startBar + barOffset),
-        scale
+        scale,
+        lastIndex > 0 ? steps[lastIndex - 1] : null
       );
     }
 
@@ -1327,7 +1320,7 @@ function composeLyricMelody(
     const sectionPreset = slot.section?.preset || preset;
     for (let n = 0; n < rhythm.notes.length; n += 1) {
       const note = rhythm.notes[n];
-      const midi = clamp(base + scaleDegree(0, scale, steps[n]), 55, 88);
+      const midi = clamp(base + scaleDegree(0, scale, steps[n]), LYRIC_LOW, LYRIC_HIGH);
       const velocity = clamp(
         (note.stress ? 0.9 : 0.72) + slot.intensity * 0.08 + rng.float(-0.04, 0.04),
         0.2,
@@ -1341,7 +1334,10 @@ function composeLyricMelody(
         midi,
         velocity,
         vowel: note.vowel,
+        glide: note.glide ?? null,
         syllable: note.syllable,
+        wordStart: Boolean(note.wordStart),
+        wordEnd: Boolean(note.wordEnd),
         onset: note.onset,
         coda: note.coda,
         lineIndex: i,
@@ -1477,7 +1473,7 @@ function varyPhrase(rng, motif, chordDegrees, scale, barsHere) {
     });
 }
 
-function snapToChord(rng, step, chordDegree, scale) {
+function snapToChord(rng, step, chordDegree, scale, avoidStep = null) {
   const chordClasses = chordPitchClasses(0, scale, chordDegree, 4);
   const candidates = [];
   for (let delta = -2; delta <= 2; delta += 1) {
@@ -1488,10 +1484,75 @@ function snapToChord(rng, step, chordDegree, scale) {
     }
   }
   if (!candidates.length) return step;
-  candidates.sort((a, b) => a.distance - b.distance);
-  const bestDistance = candidates[0].distance;
-  const best = candidates.filter((candidate) => candidate.distance === bestDistance);
+  const alternatives = candidates.filter((candidate) => candidate.step !== avoidStep);
+  const pool = alternatives.length ? alternatives : candidates;
+  pool.sort((a, b) => a.distance - b.distance);
+  const bestDistance = pool[0].distance;
+  const best = pool.filter((candidate) => candidate.distance === bestDistance);
   return rng.pick(best).step;
+}
+
+function contourAt(shape, progress) {
+  const position = clamp(progress, 0, 1) * (shape.length - 1);
+  const index = Math.min(shape.length - 2, Math.floor(position));
+  const mix = position - index;
+  return shape[index] + (shape[index + 1] - shape[index]) * mix;
+}
+
+function lyricStepLine(rhythm, rng, degreeFor, scale, previousStep, motif, lineIndex) {
+  const shape = rng.pick(LYRIC_CONTOURS);
+  const center = 2 + rng.int(0, 2);
+  const spread = 2 + rng.int(0, 2);
+  const steps = [];
+  let current = previousStep;
+  const total = rhythm.notes.length;
+
+  for (let n = 0; n < total; n += 1) {
+    const note = rhythm.notes[n];
+    const progress = total > 1 ? n / (total - 1) : 0;
+    const target = clamp(
+      Math.round(center + ((contourAt(shape, progress) - 2) / 2) * spread),
+      -2,
+      9
+    );
+    let step;
+    if (motif && lineIndex % 2 === 1) {
+      const prior = motif.steps[n] ?? motif.steps[motif.steps.length - 1] ?? previousStep;
+      step = Math.round((target + prior) / 2) + rng.pick([-1, 0, 0, 1]);
+      step = clamp(step, current - 4, current + 4);
+    } else {
+      const leap = clamp(target - current, -3, 3);
+      step = current + leap + rng.pick([-1, 0, 0, 1]);
+    }
+    step = clamp(step, -3, 9);
+    if (n > 0 && step === current) {
+      const direction = Math.sign(target - current) || rng.pick([-1, 1]);
+      step = clamp(step + direction, -3, 9);
+    }
+    if (note.stress || Math.abs(note.beat % 2) < 1e-6) {
+      step = snapToChord(rng, step, degreeFor(note), scale, n > 0 ? current : null);
+    }
+    steps.push(step);
+    current = step;
+  }
+
+  return steps;
+}
+
+function applyVocalDurations(notes) {
+  const ordered = notes.slice().sort((a, b) => a.beat - b.beat);
+  for (let i = 0; i < ordered.length; i += 1) {
+    const note = ordered[i];
+    let next = null;
+    for (let j = i + 1; j < ordered.length; j += 1) {
+      if (ordered[j].lineIndex !== note.lineIndex) continue;
+      if (ordered[j].beat > note.beat + 1e-6) {
+        next = ordered[j];
+        break;
+      }
+    }
+    note.vocalDur = next ? Math.max(0.15, next.beat - note.beat) : Math.max(0.15, note.dur);
+  }
 }
 
 function pickRhythm(rng, density) {
@@ -1545,7 +1606,10 @@ export function flatten(arrangement) {
         secondsPerBeat: section?.secondsPerBeat ?? arrangement.secondsPerBeat
       };
       if (note.vowel) event.vowel = note.vowel;
+      if (note.glide) event.glide = note.glide;
       if (note.syllable) event.syllable = note.syllable;
+      if (note.wordStart) event.wordStart = true;
+      if (note.wordEnd) event.wordEnd = true;
       if (note.onset?.length) event.onset = note.onset.slice();
       if (note.coda?.length) event.coda = note.coda.slice();
       if (note.strum) event.strum = note.strum;
@@ -1582,7 +1646,7 @@ export function flatten(arrangement) {
       event.prevMidi = prior.midi;
       event.prevVowel = prior.vowel || null;
       event.gapBeats = gap;
-      event.legato = gap <= 0.35 && Math.abs(event.midi - prior.midi) <= 12;
+      event.legato = gap <= 0.35;
     } else {
       event.prevMidi = null;
       event.prevVowel = null;

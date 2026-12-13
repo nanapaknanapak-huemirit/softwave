@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { lineTexts, pickSpeechVoice, speechSupported } from "../assets/js/speech.js";
+import { SPEECH_LANG, lineTexts, pickSpeechVoice, speechSupported } from "../assets/js/speech.js";
 
 test("speechSupported is false outside a browser", () => {
   assert.equal(speechSupported(), false);
@@ -29,7 +29,18 @@ test("pickSpeechVoice prefers an exact language, then the same base language", (
   assert.equal(pickSpeechVoice(voices, "en")?.name, "US");
   assert.equal(pickSpeechVoice(voices, "en-GB")?.name, "UK");
   assert.equal(pickSpeechVoice(voices, "en-US")?.name, "US");
-  assert.equal(pickSpeechVoice([{ name: "Only", lang: "fr-FR" }], "en")?.name, "Only");
+  assert.equal(pickSpeechVoice([{ name: "Only", lang: "fr-FR" }], "en"), null);
+  assert.equal(pickSpeechVoice(voices, "de-DE")?.name, "Deutsch");
   assert.equal(pickSpeechVoice([], "en"), null);
   assert.equal(pickSpeechVoice(null, "en"), null);
+});
+
+test("spoken preview requests English rather than the browser locale", () => {
+  assert.equal(SPEECH_LANG, "en");
+  const voices = [
+    { name: "Deutsch", lang: "de-DE" },
+    { name: "English", lang: "en-US" }
+  ];
+  assert.equal(pickSpeechVoice(voices, SPEECH_LANG)?.name, "English");
+  assert.equal(pickSpeechVoice([{ name: "Deutsch", lang: "de-DE" }], SPEECH_LANG), null);
 });

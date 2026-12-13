@@ -24,8 +24,8 @@ const REVERB_SENDS = Object.freeze({
   chords: 0.6,
   arp: 0.5,
   melody: 0.5,
-  vocals: 0.3,
-  harmony: 0.28
+  vocals: 0.22,
+  harmony: 0.2
 });
 
 const DELAY_SENDS = Object.freeze({
@@ -35,8 +35,8 @@ const DELAY_SENDS = Object.freeze({
   chords: 0.28,
   arp: 0.45,
   melody: 0.45,
-  vocals: 0.1,
-  harmony: 0.08
+  vocals: 0.06,
+  harmony: 0.05
 });
 
 export function partReverbSend(name) {

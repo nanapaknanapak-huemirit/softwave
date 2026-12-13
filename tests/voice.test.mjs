@@ -8,6 +8,7 @@ import {
   choirPlan,
   formantsFor,
   normalizeVoiceSettings,
+  tuneFormants,
   VOCAL_STYLE_DEFAULT,
   vocalStyleFor,
   splitVowelGroups,
@@ -45,28 +46,28 @@ test("normalizeVoiceSettings repairs types and clamps controls", () => {
 test("vowel groups map common English and Dutch spellings", () => {
   assert.deepEqual(splitVowelGroups("mooi-e"), ["ooi", "e"]);
   assert.deepEqual(splitVowelGroups("lief-de"), ["ie", "e"]);
-  assert.equal(vowelKeyForGroup("ooi"), "o");
-  assert.equal(vowelKeyForGroup("ui"), "u");
-  assert.equal(vowelKeyForGroup("eu"), "u");
-  assert.equal(vowelKeyForGroup("ou"), "o");
-  assert.equal(vowelKeyForGroup("ie"), "i");
-  assert.equal(vowelKeyForGroup("eau"), "o");
+  assert.equal(vowelKeyForGroup("ooi"), "oy");
+  assert.equal(vowelKeyForGroup("ui"), "uw");
+  assert.equal(vowelKeyForGroup("eu"), "uw");
+  assert.equal(vowelKeyForGroup("ou"), "aw");
+  assert.equal(vowelKeyForGroup("ie"), "iy");
+  assert.equal(vowelKeyForGroup("eau"), "ow");
   assert.equal(vowelKeyForGroup(""), "schwa");
   assert.deepEqual(splitVowelGroups("mijn"), ["ei"]);
-  assert.equal(vowelKeyForGroup(splitVowelGroups("mijn")[0]), "e");
-  assert.deepEqual(syllableVowels("zijn", 1), [{ token: "ei", vowel: "e" }]);
+  assert.equal(vowelKeyForGroup(splitVowelGroups("mijn")[0]), "ey");
+  assert.deepEqual(syllableVowels("zijn", 1), [{ token: "ey", vowel: "ey" }]);
 });
 
 test("syllableVowels keeps one entry per counted syllable", () => {
   assert.deepEqual(syllableVowels("mooi-e", 2), [
-    { token: "ooi", vowel: "o" },
-    { token: "e", vowel: "e" }
+    { token: "oy", vowel: "oy" },
+    { token: "eh", vowel: "eh" }
   ]);
   const silent = syllableVowels("hmm", 1);
   assert.deepEqual(silent, [{ token: "", vowel: "schwa" }]);
   const padded = syllableVowels("huis", 3);
   assert.equal(padded.length, 3);
-  assert.ok(padded.every((entry) => entry.vowel === "u"));
+  assert.ok(padded.every((entry) => entry.vowel === "uw"));
 });
 
 test("syllablePhonemes carries consonants into the lyric pipeline", () => {
@@ -75,20 +76,20 @@ test("syllablePhonemes carries consonants into the lyric pipeline", () => {
   assert.deepEqual(hello[0].onset, ["h"]);
   assert.deepEqual(hello[0].coda, ["l"]);
   assert.deepEqual(hello[1].onset, ["l"]);
-  assert.equal(hello[0].vowel, "e");
+  assert.equal(hello[0].vowel, "eh");
   const line = analyzeLine("hello world");
   assert.deepEqual(line.phonemes[0].onset, ["h"]);
   assert.deepEqual(line.phonemes[1].onset, ["l"]);
-  assert.deepEqual(line.phonemes[2].coda, ["r", "l", "d"]);
+  assert.deepEqual(line.phonemes[2].coda, ["l", "d"]);
   const rhythm = buildLyricRhythm(line, 8, new Rng("phonemes"));
   assert.deepEqual(rhythm.notes[0].onset, ["h"]);
-  assert.deepEqual(rhythm.notes[2].coda, ["r", "l", "d"]);
+  assert.deepEqual(rhythm.notes[2].coda, ["l", "d"]);
 });
 
 test("analyzeLine attaches vowels to every syllable and note", () => {
   const line = analyzeLine("mooi-e lief-de");
   assert.equal(line.syllables, 4);
-  assert.deepEqual(line.vowels, ["o", "e", "i", "e"]);
+  assert.deepEqual(line.vowels, ["oy", "eh", "iy", "eh"]);
   assert.equal(line.syllableTokens.length, 4);
   const rhythm = buildLyricRhythm(line, 8, new Rng("vowels"));
   assert.equal(rhythm.notes.length, 4);
@@ -99,7 +100,7 @@ test("analyzeLine attaches vowels to every syllable and note", () => {
 });
 
 test("formants and voice profiles differ by voice type", () => {
-  const female = formantsFor("a", "female");
+  const female = formantsFor("aa", "female");
   const male = formantsFor("a", "male");
   assert.equal(female.length, 3);
   assert.equal(male.length, 3);
@@ -163,6 +164,14 @@ test("diction plan strengthens syllable consonants but stays bounded", () => {
   assert.ok(MIN_CONSONANT_SECONDS >= 0.015, "plosives keep an audible minimum length");
 });
 
+test("word-initial syllables articulate harder than mid-word syllables", () => {
+  const mid = articulationPlan(0.6, false, 0.4, 1, null, false);
+  const start = articulationPlan(0.6, false, 0.4, 1, null, true);
+  assert.ok(start.level > mid.level);
+  assert.ok(start.onsetBudget > mid.onsetBudget);
+  assert.equal(start.codaBudget, mid.codaBudget);
+});
+
 test("quieter blend/choir layers keep proportionally quieter consonants", () => {
   const full = articulationPlan(0.8, false, 0.5, 1);
   const soft = articulationPlan(0.8, false, 0.5, 0.5);
@@ -216,15 +225,31 @@ test("vocal styles stay in bounded ranges for every preset", () => {
 });
 
 test("formant shift scales the vowel table", () => {
-  const base = formantsFor("a", "female");
-  const bright = formantsFor("a", "female", 1.1);
-  const dark = formantsFor("a", "female", 0.92);
+  const base = formantsFor("aa", "female");
+  const bright = formantsFor("aa", "female", 1.1);
+  const dark = formantsFor("aa", "female", 0.92);
   bright.forEach((entry, index) => {
     assert.ok(Math.abs(entry.frequency - base[index].frequency * 1.1) < 1e-9);
     assert.equal(entry.gain, base[index].gain);
   });
   assert.ok(dark[1].frequency < base[1].frequency);
-  assert.deepEqual(formantsFor("a", "female"), base);
+  assert.deepEqual(formantsFor("aa", "female"), base);
+});
+
+test("high fundamentals tune the first formant and add presence", () => {
+  const base = formantsFor("iy", "female");
+  const low = formantsFor("iy", "female", 1, 180);
+  assert.deepEqual(low, base);
+  assert.deepEqual(tuneFormants(base, 0), base);
+
+  const tuned = formantsFor("iy", "female", 1, 700);
+  assert.ok(tuned[0].frequency > base[0].frequency);
+  assert.ok(tuned[0].q < base[0].q);
+  assert.equal(tuned[1].frequency, base[1].frequency);
+  assert.equal(tuned[2].frequency, base[2].frequency);
+  assert.equal(tuned.length, 4);
+  assert.ok(tuned[3].frequency > 3000);
+  assert.equal(formantsFor("iy", "female", 1, 700).length, 4);
 });
 
 test("style scales articulation budgets and consonant peak", () => {
