@@ -18,7 +18,7 @@ import {
   vowelKeyForGroup
 } from "../assets/js/voice.js";
 import { analyzeLine, buildLyricRhythm } from "../assets/js/lyrics.js";
-import { articulationPlan, consonantPeak, MIN_CONSONANT_SECONDS } from "../assets/js/instruments.js";
+import { articulationPlan, consonantPeak, MIN_CONSONANT_SECONDS, vocalOnsetLead } from "../assets/js/instruments.js";
 import { PRESETS } from "../assets/js/presets.js";
 import { Rng } from "../assets/js/seed.js";
 
@@ -266,4 +266,16 @@ test("style scales articulation budgets and consonant peak", () => {
   const hard = consonantPeak(0.6, 0.7, 0.8, 1.2);
   assert.ok(hard > soft);
   assert.equal(consonantPeak(0.6, 0.7, 0.8), consonantPeak(0.6, 0.7, 0.8, 1));
+});
+
+test("vocal onset consonants pre-roll ahead of the beat", () => {
+  const lead = vocalOnsetLead(0.12);
+  assert.ok(lead > 0, "consonants start before the beat");
+  assert.ok(lead <= 0.048 + 1e-9, "pre-roll stays subtle");
+  assert.equal(vocalOnsetLead(0), 0);
+  assert.equal(vocalOnsetLead(Number.NaN), 0);
+  const tight = vocalOnsetLead(0.12, 0.02);
+  assert.ok(tight <= 0.008 + 1e-9, "a close previous note limits the pre-roll");
+  assert.equal(vocalOnsetLead(0.12, 0.005), 0);
+  assert.ok(vocalOnsetLead(0.12, Infinity) >= tight);
 });

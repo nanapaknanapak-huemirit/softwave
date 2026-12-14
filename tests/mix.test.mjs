@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { partPan, partDelaySend, partReverbSend } from "../assets/js/effects.js";
+import { partPan, partDelaySend, partReverbSend, softClipCurve } from "../assets/js/effects.js";
 import { PRESETS } from "../assets/js/presets.js";
 import { PART_ORDER } from "../assets/js/composer.js";
 
@@ -56,4 +56,16 @@ test("unknown parts fall back to sensibly dry sends", () => {
   assert.equal(typeof partDelaySend("mystery"), "number");
   assert.ok(partReverbSend("mystery") <= 0.5);
   assert.ok(partDelaySend("mystery") <= 0.45);
+});
+
+test("soft clip curve is bounded, centred and monotonic", () => {
+  const curve = softClipCurve(1.12, 257);
+  assert.equal(curve.length, 257);
+  assert.ok(Math.abs(curve[0] + 1) < 1e-6);
+  assert.ok(Math.abs(curve[256] - 1) < 1e-6);
+  assert.ok(Math.abs(curve[128]) < 1e-6);
+  for (let index = 1; index < curve.length; index += 1) {
+    assert.ok(curve[index] >= curve[index - 1], "curve rises from -1 to 1");
+    assert.ok(curve[index] <= 1 && curve[index] >= -1);
+  }
 });

@@ -1503,7 +1503,7 @@ async function exportWav() {
   setStatus("Rendering offline audio…", "busy");
   await new Promise((resolve) => setTimeout(resolve, 40));
   try {
-    const buffer = await renderArrangement(target);
+    const buffer = await renderArrangement(target, { sampleRate: 48000 });
     const blob = wavBlob(buffer);
     const name = `${slugify(target.title)}-${target.tempo}bpm.wav`;
     downloadBlob(blob, name);
@@ -1530,10 +1530,10 @@ async function exportMp3() {
   setStatus("Rendering offline audio…", "busy");
   await new Promise((resolve) => setTimeout(resolve, 40));
   try {
-    const buffer = await renderArrangement(target);
+    const buffer = await renderArrangement(target, { sampleRate: 48000 });
     setStatus("Encoding MP3… 0%", "busy");
     const bytes = await encodeMp3(buffer, {
-      bitrate: 192,
+      bitrate: 256,
       onProgress: (percent) => setStatus(`Encoding MP3… ${percent}%`, "busy")
     });
     const blob = mp3Blob(bytes);

@@ -196,10 +196,12 @@ export class Transport {
       const time = this.startTime + absoluteSeconds;
       if (time > horizon) break;
 
-      if (time >= now - 0.03) {
+      const staleWindow = event.phraseId ? 0.09 : 0.03;
+      if (time >= now - staleWindow) {
+        const when = event.phraseId ? Math.max(time, now - staleWindow) : Math.max(time, now);
         this.kit.play(
           event,
-          Math.max(time, now),
+          when,
           this.mix.parts[event.part],
           this.registry
         );

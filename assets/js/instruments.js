@@ -12,6 +12,15 @@ import {
 const VOICE_MAKEUP = 5.4;
 const CONSONANT_GAIN_BOOST = 1.7;
 const MIN_CONSONANT_SECONDS = 0.022;
+const VOCAL_ONSET_LEAD = 0.048;
+const VOCAL_VOWEL_ATTACK = 0.032;
+
+export function vocalOnsetLead(onsetBudget, gapSeconds = Infinity) {
+  const budget = Math.max(0, Number(onsetBudget) || 0);
+  const gap = Number.isFinite(gapSeconds) ? Math.max(0, gapSeconds) : Infinity;
+  const lead = Math.min(VOCAL_ONSET_LEAD, budget * 0.6, Math.max(0, gap - 0.012));
+  return Math.max(0, lead);
+}
 
 const SONORANT_FORMANTS = {
   m: [[250, 1, 7], [1000, 0.35, 9], [2300, 0.1, 10]],
@@ -744,13 +753,16 @@ export class Kit {
         const codaKeys = Array.isArray(note.coda) ? note.coda : [];
         const frequency = midiToFreq(note.midi) * Math.pow(2, (plan.octaveShift || 0) / 12);
         if (onsetKeys.length) {
-          const step = Math.max(0.012, onsetBudget / onsetKeys.length);
-          let cursor = at;
+          const previousAt = previous ? noteTime(previous) : -Infinity;
+          const lead = vocalOnsetLead(onsetBudget, at - previousAt);
+          const window = onsetBudget + lead;
+          const step = Math.max(0.012, window / onsetKeys.length);
+          let cursor = at - lead;
           for (const key of onsetKeys) {
             const profile = consonantProfile(key, plan.formantType || "female");
             const consonantDuration = Math.min(
               Math.max(profile.duration * style.consonantLength, MIN_CONSONANT_SECONDS),
-              Math.max(MIN_CONSONANT_SECONDS, onsetBudget - (cursor - at))
+              Math.max(MIN_CONSONANT_SECONDS, window - (cursor - (at - lead)))
             );
             this.consonant(key, cursor, consonantDuration, articulation, registry, {
               frequency,
@@ -795,7 +807,7 @@ export class Kit {
         0.0001,
         1
       );
-    const attack = (isBlendLayer ? 0.03 : 0.045) * style.attack;
+    const attack = (isBlendLayer ? 0.028 : VOCAL_VOWEL_ATTACK) * style.attack;
     const release = (isBlendLayer ? 0.3 : 0.22) * style.release;
     const sustain = clamp((isBlendLayer ? 0.66 : 0.72) * style.sustain, 0.2, 1);
     gain.gain.setValueAtTime(0.0001, start);
@@ -819,7 +831,7 @@ export class Kit {
           Math.max(0.0001, notePeak(previous) * dip),
           Math.max(start + attack, at - 0.016)
         );
-        gain.gain.linearRampToValueAtTime(notePeak(note), at + 0.028);
+        gain.gain.linearRampToValueAtTime(notePeak(note), at + 0.004);
       }
     }
     const releaseStart = Math.max(start + attack, end - 0.02, noteTime(last) + 0.02);
@@ -1044,13 +1056,16 @@ export class Kit {
         Boolean(event.wordStart)
       );
       if (onsetKeys.length) {
-        const step = Math.max(0.012, onsetBudget / onsetKeys.length);
-        let cursor = start;
+        const gap = legato ? Math.max(0, (Number(event.gapBeats) || 0) * this.spbFor(event)) : Infinity;
+        const lead = vocalOnsetLead(onsetBudget, gap);
+        const window = onsetBudget + lead;
+        const step = Math.max(0.012, window / onsetKeys.length);
+        let cursor = start - lead;
         for (const key of onsetKeys) {
           const profile = consonantProfile(key, plan.formantType || "female");
           const duration = Math.min(
             Math.max(profile.duration * style.consonantLength, MIN_CONSONANT_SECONDS),
-            Math.max(MIN_CONSONANT_SECONDS, onsetBudget - (cursor - start))
+            Math.max(MIN_CONSONANT_SECONDS, window - (cursor - (start - lead)))
           );
           this.consonant(key, cursor, duration, articulation, registry, {
             frequency,
@@ -1093,7 +1108,7 @@ export class Kit {
           release: 0.3 * style.release
         }
       : {
-          attack: (legato ? 0.008 : 0.045) * style.attack,
+          attack: (legato ? 0.008 : VOCAL_VOWEL_ATTACK) * style.attack,
           decay: legato ? 0.05 : 0.12,
           sustain: clamp(0.72 * style.sustain, 0.2, 1),
           release: 0.22 * style.release

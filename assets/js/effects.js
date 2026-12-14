@@ -47,6 +47,18 @@ export function partDelaySend(name) {
   return DELAY_SENDS[name] ?? 0.45;
 }
 
+export function softClipCurve(amount = 1.12, samples = 2048) {
+  const drive = Math.max(1, Number(amount) || 1);
+  const size = Math.max(2, Math.round(Number(samples) || 2048));
+  const curve = new Float32Array(size);
+  const norm = Math.tanh(drive);
+  for (let index = 0; index < size; index += 1) {
+    const x = (index / (size - 1)) * 2 - 1;
+    curve[index] = Math.tanh(x * drive) / norm;
+  }
+  return curve;
+}
+
 export function makeImpulseResponse(ctx, seconds = 2.5, decay = 2.5) {
   const rate = ctx.sampleRate;
   const length = Math.max(1, Math.floor(rate * seconds));
@@ -86,12 +98,25 @@ export function buildMix(ctx, preset, destination = ctx.destination) {
   highpass.type = "highpass";
   highpass.frequency.value = 28;
 
+  const saturator = track(ctx.createWaveShaper());
+  saturator.curve = softClipCurve(1.12);
+  saturator.oversample = "4x";
+
+  const limiter = track(ctx.createDynamicsCompressor());
+  limiter.threshold.value = -1.5;
+  limiter.knee.value = 0;
+  limiter.ratio.value = 20;
+  limiter.attack.value = 0.003;
+  limiter.release.value = 0.12;
+
   const dry = track(ctx.createGain());
   dry.gain.value = 1;
 
   dry.connect(highpass);
   highpass.connect(compressor);
-  compressor.connect(master);
+  compressor.connect(saturator);
+  saturator.connect(limiter);
+  limiter.connect(master);
   master.connect(destination);
 
   const reverb = track(ctx.createConvolver());
@@ -121,12 +146,20 @@ export function buildMix(ctx, preset, destination = ctx.destination) {
   const vocalBus = track(ctx.createGain());
   const vocalHighpass = track(ctx.createBiquadFilter());
   vocalHighpass.type = "highpass";
-  vocalHighpass.frequency.value = 110;
+  vocalHighpass.frequency.value = 105;
+  const vocalTone = track(ctx.createBiquadFilter());
+  vocalTone.type = "lowshelf";
+  vocalTone.frequency.value = 220;
+  vocalTone.gain.value = -1.5;
   const vocalPresence = track(ctx.createBiquadFilter());
   vocalPresence.type = "peaking";
   vocalPresence.frequency.value = 2600;
   vocalPresence.Q.value = 0.9;
-  vocalPresence.gain.value = 2.5;
+  vocalPresence.gain.value = 3;
+  const vocalDeEss = track(ctx.createBiquadFilter());
+  vocalDeEss.type = "highshelf";
+  vocalDeEss.frequency.value = 6800;
+  vocalDeEss.gain.value = -2.5;
   const vocalCompressor = track(ctx.createDynamicsCompressor());
   vocalCompressor.threshold.value = -22;
   vocalCompressor.knee.value = 18;
@@ -134,8 +167,10 @@ export function buildMix(ctx, preset, destination = ctx.destination) {
   vocalCompressor.attack.value = 0.005;
   vocalCompressor.release.value = 0.18;
   vocalBus.connect(vocalHighpass);
-  vocalHighpass.connect(vocalPresence);
-  vocalPresence.connect(vocalCompressor);
+  vocalHighpass.connect(vocalTone);
+  vocalTone.connect(vocalPresence);
+  vocalPresence.connect(vocalDeEss);
+  vocalDeEss.connect(vocalCompressor);
   vocalCompressor.connect(dry);
 
   const parts = {};
