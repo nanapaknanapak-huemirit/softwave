@@ -213,13 +213,15 @@ export function renderMedleyTray(container, medley, handlers = {}) {
   });
 }
 
-export function renderMixer(container, mix, onChange, parts = PART_ORDER) {
+export function renderMixer(container, mix, onChange, parts = PART_ORDER, inactiveParts = []) {
   if (!container) return;
+  const inactive = new Set(inactiveParts);
   container.textContent = "";
   for (const part of parts) {
     const state = mix?.[part] || { volume: 0.5, muted: false, solo: false };
     const strip = document.createElement("div");
     strip.className = "mix-strip";
+    strip.classList.toggle("is-inactive", inactive.has(part));
     strip.dataset.part = part;
     strip.style.setProperty("--mix-color", PART_COLORS[part]);
 
@@ -285,11 +287,12 @@ export function renderMixer(container, mix, onChange, parts = PART_ORDER) {
     strip.append(head, range, buttons);
     container.append(strip);
   }
-  updateMixer(container, mix);
+  updateMixer(container, mix, parts, inactiveParts);
 }
 
-export function updateMixer(container, mix, parts = PART_ORDER) {
+export function updateMixer(container, mix, parts = PART_ORDER, inactiveParts = []) {
   if (!container || !mix) return;
+  const inactive = new Set(inactiveParts);
   for (const part of parts) {
     const strip = container.querySelector(`[data-part="${part}"]`);
     if (!strip) continue;
@@ -302,6 +305,7 @@ export function updateMixer(container, mix, parts = PART_ORDER) {
     if (value) value.textContent = `${percent}%`;
     strip.classList.toggle("is-muted", Boolean(state.muted));
     strip.classList.toggle("is-solo", Boolean(state.solo));
+    strip.classList.toggle("is-inactive", inactive.has(part));
     if (mute) {
       mute.classList.toggle("is-on", Boolean(state.muted));
       mute.setAttribute("aria-pressed", String(Boolean(state.muted)));

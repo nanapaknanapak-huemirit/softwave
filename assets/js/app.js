@@ -1,4 +1,4 @@
-import { PART_LABELS, PART_ORDER, activeParts, buildArrangement } from "./composer.js";
+import { PART_LABELS, PART_ORDER, buildArrangement, inactiveMixParts, mixerParts } from "./composer.js";
 import { Transport } from "./engine.js";
 import { midiBlob, wavBlob } from "./export.js";
 import { buildLineCards, lineAtBeat, syllableAtBeat } from "./flip.js";
@@ -13,6 +13,7 @@ import { SCALE_LABELS, SCALE_IDS } from "./theory.js";
 import {
   activateVoiceMix,
   applyGuideAutoMute,
+  autoEnableSinging,
   applyTextBlend,
   arrangementOptions,
   decodeHash,
@@ -60,6 +61,7 @@ const els = {
   singWords: $("#sing-words-toggle"),
   playSingWords: $("#play-sing-words-toggle"),
   playSingWordsHint: $("#play-sing-words-hint"),
+  vocalStatus: $("#vocal-status"),
   voice: $("#voice-select"),
   voiceVibrato: $("#voice-vibrato"),
   voiceVibratoOut: $("#voice-vibrato-output"),
@@ -161,7 +163,6 @@ let seedTimer = 0;
 let promptTimer = 0;
 let lyricsTimer = 0;
 let voiceTimer = 0;
-let mixerPartsKey = "";
 let guideOverride = false;
 let blendManual = false;
 let currentStep = "vibe";
@@ -696,7 +697,7 @@ function updateMedley(nextIds) {
     mix: defaultMix(presetId, medley)
   });
   syncControls();
-  if (arrangement) updateMixer(els.mixer, settings.mix, activeParts(arrangement));
+  if (arrangement) syncMixer();
   generate({ autoplay: wasPlaying });
 }
 
@@ -821,6 +822,54 @@ function updateSingWordsUI() {
       els.playSingWordsHint.textContent = "Words drive the melody in Lyrics melody · turn on to sing them";
     }
   }
+  updateVocalStatus();
+}
+
+function updateVocalStatus() {
+  const node = els.vocalStatus;
+  if (!node) return;
+  const lyricText = els.lyrics ? els.lyrics.value : settings.lyrics;
+  const hasLyrics = String(lyricText ?? "").trim().length > 0;
+  const voice = settings.voice;
+  const inLyrics = arrangement ? arrangement.mode === "lyrics" : settings.mode === "lyrics";
+  const notes = arrangement?.parts?.vocals?.length;
+  let state = "idle";
+  let message;
+  if (!hasLyrics) {
+    message = "Vocals off — write words in Step 2 to add them.";
+  } else if (!inLyrics) {
+    message = "Vocals off — switch to Lyrics melody or press Sing my words.";
+  } else if (voice === "none") {
+    message = "Vocals off — choose a lead voice or press Sing my words.";
+  } else if (notes === 0) {
+    message = "Vocals lane is empty — add singable words or reroll the seed.";
+    state = "warn";
+  } else if (voice === "blend") {
+    message =
+      notes == null
+        ? "Text blend on — quiet vocal layer under the band."
+        : `Text blend on — ${notes} quiet vocal note${notes === 1 ? "" : "s"} under the band.`;
+    state = "on";
+  } else if (
+    PART_ORDER.some((part) => settings.mix?.[part]?.solo) &&
+    !settings.mix?.vocals?.solo
+  ) {
+    message = "Another lane is soloed in the Mixer — unmute it to hear the vocals.";
+    state = "warn";
+  } else if (settings.mix?.vocals?.muted) {
+    message = "Vocals lane is muted in the Mixer — unmute Vocals to hear them.";
+    state = "warn";
+  } else if ((settings.mix?.vocals?.volume ?? 0) <= 0.02) {
+    message = "Vocals volume is 0% — raise the Vocals lane.";
+    state = "warn";
+  } else {
+    const label = VOICE_LABELS[voice] || voice;
+    const count = notes == null ? "" : ` · ${notes} vocal note${notes === 1 ? "" : "s"}`;
+    message = `Singing: ${label}${count} · in playback and exports`;
+    state = "on";
+  }
+  node.textContent = message;
+  node.dataset.state = state;
 }
 
 function toggleSingWords() {
@@ -1312,15 +1361,24 @@ function writeHash() {
   }
 }
 
-async function refreshMixer() {
-  const parts = activeParts(arrangement);
-  const key = parts.join(",");
-  if (key !== mixerPartsKey) {
-    mixerPartsKey = key;
-    renderMixer(els.mixer, settings.mix, handleMixChange, parts);
+function syncMixer() {
+  if (!els.mixer) return;
+  const lanes = mixerParts();
+  const inactive = inactiveMixParts(arrangement);
+  const rendered = Array.from(
+    els.mixer.querySelectorAll(".mix-strip"),
+    (strip) => strip.dataset.part
+  );
+  const stale = rendered.length !== lanes.length || rendered.some((part, i) => part !== lanes[i]);
+  if (stale) {
+    renderMixer(els.mixer, settings.mix, handleMixChange, lanes, inactive);
   } else {
-    updateMixer(els.mixer, settings.mix, parts);
+    updateMixer(els.mixer, settings.mix, lanes, inactive);
   }
+}
+
+async function refreshMixer() {
+  syncMixer();
 }
 
 async function generate({ autoplay = false, announce = true } = {}) {
@@ -1407,7 +1465,7 @@ function selectPreset(id, { single = false } = {}) {
     mix: defaultMix(id, [], blend)
   });
   syncControls();
-  updateMixer(els.mixer, settings.mix, activeParts(arrangement));
+  syncMixer();
   generate({ autoplay: wasPlaying });
 }
 
@@ -1475,7 +1533,8 @@ function handleMixChange(part, patch) {
   }
   if (arrangement) arrangement.mix = settings.mix;
   transport.setMix(settings.mix);
-  updateMixer(els.mixer, settings.mix, activeParts(arrangement));
+  syncMixer();
+  updateVocalStatus();
   saveSettings(settings);
 }
 
@@ -1813,9 +1872,7 @@ function bindEvents() {
     saveSettings(settings);
   });
 
-  const initialParts = activeParts(arrangement);
-  mixerPartsKey = initialParts.join(",");
-  renderMixer(els.mixer, settings.mix, handleMixChange, initialParts);
+  renderMixer(els.mixer, settings.mix, handleMixChange, mixerParts(), inactiveMixParts(arrangement));
 
   els.exportWav.addEventListener("click", exportWav);
   els.exportMp3.addEventListener("click", exportMp3);
@@ -1838,14 +1895,14 @@ function bindEvents() {
     const hadSilentMix = !isAudibleMix(settings);
     settings = ensureAudibleMix(
       applyGuideAutoMute(
-        withAudibleVoice({ ...settings, melodyEdits: [], melodyLock: null, ...shared })
+        autoEnableSinging(withAudibleVoice({ ...settings, melodyEdits: [], melodyLock: null, ...shared }))
       )
     );
     if (hadSilentMix) {
       showToast(els.toast, "Restored an audible mix so you can hear the song.", "info", 5000);
     }
     syncControls();
-    updateMixer(els.mixer, settings.mix, activeParts(arrangement));
+    syncMixer();
     generate({ autoplay: false, announce: true });
   });
 
@@ -1926,7 +1983,7 @@ function applySharedHash() {
   const shared = decodeHash(location.hash);
   if (!shared) return;
   settings = applyGuideAutoMute(
-    withAudibleVoice({ ...settings, melodyEdits: [], melodyLock: null, ...shared })
+    autoEnableSinging(withAudibleVoice({ ...settings, melodyEdits: [], melodyLock: null, ...shared }))
   );
 }
 
@@ -1974,7 +2031,7 @@ async function init() {
   els.presetCount.textContent = String(PRESET_ORDER.length);
   applySharedHash();
   const hadSilentMix = !isAudibleMix(settings);
-  settings = ensureAudibleMix(applyGuideAutoMute(withAudibleVoice(settings)));
+  settings = ensureAudibleMix(applyGuideAutoMute(autoEnableSinging(withAudibleVoice(settings))));
   if (hadSilentMix) {
     showToast(els.toast, "Restored an audible mix so you can hear the song.", "info", 5000);
   }

@@ -1,4 +1,4 @@
-import { flatten } from "./composer.js";
+import { flatten, hasLeadVocal } from "./composer.js";
 import { applyMix, buildMix } from "./effects.js";
 import { Kit } from "./instruments.js";
 
@@ -12,7 +12,10 @@ export async function renderArrangement(arrangement, options = {}) {
   const duration = songDuration + tail;
   const ctx = new Offline(2, Math.ceil(duration * sampleRate), sampleRate);
   const mix = buildMix(ctx, arrangement.preset);
-  applyMix(arrangement.mix, mix.parts, { immediate: true });
+  applyMix(arrangement.mix, mix.parts, {
+    immediate: true,
+    vocalFocus: hasLeadVocal(arrangement)
+  });
   const kit = new Kit(
     ctx,
     arrangement.preset,

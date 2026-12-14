@@ -1,7 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { partPan, partDelaySend, partReverbSend, softClipCurve } from "../assets/js/effects.js";
+import {
+  applyMix,
+  partPan,
+  partDelaySend,
+  partReverbSend,
+  softClipCurve,
+  vocalDuckFactor
+} from "../assets/js/effects.js";
 import { PRESETS } from "../assets/js/presets.js";
 import { PART_ORDER } from "../assets/js/composer.js";
 
@@ -56,6 +63,66 @@ test("unknown parts fall back to sensibly dry sends", () => {
   assert.equal(typeof partDelaySend("mystery"), "number");
   assert.ok(partReverbSend("mystery") <= 0.5);
   assert.ok(partDelaySend("mystery") <= 0.45);
+});
+
+test("vocal focus ducks the band without touching bass or drums", () => {
+  assert.ok(vocalDuckFactor("pad", true) < 0.85);
+  assert.ok(vocalDuckFactor("chords", true) < 0.85);
+  assert.ok(vocalDuckFactor("arp", true) < 0.85);
+  assert.equal(vocalDuckFactor("bass", true), 1);
+  assert.equal(vocalDuckFactor("drums", true), 1);
+  assert.equal(vocalDuckFactor("pad", false), 1);
+});
+
+test("applyMix ducks the band only when a lead vocal is present", () => {
+  const param = () => ({
+    value: 0,
+    cancelScheduledValues() {},
+    setValueAtTime(value) {
+      this.value = value;
+    },
+    setTargetAtTime(value) {
+      this.value = value;
+    }
+  });
+  const parts = Object.fromEntries(
+    PART_ORDER.map((part) => [part, { gain: param(), context: { currentTime: 0 } }])
+  );
+  const mix = Object.fromEntries(
+    PART_ORDER.map((part) => [part, { volume: 0.8, muted: false, solo: false }])
+  );
+
+  applyMix(mix, parts, { immediate: true, vocalFocus: true });
+  assert.ok(Math.abs(parts.pad.gain.value - 0.8 * 0.76) < 1e-9);
+  assert.equal(parts.bass.gain.value, 0.8);
+  assert.equal(parts.vocals.gain.value, 0.8);
+
+  applyMix(mix, parts, { immediate: true, vocalFocus: false });
+  assert.equal(parts.pad.gain.value, 0.8);
+});
+
+test("a solo disables vocal-focus ducking so the soloed lane stays honest", () => {
+  const param = () => ({
+    value: 0,
+    cancelScheduledValues() {},
+    setValueAtTime(value) {
+      this.value = value;
+    },
+    setTargetAtTime(value) {
+      this.value = value;
+    }
+  });
+  const parts = Object.fromEntries(
+    PART_ORDER.map((part) => [part, { gain: param(), context: { currentTime: 0 } }])
+  );
+  const mix = Object.fromEntries(
+    PART_ORDER.map((part) => [part, { volume: 0.7, muted: false, solo: false }])
+  );
+  mix.pad.solo = true;
+
+  applyMix(mix, parts, { immediate: true, vocalFocus: true });
+  assert.equal(parts.pad.gain.value, 0.7);
+  assert.equal(parts.bass.gain.value, 0);
 });
 
 test("soft clip curve is bounded, centred and monotonic", () => {

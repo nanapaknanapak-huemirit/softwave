@@ -77,8 +77,8 @@ a slower turn
 
 ## Export formats
 
-- **WAV** — 16-bit stereo, 44.1 kHz, with a short reverb/release tail.
-- **MP3** — 192 kbps stereo, encoded offline from the same mix, including the vocal guide when a voice is enabled. Browsers cannot encode MP3 natively, so Softwave lazy-loads a vendored lamejs build only when you ask for an MP3; composition and playback never touch it.
+- **WAV** — 16-bit stereo, 48 kHz, with a short reverb/release tail.
+- **MP3** — 256 kbps stereo at 48 kHz, encoded offline from the same mix, including the vocal guide when a voice is enabled. Browsers cannot encode MP3 natively, so Softwave lazy-loads a vendored lamejs build only when you ask for an MP3; composition and playback never touch it.
 - **MIDI** — Type-1, six tracks (eight with vocals and harmony), drums on channel 10, the vocal guide on channel 4/program 53 and harmony on channel 6/program 53. With **Smart Chord** off the Chords track is omitted, keeping the older five-track shape.
 
 All three render from the same deterministic graph you hear, so the exported mix matches the live mixer. Everything stays on-device; the MP3 encoder is the only third-party runtime code and is documented in `THIRD_PARTY.md`.
@@ -154,7 +154,7 @@ The app is plain ES modules and static files. Opening `index.html` directly also
 9. **`flip.js` + `preview.js`** build one card per lyric line, map the playhead to syllables, and schedule short synth or reference auditions for Flip It.
 10. **`speech.js`** adds the optional spoken preview: it feature-detects the device voice, cleans line text, picks a language-matching voice and queues one utterance per line. It is separate from composition, playback and exports.
 11. **`engine.js`** schedules events with a 25 ms lookahead transport over the piecewise tempo map; **`render.js`** replays the same graph in an `OfflineAudioContext` for export.
-12. **`export.js`** writes a 16-bit stereo WAV or a Type-1 MIDI file; **`mp3.js`** encodes the same offline mix to a 192 kbps stereo MP3 with a lazily loaded, vendored lamejs encoder.
+12. **`export.js`** writes a 16-bit stereo WAV or a Type-1 MIDI file; **`mp3.js`** encodes the same offline mix to a 256 kbps stereo MP3 at 48 kHz with a lazily loaded, vendored lamejs encoder.
 
 The same seed, prompt, preset, lyrics and variation always produce the same notes. The share link stores those values in the URL fragment; nothing is sent to a server.
 

@@ -59,6 +59,18 @@ export function softClipCurve(amount = 1.12, samples = 2048) {
   return curve;
 }
 
+const VOCAL_DUCK = Object.freeze({
+  pad: 0.76,
+  chords: 0.76,
+  arp: 0.8,
+  melody: 0.76
+});
+
+export function vocalDuckFactor(part, active = false) {
+  if (!active) return 1;
+  return VOCAL_DUCK[part] ?? 1;
+}
+
 export function makeImpulseResponse(ctx, seconds = 2.5, decay = 2.5) {
   const rate = ctx.sampleRate;
   const length = Math.max(1, Math.floor(rate * seconds));
@@ -88,34 +100,29 @@ export function buildMix(ctx, preset, destination = ctx.destination) {
   master.gain.value = 0.85;
 
   const compressor = track(ctx.createDynamicsCompressor());
-  compressor.threshold.value = -16;
-  compressor.knee.value = 20;
-  compressor.ratio.value = 3;
-  compressor.attack.value = 0.006;
-  compressor.release.value = 0.24;
+  compressor.threshold.value = -18;
+  compressor.knee.value = 18;
+  compressor.ratio.value = 2;
+  compressor.attack.value = 0.012;
+  compressor.release.value = 0.22;
 
   const highpass = track(ctx.createBiquadFilter());
   highpass.type = "highpass";
-  highpass.frequency.value = 28;
-
-  const saturator = track(ctx.createWaveShaper());
-  saturator.curve = softClipCurve(1.12);
-  saturator.oversample = "4x";
+  highpass.frequency.value = 30;
 
   const limiter = track(ctx.createDynamicsCompressor());
-  limiter.threshold.value = -1.5;
+  limiter.threshold.value = -2;
   limiter.knee.value = 0;
-  limiter.ratio.value = 20;
-  limiter.attack.value = 0.003;
-  limiter.release.value = 0.12;
+  limiter.ratio.value = 8;
+  limiter.attack.value = 0.005;
+  limiter.release.value = 0.18;
 
   const dry = track(ctx.createGain());
   dry.gain.value = 1;
 
   dry.connect(highpass);
   highpass.connect(compressor);
-  compressor.connect(saturator);
-  saturator.connect(limiter);
+  compressor.connect(limiter);
   limiter.connect(master);
   master.connect(destination);
 
@@ -146,26 +153,26 @@ export function buildMix(ctx, preset, destination = ctx.destination) {
   const vocalBus = track(ctx.createGain());
   const vocalHighpass = track(ctx.createBiquadFilter());
   vocalHighpass.type = "highpass";
-  vocalHighpass.frequency.value = 105;
+  vocalHighpass.frequency.value = 70;
   const vocalTone = track(ctx.createBiquadFilter());
   vocalTone.type = "lowshelf";
   vocalTone.frequency.value = 220;
-  vocalTone.gain.value = -1.5;
+  vocalTone.gain.value = 0;
   const vocalPresence = track(ctx.createBiquadFilter());
   vocalPresence.type = "peaking";
   vocalPresence.frequency.value = 2600;
   vocalPresence.Q.value = 0.9;
-  vocalPresence.gain.value = 3;
+  vocalPresence.gain.value = 2.5;
   const vocalDeEss = track(ctx.createBiquadFilter());
   vocalDeEss.type = "highshelf";
   vocalDeEss.frequency.value = 6800;
-  vocalDeEss.gain.value = -2.5;
+  vocalDeEss.gain.value = -1.5;
   const vocalCompressor = track(ctx.createDynamicsCompressor());
   vocalCompressor.threshold.value = -22;
   vocalCompressor.knee.value = 18;
   vocalCompressor.ratio.value = 3;
-  vocalCompressor.attack.value = 0.005;
-  vocalCompressor.release.value = 0.18;
+  vocalCompressor.attack.value = 0.004;
+  vocalCompressor.release.value = 0.16;
   vocalBus.connect(vocalHighpass);
   vocalHighpass.connect(vocalTone);
   vocalTone.connect(vocalPresence);
@@ -232,14 +239,15 @@ export function buildMix(ctx, preset, destination = ctx.destination) {
   };
 }
 
-export function applyMix(mixState, parts, { immediate = false } = {}) {
+export function applyMix(mixState, parts, { immediate = false, vocalFocus = false } = {}) {
   if (!mixState || !parts) return;
   const anySolo = Object.values(mixState).some((state) => state && state.solo);
   for (const [name, state] of Object.entries(mixState)) {
     const gain = parts[name];
     if (!gain || !state) continue;
     const audible = !state.muted && (!anySolo || state.solo);
-    const value = audible ? clamp(state.volume, 0, 1) : 0;
+    const focus = anySolo ? 1 : vocalDuckFactor(name, vocalFocus);
+    const value = audible ? clamp(state.volume, 0, 1) * focus : 0;
     const param = gain.gain;
     const now = gain.context.currentTime;
     param.cancelScheduledValues(now);

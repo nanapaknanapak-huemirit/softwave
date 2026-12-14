@@ -28,7 +28,7 @@ In scope:
 - Interactive melody shaping: tap a generated syllable note and move it higher or lower by scale steps, reroll or reset; edits follow playback, exports and share links. Unlocked edits reset when the words change. **Match words to melody** locks the shaped tune, then new words split, merge or redistribute the locked notes to fit while preserving its pitch/rhythm contour.
 - Real-time playback with play/pause, stop, seek, loop and a master volume.
 - A dynamic arrangement timeline and mixer (six instrumental lanes including Chords, plus vocals and harmony in lyrics mode) with volume, mute and solo.
-- WAV (16-bit stereo), MP3 (192 kbps stereo, vocals included) and MIDI (Type-1, six tracks or eight with vocals and harmony) export.
+- WAV (16-bit stereo), MP3 (256 kbps stereo, vocals included) and MIDI (Type-1, six tracks or eight with vocals and harmony) export.
 - Persistence of settings, mix, prompt and lyrics; a share link using URL parameters.
 - Installable PWA shell with offline caching.
 - Unit tests, a static check and a deployable `_site/` build.

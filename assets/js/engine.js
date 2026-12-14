@@ -1,4 +1,4 @@
-import { flatten } from "./composer.js";
+import { flatten, hasLeadVocal } from "./composer.js";
 import { applyMix, buildMix } from "./effects.js";
 import { Kit } from "./instruments.js";
 import { clamp } from "./util.js";
@@ -11,6 +11,7 @@ export class Transport {
     this.arrangement = null;
     this.kit = null;
     this.mix = null;
+    this.vocalFocus = false;
     this.events = [];
     this.playing = false;
     this.loop = true;
@@ -73,7 +74,11 @@ export class Transport {
       arrangement.vocalPhrases
     );
     this.mix = buildMix(this.ctx, arrangement.preset);
-    applyMix(arrangement.mix, this.mix.parts, { immediate: true });
+    this.vocalFocus = hasLeadVocal(arrangement);
+    applyMix(arrangement.mix, this.mix.parts, {
+      immediate: true,
+      vocalFocus: this.vocalFocus
+    });
     this.pausedBeat = 0;
     this.loop = true;
   }
@@ -261,7 +266,7 @@ export class Transport {
   }
 
   setMix(mixState) {
-    if (this.mix) applyMix(mixState, this.mix.parts);
+    if (this.mix) applyMix(mixState, this.mix.parts, { vocalFocus: this.vocalFocus });
   }
 
   dispose() {

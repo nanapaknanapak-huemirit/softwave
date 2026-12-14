@@ -8,6 +8,9 @@ import {
   buildArrangement,
   countNotes,
   flatten,
+  hasLeadVocal,
+  inactiveMixParts,
+  mixerParts,
   normalizeBars,
   planSections
 } from "../assets/js/composer.js";
@@ -101,6 +104,32 @@ test("every instrumental lane is populated for a 16-bar lo-fi sketch", () => {
     "drums"
   ]);
   assert.ok(countNotes(arrangement) > 100);
+});
+
+test("the mixer always exposes vocal lanes and marks silent ones", () => {
+  assert.deepEqual(mixerParts(), PART_ORDER);
+
+  const instrumental = buildArrangement(OPTIONS);
+  assert.deepEqual(inactiveMixParts(instrumental), ["vocals", "harmony"]);
+  assert.equal(hasLeadVocal(instrumental), false);
+
+  const sung = buildArrangement({
+    ...OPTIONS,
+    mode: "lyrics",
+    lyrics: "one two three\nfour five six",
+    voice: "male"
+  });
+  assert.deepEqual(inactiveMixParts(sung), []);
+  assert.equal(hasLeadVocal(sung), true);
+
+  const silent = buildArrangement({
+    ...OPTIONS,
+    mode: "lyrics",
+    lyrics: "one two three",
+    voice: "none"
+  });
+  assert.deepEqual(inactiveMixParts(silent), ["vocals", "harmony"]);
+  assert.equal(hasLeadVocal(silent), false);
 });
 
 test("notes sit inside the arrangement and flatten sorts them", () => {

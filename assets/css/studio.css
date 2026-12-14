@@ -618,6 +618,22 @@ main {
   min-height: 100%;
 }
 
+.vocal-status {
+  margin: 10px 0 0;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.vocal-status[data-state="on"] {
+  color: #2f8f6b;
+}
+
+.vocal-status[data-state="warn"] {
+  color: #b26a2c;
+}
+
 .mixer-list {
   display: flex;
   flex-direction: column;
@@ -638,6 +654,16 @@ main {
 
 .mix-strip.is-muted {
   opacity: 0.55;
+}
+
+.mix-strip.is-inactive {
+  opacity: 0.5;
+}
+
+.mix-strip.is-inactive .mix-name::after {
+  content: " · off";
+  font-weight: 400;
+  color: var(--muted);
 }
 
 .mix-strip.is-solo {

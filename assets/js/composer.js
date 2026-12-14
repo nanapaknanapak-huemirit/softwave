@@ -63,6 +63,23 @@ export function activeParts(arrangement) {
   });
 }
 
+export function mixerParts() {
+  return PART_ORDER;
+}
+
+export function inactiveMixParts(arrangement) {
+  const parts = arrangement?.parts;
+  if (!parts) return ["vocals", "harmony"];
+  return ["vocals", "harmony"].filter((part) => !parts[part]?.length);
+}
+
+export function hasLeadVocal(arrangement) {
+  if (!arrangement || arrangement.mode !== "lyrics") return false;
+  if (!arrangement.parts?.vocals?.length) return false;
+  const voice = arrangement.voice?.voice;
+  return voice === "female" || voice === "male" || voice === "choir";
+}
+
 function isStrongBeat(beat) {
   const rounded = Math.round(beat);
   return Math.abs(beat - rounded) < 1e-6 && rounded % 2 === 0;
@@ -888,9 +905,9 @@ function defaultMix(presets) {
           sum +
           (preset.levels?.[part] ??
             (part === "vocals"
-              ? 0.48
+              ? 0.62
               : part === "harmony"
-                ? 0.32
+                ? 0.24
                 : part === "chords"
                   ? 0.34
                   : 0.5)),

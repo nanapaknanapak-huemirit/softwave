@@ -8,6 +8,7 @@ import {
   applyGuideAutoMute,
   applyTextBlend,
   arrangementOptions,
+  autoEnableSinging,
   decodeHash,
   defaultMix,
   deriveSeed,
@@ -81,6 +82,43 @@ test("normalizeSettings defaults are stable", () => {
   assert.equal(settings.voiceVibrato, 0.35);
   assert.equal(settings.voiceBreath, 0.3);
   assert.equal(settings.choirSize, 4);
+});
+
+test("a lead voice with words repairs instrumental mode", () => {
+  const repaired = autoEnableSinging({
+    mode: "instrumental",
+    lyrics: "one two three",
+    voice: "male"
+  });
+  assert.equal(repaired.mode, "lyrics");
+  assert.equal(repaired.voice, "male");
+
+  assert.equal(
+    autoEnableSinging({ mode: "instrumental", lyrics: "", voice: "male" }).mode,
+    "instrumental"
+  );
+  assert.equal(
+    autoEnableSinging({ mode: "instrumental", lyrics: "one two", voice: "none" }).mode,
+    "instrumental"
+  );
+  assert.equal(
+    autoEnableSinging({ mode: "instrumental", lyrics: "one two", voice: "blend" }).mode,
+    "instrumental"
+  );
+  assert.equal(
+    autoEnableSinging({ mode: "lyrics", lyrics: "one two", voice: "female" }).mode,
+    "lyrics"
+  );
+
+  const muted = autoEnableSinging({
+    mode: "instrumental",
+    lyrics: "one two",
+    voice: "female",
+    mix: { vocals: { volume: 0, muted: true, solo: false } }
+  });
+  assert.equal(muted.mode, "lyrics");
+  assert.equal(muted.mix.vocals.muted, false);
+  assert.ok(muted.mix.vocals.volume > 0.02);
 });
 
 test("lyrics mode stays silent until a voice is chosen", () => {

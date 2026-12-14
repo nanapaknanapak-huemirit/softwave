@@ -9,7 +9,7 @@ import {
   voiceProfile
 } from "./voice.js";
 
-const VOICE_MAKEUP = 5.4;
+const VOICE_MAKEUP = 8;
 const CONSONANT_GAIN_BOOST = 1.7;
 const MIN_CONSONANT_SECONDS = 0.022;
 const VOCAL_ONSET_LEAD = 0.048;

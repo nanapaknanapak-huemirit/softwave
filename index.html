@@ -57,7 +57,7 @@
 
     <div class="header-actions">
       <span class="header-badge"><span class="pulse-dot"></span>Song Garden</span>
-      <button class="button button-quiet" type="button" id="build-btn" title="Reload the latest build (clears cache)">v0.18.5 · b1</button>
+      <button class="button button-quiet" type="button" id="build-btn" title="Reload the latest build (clears cache)">v0.18.6 · b1</button>
       <button class="button button-quiet" type="button" id="help-btn">Shortcuts</button>
       <button class="button button-quiet" type="button" id="install-btn" hidden>Install</button>
     </div>
@@ -368,8 +368,8 @@
             </div>
             <p class="status-line" id="export-status" aria-live="polite">Ready when you are.</p>
             <ul class="export-notes">
-              <li><strong>WAV</strong> · 16-bit stereo, 44.1 kHz, with a short tail</li>
-              <li><strong>MP3</strong> · 192 kbps stereo, with vocals and harmony when a voice is on</li>
+              <li><strong>WAV</strong> · 16-bit stereo, 48 kHz, with a short tail</li>
+              <li><strong>MP3</strong> · 256 kbps stereo, with vocals and harmony when a voice is on</li>
               <li><strong>MIDI</strong> · 6 tracks, or 8 with vocals and harmony; drums on channel 10</li>
               <li><strong>Private</strong> · everything stays in this browser</li>
             </ul>
@@ -448,6 +448,7 @@
             </button>
             <span class="field-hint" id="play-sing-words-hint">Formant vocal · included in playback and exports</span>
           </div>
+          <p class="vocal-status" id="vocal-status" role="status" aria-live="polite" data-state="idle">Vocals off — write words in Step 2 to add them.</p>
 
           <div class="canvas-wrap">
             <canvas id="arrangement-canvas" aria-label="Arrangement timeline with instrument lanes"></canvas>
@@ -513,7 +514,7 @@
     </div>
     <div class="footer-meta">
       <span>No accounts · No uploads · No keys</span>
-      <span id="build-version">v0.18.5 · build 1</span>
+      <span id="build-version">v0.18.6 · build 1</span>
       <button class="link-button" type="button" id="footer-reload">Reload latest</button>
       <button class="link-button" type="button" id="footer-help">Keyboard shortcuts</button>
     </div>

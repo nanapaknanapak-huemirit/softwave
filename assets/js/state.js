@@ -343,6 +343,14 @@ export function isLeadVoice(voice) {
   return voice === "female" || voice === "male" || voice === "choir";
 }
 
+export function autoEnableSinging(settings) {
+  const normalized = normalizeSettings(settings);
+  if (normalized.mode === "lyrics") return normalized;
+  if (!normalized.lyrics.trim()) return normalized;
+  if (!isLeadVoice(normalized.voice)) return normalized;
+  return activateVoiceMix(normalizeSettings({ ...normalized, mode: "lyrics" }));
+}
+
 export function applyGuideAutoMute(settings) {
   const normalized = normalizeSettings(settings);
   const hasLyrics = normalized.lyrics.trim().length > 0;
