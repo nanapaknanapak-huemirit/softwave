@@ -755,14 +755,13 @@ export class Kit {
         if (onsetKeys.length) {
           const previousAt = previous ? noteTime(previous) : -Infinity;
           const lead = vocalOnsetLead(onsetBudget, at - previousAt);
-          const window = onsetBudget + lead;
-          const step = Math.max(0.012, window / onsetKeys.length);
+          const step = Math.max(0.012, onsetBudget / onsetKeys.length);
           let cursor = at - lead;
           for (const key of onsetKeys) {
             const profile = consonantProfile(key, plan.formantType || "female");
             const consonantDuration = Math.min(
               Math.max(profile.duration * style.consonantLength, MIN_CONSONANT_SECONDS),
-              Math.max(MIN_CONSONANT_SECONDS, window - (cursor - (at - lead)))
+              Math.max(MIN_CONSONANT_SECONDS, onsetBudget - (cursor - (at - lead)))
             );
             this.consonant(key, cursor, consonantDuration, articulation, registry, {
               frequency,
@@ -1058,14 +1057,13 @@ export class Kit {
       if (onsetKeys.length) {
         const gap = legato ? Math.max(0, (Number(event.gapBeats) || 0) * this.spbFor(event)) : Infinity;
         const lead = vocalOnsetLead(onsetBudget, gap);
-        const window = onsetBudget + lead;
-        const step = Math.max(0.012, window / onsetKeys.length);
+        const step = Math.max(0.012, onsetBudget / onsetKeys.length);
         let cursor = start - lead;
         for (const key of onsetKeys) {
           const profile = consonantProfile(key, plan.formantType || "female");
           const duration = Math.min(
             Math.max(profile.duration * style.consonantLength, MIN_CONSONANT_SECONDS),
-            Math.max(MIN_CONSONANT_SECONDS, window - (cursor - (start - lead)))
+            Math.max(MIN_CONSONANT_SECONDS, onsetBudget - (cursor - (start - lead)))
           );
           this.consonant(key, cursor, duration, articulation, registry, {
             frequency,
