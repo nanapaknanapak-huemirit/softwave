@@ -1,0 +1,2101 @@
+{
+  "version": 2,
+  "engine": "CHiAKi (DiffSinger) v1.8",
+  "credit": "Vocal: CHiAKi (DiffSinger)",
+  "source": "https://chiaki.ch/en/character/chiaki",
+  "license": "CHiAKi terms: free for commercial use, embedding allowed, credit required; voicebank not redistributed. Bank is rendered audio only.",
+  "phonemizer": "OpenUtau.Core.DiffSinger.DiffSingerEnglishPhonemizer",
+  "sampleRate": 44100,
+  "referenceMidi": 57,
+  "referenceHz": 220,
+  "normalization": {
+    "vowelRms": 0.16,
+    "vowelPeakCeiling": 0.8,
+    "consonantPeaks": {
+      "p": 0.24,
+      "b": 0.26,
+      "t": 0.24,
+      "d": 0.26,
+      "k": 0.24,
+      "g": 0.26,
+      "f": 0.3,
+      "v": 0.3,
+      "s": 0.3,
+      "z": 0.3,
+      "sh": 0.3,
+      "zh": 0.3,
+      "th": 0.3,
+      "dh": 0.3,
+      "hh": 0.3,
+      "ch": 0.3,
+      "jh": 0.3,
+      "m": 0.34,
+      "n": 0.34,
+      "ng": 0.34,
+      "l": 0.34,
+      "r": 0.34,
+      "w": 0.34,
+      "y": 0.34
+    }
+  },
+  "vowels": [
+    "aa",
+    "ae",
+    "ah",
+    "ao",
+    "aw",
+    "ax",
+    "ay",
+    "eh",
+    "er",
+    "ey",
+    "ih",
+    "iy",
+    "ow",
+    "oy",
+    "uh",
+    "uw"
+  ],
+  "consonants": [
+    "p",
+    "b",
+    "t",
+    "d",
+    "k",
+    "g",
+    "f",
+    "v",
+    "s",
+    "z",
+    "sh",
+    "zh",
+    "th",
+    "dh",
+    "hh",
+    "ch",
+    "jh",
+    "m",
+    "n",
+    "ng",
+    "l",
+    "r",
+    "w",
+    "y"
+  ],
+  "voices": {
+    "female": {
+      "label": "CHiAKi",
+      "gender": "female",
+      "file": "chiaki-female.wav",
+      "genc": 0,
+      "sampleRate": 44100,
+      "referenceMidi": 57,
+      "referenceHz": 220,
+      "pitches": [
+        55,
+        59,
+        63,
+        67,
+        71,
+        75,
+        79
+      ],
+      "vowelSeconds": 0.35,
+      "units": {
+        "p": {
+          "offset": 1720464,
+          "length": 2977,
+          "kind": "consonant",
+          "gain": 1,
+          "hz": null
+        },
+        "b": {
+          "offset": 1723441,
+          "length": 3252,
+          "kind": "consonant",
+          "gain": 1,
+          "hz": null
+        },
+        "t": {
+          "offset": 1726693,
+          "length": 4300,
+          "kind": "consonant",
+          "gain": 1,
+          "hz": null
+        },
+        "d": {
+          "offset": 1730993,
+          "length": 4575,
+          "kind": "consonant",
+          "gain": 1,
+          "hz": null
+        },
+        "k": {
+          "offset": 1735568,
+          "length": 4796,
+          "kind": "consonant",
+          "gain": 1,
+          "hz": null
+        },
+        "g": {
+          "offset": 1740364,
+          "length": 4189,
+          "kind": "consonant",
+          "gain": 1,
+          "hz": null
+        },
+        "f": {
+          "offset": 1744553,
+          "length": 9151,
+          "kind": "consonant",
+          "gain": 1,
+          "hz": null
+        },
+        "v": {
+          "offset": 1753704,
+          "length": 6505,
+          "kind": "consonant",
+          "gain": 1,
+          "hz": null
+        },
+        "s": {
+          "offset": 1760209,
+          "length": 9371,
+          "kind": "consonant",
+          "gain": 1,
+          "hz": null
+        },
+        "z": {
+          "offset": 1769580,
+          "length": 6725,
+          "kind": "consonant",
+          "gain": 1,
+          "hz": null
+        },
+        "sh": {
+          "offset": 1776305,
+          "length": 9537,
+          "kind": "consonant",
+          "gain": 1,
+          "hz": null
+        },
+        "zh": {
+          "offset": 1785842,
+          "length": 7387,
+          "kind": "consonant",
+          "gain": 1,
+          "hz": null
+        },
+        "th": {
+          "offset": 1793229,
+          "length": 5512,
+          "kind": "consonant",
+          "gain": 1,
+          "hz": null
+        },
+        "dh": {
+          "offset": 1798741,
+          "length": 4465,
+          "kind": "consonant",
+          "gain": 1,
+          "hz": null
+        },
+        "hh": {
+          "offset": 1803206,
+          "length": 6174,
+          "kind": "consonant",
+          "gain": 1,
+          "hz": null
+        },
+        "ch": {
+          "offset": 1809380,
+          "length": 6725,
+          "kind": "consonant",
+          "gain": 1,
+          "hz": null
+        },
+        "jh": {
+          "offset": 1816105,
+          "length": 5402,
+          "kind": "consonant",
+          "gain": 1,
+          "hz": null
+        },
+        "m": {
+          "offset": 1821507,
+          "length": 5457,
+          "kind": "consonant",
+          "gain": 1,
+          "hz": null
+        },
+        "n": {
+          "offset": 1826964,
+          "length": 7442,
+          "kind": "consonant",
+          "gain": 1,
+          "hz": null
+        },
+        "ng": {
+          "offset": 1834406,
+          "length": 6560,
+          "kind": "consonant",
+          "gain": 1,
+          "hz": null
+        },
+        "l": {
+          "offset": 1840966,
+          "length": 5512,
+          "kind": "consonant",
+          "gain": 1,
+          "hz": null
+        },
+        "r": {
+          "offset": 1846478,
+          "length": 5623,
+          "kind": "consonant",
+          "gain": 1,
+          "hz": null
+        },
+        "w": {
+          "offset": 1852101,
+          "length": 4961,
+          "kind": "consonant",
+          "gain": 1,
+          "hz": null
+        },
+        "y": {
+          "offset": 1857062,
+          "length": 5898,
+          "kind": "consonant",
+          "gain": 1,
+          "hz": null
+        }
+      },
+      "vowels": {
+        "aa": [
+          {
+            "offset": 0,
+            "length": 15300,
+            "midi": 55,
+            "hz": 196,
+            "gain": 1
+          },
+          {
+            "offset": 244800,
+            "length": 15358,
+            "midi": 59,
+            "hz": 246.94,
+            "gain": 1
+          },
+          {
+            "offset": 490528,
+            "length": 15308,
+            "midi": 63,
+            "hz": 311.13,
+            "gain": 1
+          },
+          {
+            "offset": 735456,
+            "length": 15413,
+            "midi": 67,
+            "hz": 392,
+            "gain": 1
+          },
+          {
+            "offset": 982064,
+            "length": 15358,
+            "midi": 71,
+            "hz": 493.88,
+            "gain": 1
+          },
+          {
+            "offset": 1227792,
+            "length": 15379,
+            "midi": 75,
+            "hz": 622.25,
+            "gain": 1
+          },
+          {
+            "offset": 1473856,
+            "length": 15413,
+            "midi": 79,
+            "hz": 783.99,
+            "gain": 1
+          }
+        ],
+        "ae": [
+          {
+            "offset": 15300,
+            "length": 15300,
+            "midi": 55,
+            "hz": 196,
+            "gain": 1
+          },
+          {
+            "offset": 260158,
+            "length": 15358,
+            "midi": 59,
+            "hz": 246.94,
+            "gain": 1
+          },
+          {
+            "offset": 505836,
+            "length": 15308,
+            "midi": 63,
+            "hz": 311.13,
+            "gain": 1
+          },
+          {
+            "offset": 750869,
+            "length": 15413,
+            "midi": 67,
+            "hz": 392,
+            "gain": 1
+          },
+          {
+            "offset": 997422,
+            "length": 15358,
+            "midi": 71,
+            "hz": 493.88,
+            "gain": 1
+          },
+          {
+            "offset": 1243171,
+            "length": 15379,
+            "midi": 75,
+            "hz": 622.25,
+            "gain": 1
+          },
+          {
+            "offset": 1489269,
+            "length": 15413,
+            "midi": 79,
+            "hz": 783.99,
+            "gain": 1
+          }
+        ],
+        "ah": [
+          {
+            "offset": 30600,
+            "length": 15300,
+            "midi": 55,
+            "hz": 196,
+            "gain": 1
+          },
+          {
+            "offset": 275516,
+            "length": 15358,
+            "midi": 59,
+            "hz": 246.94,
+            "gain": 1
+          },
+          {
+            "offset": 521144,
+            "length": 15308,
+            "midi": 63,
+            "hz": 311.13,
+            "gain": 1
+          },
+          {
+            "offset": 766282,
+            "length": 15413,
+            "midi": 67,
+            "hz": 392,
+            "gain": 1
+          },
+          {
+            "offset": 1012780,
+            "length": 15358,
+            "midi": 71,
+            "hz": 493.88,
+            "gain": 1
+          },
+          {
+            "offset": 1258550,
+            "length": 15379,
+            "midi": 75,
+            "hz": 622.25,
+            "gain": 1
+          },
+          {
+            "offset": 1504682,
+            "length": 15413,
+            "midi": 79,
+            "hz": 783.99,
+            "gain": 1
+          }
+        ],
+        "ao": [
+          {
+            "offset": 45900,
+            "length": 15300,
+            "midi": 55,
+            "hz": 196,
+            "gain": 1
+          },
+          {
+            "offset": 290874,
+            "length": 15358,
+            "midi": 59,
+            "hz": 246.94,
+            "gain": 1
+          },
+          {
+            "offset": 536452,
+            "length": 15308,
+            "midi": 63,
+            "hz": 311.13,
+            "gain": 1
+          },
+          {
+            "offset": 781695,
+            "length": 15413,
+            "midi": 67,
+            "hz": 392,
+            "gain": 1
+          },
+          {
+            "offset": 1028138,
+            "length": 15358,
+            "midi": 71,
+            "hz": 493.88,
+            "gain": 1
+          },
+          {
+            "offset": 1273929,
+            "length": 15379,
+            "midi": 75,
+            "hz": 622.25,
+            "gain": 1
+          },
+          {
+            "offset": 1520095,
+            "length": 15413,
+            "midi": 79,
+            "hz": 783.99,
+            "gain": 1
+          }
+        ],
+        "aw": [
+          {
+            "offset": 61200,
+            "length": 15300,
+            "midi": 55,
+            "hz": 196,
+            "gain": 1
+          },
+          {
+            "offset": 306232,
+            "length": 15358,
+            "midi": 59,
+            "hz": 246.94,
+            "gain": 1
+          },
+          {
+            "offset": 551760,
+            "length": 15308,
+            "midi": 63,
+            "hz": 311.13,
+            "gain": 1
+          },
+          {
+            "offset": 797108,
+            "length": 15413,
+            "midi": 67,
+            "hz": 392,
+            "gain": 1
+          },
+          {
+            "offset": 1043496,
+            "length": 15358,
+            "midi": 71,
+            "hz": 493.88,
+            "gain": 1
+          },
+          {
+            "offset": 1289308,
+            "length": 15379,
+            "midi": 75,
+            "hz": 622.25,
+            "gain": 1
+          },
+          {
+            "offset": 1535508,
+            "length": 15413,
+            "midi": 79,
+            "hz": 783.99,
+            "gain": 1
+          }
+        ],
+        "ax": [
+          {
+            "offset": 76500,
+            "length": 15300,
+            "midi": 55,
+            "hz": 196,
+            "gain": 1
+          },
+          {
+            "offset": 321590,
+            "length": 15358,
+            "midi": 59,
+            "hz": 246.94,
+            "gain": 1
+          },
+          {
+            "offset": 567068,
+            "length": 15308,
+            "midi": 63,
+            "hz": 311.13,
+            "gain": 1
+          },
+          {
+            "offset": 812521,
+            "length": 15413,
+            "midi": 67,
+            "hz": 392,
+            "gain": 1
+          },
+          {
+            "offset": 1058854,
+            "length": 15358,
+            "midi": 71,
+            "hz": 493.88,
+            "gain": 1
+          },
+          {
+            "offset": 1304687,
+            "length": 15379,
+            "midi": 75,
+            "hz": 622.25,
+            "gain": 1
+          },
+          {
+            "offset": 1550921,
+            "length": 15413,
+            "midi": 79,
+            "hz": 783.99,
+            "gain": 1
+          }
+        ],
+        "ay": [
+          {
+            "offset": 91800,
+            "length": 15300,
+            "midi": 55,
+            "hz": 196,
+            "gain": 1
+          },
+          {
+            "offset": 336948,
+            "length": 15358,
+            "midi": 59,
+            "hz": 246.94,
+            "gain": 1
+          },
+          {
+            "offset": 582376,
+            "length": 15308,
+            "midi": 63,
+            "hz": 311.13,
+            "gain": 1
+          },
+          {
+            "offset": 827934,
+            "length": 15413,
+            "midi": 67,
+            "hz": 392,
+            "gain": 1
+          },
+          {
+            "offset": 1074212,
+            "length": 15358,
+            "midi": 71,
+            "hz": 493.88,
+            "gain": 1
+          },
+          {
+            "offset": 1320066,
+            "length": 15379,
+            "midi": 75,
+            "hz": 622.25,
+            "gain": 1
+          },
+          {
+            "offset": 1566334,
+            "length": 15413,
+            "midi": 79,
+            "hz": 783.99,
+            "gain": 1
+          }
+        ],
+        "eh": [
+          {
+            "offset": 107100,
+            "length": 15300,
+            "midi": 55,
+            "hz": 196,
+            "gain": 1
+          },
+          {
+            "offset": 352306,
+            "length": 15358,
+            "midi": 59,
+            "hz": 246.94,
+            "gain": 1
+          },
+          {
+            "offset": 597684,
+            "length": 15308,
+            "midi": 63,
+            "hz": 311.13,
+            "gain": 1
+          },
+          {
+            "offset": 843347,
+            "length": 15413,
+            "midi": 67,
+            "hz": 392,
+            "gain": 1
+          },
+          {
+            "offset": 1089570,
+            "length": 15358,
+            "midi": 71,
+            "hz": 493.88,
+            "gain": 1
+          },
+          {
+            "offset": 1335445,
+            "length": 15379,
+            "midi": 75,
+            "hz": 622.25,
+            "gain": 1
+          },
+          {
+            "offset": 1581747,
+            "length": 15413,
+            "midi": 79,
+            "hz": 783.99,
+            "gain": 1
+          }
+        ],
+        "er": [
+          {
+            "offset": 122400,
+            "length": 15300,
+            "midi": 55,
+            "hz": 196,
+            "gain": 1
+          },
+          {
+            "offset": 367664,
+            "length": 15358,
+            "midi": 59,
+            "hz": 246.94,
+            "gain": 1
+          },
+          {
+            "offset": 612992,
+            "length": 15308,
+            "midi": 63,
+            "hz": 311.13,
+            "gain": 1
+          },
+          {
+            "offset": 858760,
+            "length": 15413,
+            "midi": 67,
+            "hz": 392,
+            "gain": 1
+          },
+          {
+            "offset": 1104928,
+            "length": 15358,
+            "midi": 71,
+            "hz": 493.88,
+            "gain": 1
+          },
+          {
+            "offset": 1350824,
+            "length": 15379,
+            "midi": 75,
+            "hz": 622.25,
+            "gain": 1
+          },
+          {
+            "offset": 1597160,
+            "length": 15413,
+            "midi": 79,
+            "hz": 783.99,
+            "gain": 1
+          }
+        ],
+        "ey": [
+          {
+            "offset": 137700,
+            "length": 15300,
+            "midi": 55,
+            "hz": 196,
+            "gain": 1
+          },
+          {
+            "offset": 383022,
+            "length": 15358,
+            "midi": 59,
+            "hz": 246.94,
+            "gain": 1
+          },
+          {
+            "offset": 628300,
+            "length": 15308,
+            "midi": 63,
+            "hz": 311.13,
+            "gain": 1
+          },
+          {
+            "offset": 874173,
+            "length": 15413,
+            "midi": 67,
+            "hz": 392,
+            "gain": 1
+          },
+          {
+            "offset": 1120286,
+            "length": 15358,
+            "midi": 71,
+            "hz": 493.88,
+            "gain": 1
+          },
+          {
+            "offset": 1366203,
+            "length": 15379,
+            "midi": 75,
+            "hz": 622.25,
+            "gain": 1
+          },
+          {
+            "offset": 1612573,
+            "length": 15413,
+            "midi": 79,
+            "hz": 783.99,
+            "gain": 1
+          }
+        ],
+        "ih": [
+          {
+            "offset": 153000,
+            "length": 15300,
+            "midi": 55,
+            "hz": 196,
+            "gain": 1
+          },
+          {
+            "offset": 398380,
+            "length": 15358,
+            "midi": 59,
+            "hz": 246.94,
+            "gain": 1
+          },
+          {
+            "offset": 643608,
+            "length": 15308,
+            "midi": 63,
+            "hz": 311.13,
+            "gain": 1
+          },
+          {
+            "offset": 889586,
+            "length": 15413,
+            "midi": 67,
+            "hz": 392,
+            "gain": 1
+          },
+          {
+            "offset": 1135644,
+            "length": 15358,
+            "midi": 71,
+            "hz": 493.88,
+            "gain": 1
+          },
+          {
+            "offset": 1381582,
+            "length": 15379,
+            "midi": 75,
+            "hz": 622.25,
+            "gain": 1
+          },
+          {
+            "offset": 1627986,
+            "length": 15413,
+            "midi": 79,
+            "hz": 783.99,
+            "gain": 1
+          }
+        ],
+        "iy": [
+          {
+            "offset": 168300,
+            "length": 15300,
+            "midi": 55,
+            "hz": 196,
+            "gain": 1
+          },
+          {
+            "offset": 413738,
+            "length": 15358,
+            "midi": 59,
+            "hz": 246.94,
+            "gain": 1
+          },
+          {
+            "offset": 658916,
+            "length": 15308,
+            "midi": 63,
+            "hz": 311.13,
+            "gain": 1
+          },
+          {
+            "offset": 904999,
+            "length": 15413,
+            "midi": 67,
+            "hz": 392,
+            "gain": 1
+          },
+          {
+            "offset": 1151002,
+            "length": 15358,
+            "midi": 71,
+            "hz": 493.88,
+            "gain": 1
+          },
+          {
+            "offset": 1396961,
+            "length": 15379,
+            "midi": 75,
+            "hz": 622.25,
+            "gain": 1
+          },
+          {
+            "offset": 1643399,
+            "length": 15413,
+            "midi": 79,
+            "hz": 783.99,
+            "gain": 1
+          }
+        ],
+        "ow": [
+          {
+            "offset": 183600,
+            "length": 15300,
+            "midi": 55,
+            "hz": 196,
+            "gain": 1
+          },
+          {
+            "offset": 429096,
+            "length": 15358,
+            "midi": 59,
+            "hz": 246.94,
+            "gain": 1
+          },
+          {
+            "offset": 674224,
+            "length": 15308,
+            "midi": 63,
+            "hz": 311.13,
+            "gain": 1
+          },
+          {
+            "offset": 920412,
+            "length": 15413,
+            "midi": 67,
+            "hz": 392,
+            "gain": 1
+          },
+          {
+            "offset": 1166360,
+            "length": 15358,
+            "midi": 71,
+            "hz": 493.88,
+            "gain": 1
+          },
+          {
+            "offset": 1412340,
+            "length": 15379,
+            "midi": 75,
+            "hz": 622.25,
+            "gain": 1
+          },
+          {
+            "offset": 1658812,
+            "length": 15413,
+            "midi": 79,
+            "hz": 783.99,
+            "gain": 1
+          }
+        ],
+        "oy": [
+          {
+            "offset": 198900,
+            "length": 15300,
+            "midi": 55,
+            "hz": 196,
+            "gain": 1
+          },
+          {
+            "offset": 444454,
+            "length": 15358,
+            "midi": 59,
+            "hz": 246.94,
+            "gain": 1
+          },
+          {
+            "offset": 689532,
+            "length": 15308,
+            "midi": 63,
+            "hz": 311.13,
+            "gain": 1
+          },
+          {
+            "offset": 935825,
+            "length": 15413,
+            "midi": 67,
+            "hz": 392,
+            "gain": 1
+          },
+          {
+            "offset": 1181718,
+            "length": 15358,
+            "midi": 71,
+            "hz": 493.88,
+            "gain": 1
+          },
+          {
+            "offset": 1427719,
+            "length": 15379,
+            "midi": 75,
+            "hz": 622.25,
+            "gain": 1
+          },
+          {
+            "offset": 1674225,
+            "length": 15413,
+            "midi": 79,
+            "hz": 783.99,
+            "gain": 1
+          }
+        ],
+        "uh": [
+          {
+            "offset": 214200,
+            "length": 15300,
+            "midi": 55,
+            "hz": 196,
+            "gain": 1
+          },
+          {
+            "offset": 459812,
+            "length": 15358,
+            "midi": 59,
+            "hz": 246.94,
+            "gain": 1
+          },
+          {
+            "offset": 704840,
+            "length": 15308,
+            "midi": 63,
+            "hz": 311.13,
+            "gain": 1
+          },
+          {
+            "offset": 951238,
+            "length": 15413,
+            "midi": 67,
+            "hz": 392,
+            "gain": 1
+          },
+          {
+            "offset": 1197076,
+            "length": 15358,
+            "midi": 71,
+            "hz": 493.88,
+            "gain": 1
+          },
+          {
+            "offset": 1443098,
+            "length": 15379,
+            "midi": 75,
+            "hz": 622.25,
+            "gain": 1
+          },
+          {
+            "offset": 1689638,
+            "length": 15413,
+            "midi": 79,
+            "hz": 783.99,
+            "gain": 1
+          }
+        ],
+        "uw": [
+          {
+            "offset": 229500,
+            "length": 15300,
+            "midi": 55,
+            "hz": 196,
+            "gain": 1
+          },
+          {
+            "offset": 475170,
+            "length": 15358,
+            "midi": 59,
+            "hz": 246.94,
+            "gain": 1
+          },
+          {
+            "offset": 720148,
+            "length": 15308,
+            "midi": 63,
+            "hz": 311.13,
+            "gain": 1
+          },
+          {
+            "offset": 966651,
+            "length": 15413,
+            "midi": 67,
+            "hz": 392,
+            "gain": 1
+          },
+          {
+            "offset": 1212434,
+            "length": 15358,
+            "midi": 71,
+            "hz": 493.88,
+            "gain": 1
+          },
+          {
+            "offset": 1458477,
+            "length": 15379,
+            "midi": 75,
+            "hz": 622.25,
+            "gain": 1
+          },
+          {
+            "offset": 1705051,
+            "length": 15413,
+            "midi": 79,
+            "hz": 783.99,
+            "gain": 1
+          }
+        ]
+      }
+    },
+    "male": {
+      "label": "CHiAKi (low)",
+      "gender": "male",
+      "file": "chiaki-male.wav",
+      "genc": 70,
+      "sampleRate": 44100,
+      "referenceMidi": 57,
+      "referenceHz": 220,
+      "pitches": [
+        43,
+        47,
+        51,
+        55,
+        59,
+        63,
+        67
+      ],
+      "vowelSeconds": 0.35,
+      "units": {
+        "p": {
+          "offset": 1717520,
+          "length": 2977,
+          "kind": "consonant",
+          "gain": 1,
+          "hz": null
+        },
+        "b": {
+          "offset": 1720497,
+          "length": 3252,
+          "kind": "consonant",
+          "gain": 1,
+          "hz": null
+        },
+        "t": {
+          "offset": 1723749,
+          "length": 4300,
+          "kind": "consonant",
+          "gain": 1,
+          "hz": null
+        },
+        "d": {
+          "offset": 1728049,
+          "length": 4575,
+          "kind": "consonant",
+          "gain": 1,
+          "hz": null
+        },
+        "k": {
+          "offset": 1732624,
+          "length": 4796,
+          "kind": "consonant",
+          "gain": 1,
+          "hz": null
+        },
+        "g": {
+          "offset": 1737420,
+          "length": 4189,
+          "kind": "consonant",
+          "gain": 1,
+          "hz": null
+        },
+        "f": {
+          "offset": 1741609,
+          "length": 9151,
+          "kind": "consonant",
+          "gain": 1,
+          "hz": null
+        },
+        "v": {
+          "offset": 1750760,
+          "length": 6505,
+          "kind": "consonant",
+          "gain": 1,
+          "hz": null
+        },
+        "s": {
+          "offset": 1757265,
+          "length": 9371,
+          "kind": "consonant",
+          "gain": 1,
+          "hz": null
+        },
+        "z": {
+          "offset": 1766636,
+          "length": 6725,
+          "kind": "consonant",
+          "gain": 1,
+          "hz": null
+        },
+        "sh": {
+          "offset": 1773361,
+          "length": 9537,
+          "kind": "consonant",
+          "gain": 1,
+          "hz": null
+        },
+        "zh": {
+          "offset": 1782898,
+          "length": 7387,
+          "kind": "consonant",
+          "gain": 1,
+          "hz": null
+        },
+        "th": {
+          "offset": 1790285,
+          "length": 5512,
+          "kind": "consonant",
+          "gain": 1,
+          "hz": null
+        },
+        "dh": {
+          "offset": 1795797,
+          "length": 4465,
+          "kind": "consonant",
+          "gain": 1,
+          "hz": null
+        },
+        "hh": {
+          "offset": 1800262,
+          "length": 6174,
+          "kind": "consonant",
+          "gain": 1,
+          "hz": null
+        },
+        "ch": {
+          "offset": 1806436,
+          "length": 6725,
+          "kind": "consonant",
+          "gain": 1,
+          "hz": null
+        },
+        "jh": {
+          "offset": 1813161,
+          "length": 5402,
+          "kind": "consonant",
+          "gain": 1,
+          "hz": null
+        },
+        "m": {
+          "offset": 1818563,
+          "length": 5457,
+          "kind": "consonant",
+          "gain": 1,
+          "hz": null
+        },
+        "n": {
+          "offset": 1824020,
+          "length": 7442,
+          "kind": "consonant",
+          "gain": 1,
+          "hz": null
+        },
+        "ng": {
+          "offset": 1831462,
+          "length": 6560,
+          "kind": "consonant",
+          "gain": 1,
+          "hz": null
+        },
+        "l": {
+          "offset": 1838022,
+          "length": 5512,
+          "kind": "consonant",
+          "gain": 1,
+          "hz": null
+        },
+        "r": {
+          "offset": 1843534,
+          "length": 5623,
+          "kind": "consonant",
+          "gain": 1,
+          "hz": null
+        },
+        "w": {
+          "offset": 1849157,
+          "length": 4961,
+          "kind": "consonant",
+          "gain": 1,
+          "hz": null
+        },
+        "y": {
+          "offset": 1854118,
+          "length": 5898,
+          "kind": "consonant",
+          "gain": 1,
+          "hz": null
+        }
+      },
+      "vowels": {
+        "aa": [
+          {
+            "offset": 0,
+            "length": 15300,
+            "midi": 43,
+            "hz": 98,
+            "gain": 1
+          },
+          {
+            "offset": 244800,
+            "length": 15358,
+            "midi": 47,
+            "hz": 123.47,
+            "gain": 1
+          },
+          {
+            "offset": 490528,
+            "length": 15308,
+            "midi": 51,
+            "hz": 155.56,
+            "gain": 1
+          },
+          {
+            "offset": 735456,
+            "length": 15300,
+            "midi": 55,
+            "hz": 196,
+            "gain": 1
+          },
+          {
+            "offset": 980256,
+            "length": 15358,
+            "midi": 59,
+            "hz": 246.94,
+            "gain": 1
+          },
+          {
+            "offset": 1225984,
+            "length": 15308,
+            "midi": 63,
+            "hz": 311.13,
+            "gain": 1
+          },
+          {
+            "offset": 1470912,
+            "length": 15413,
+            "midi": 67,
+            "hz": 392,
+            "gain": 1
+          }
+        ],
+        "ae": [
+          {
+            "offset": 15300,
+            "length": 15300,
+            "midi": 43,
+            "hz": 98,
+            "gain": 1
+          },
+          {
+            "offset": 260158,
+            "length": 15358,
+            "midi": 47,
+            "hz": 123.47,
+            "gain": 1
+          },
+          {
+            "offset": 505836,
+            "length": 15308,
+            "midi": 51,
+            "hz": 155.56,
+            "gain": 1
+          },
+          {
+            "offset": 750756,
+            "length": 15300,
+            "midi": 55,
+            "hz": 196,
+            "gain": 1
+          },
+          {
+            "offset": 995614,
+            "length": 15358,
+            "midi": 59,
+            "hz": 246.94,
+            "gain": 1
+          },
+          {
+            "offset": 1241292,
+            "length": 15308,
+            "midi": 63,
+            "hz": 311.13,
+            "gain": 1
+          },
+          {
+            "offset": 1486325,
+            "length": 15413,
+            "midi": 67,
+            "hz": 392,
+            "gain": 1
+          }
+        ],
+        "ah": [
+          {
+            "offset": 30600,
+            "length": 15300,
+            "midi": 43,
+            "hz": 98,
+            "gain": 1
+          },
+          {
+            "offset": 275516,
+            "length": 15358,
+            "midi": 47,
+            "hz": 123.47,
+            "gain": 1
+          },
+          {
+            "offset": 521144,
+            "length": 15308,
+            "midi": 51,
+            "hz": 155.56,
+            "gain": 1
+          },
+          {
+            "offset": 766056,
+            "length": 15300,
+            "midi": 55,
+            "hz": 196,
+            "gain": 1
+          },
+          {
+            "offset": 1010972,
+            "length": 15358,
+            "midi": 59,
+            "hz": 246.94,
+            "gain": 1
+          },
+          {
+            "offset": 1256600,
+            "length": 15308,
+            "midi": 63,
+            "hz": 311.13,
+            "gain": 1
+          },
+          {
+            "offset": 1501738,
+            "length": 15413,
+            "midi": 67,
+            "hz": 392,
+            "gain": 1
+          }
+        ],
+        "ao": [
+          {
+            "offset": 45900,
+            "length": 15300,
+            "midi": 43,
+            "hz": 98,
+            "gain": 1
+          },
+          {
+            "offset": 290874,
+            "length": 15358,
+            "midi": 47,
+            "hz": 123.47,
+            "gain": 1
+          },
+          {
+            "offset": 536452,
+            "length": 15308,
+            "midi": 51,
+            "hz": 155.56,
+            "gain": 1
+          },
+          {
+            "offset": 781356,
+            "length": 15300,
+            "midi": 55,
+            "hz": 196,
+            "gain": 1
+          },
+          {
+            "offset": 1026330,
+            "length": 15358,
+            "midi": 59,
+            "hz": 246.94,
+            "gain": 1
+          },
+          {
+            "offset": 1271908,
+            "length": 15308,
+            "midi": 63,
+            "hz": 311.13,
+            "gain": 1
+          },
+          {
+            "offset": 1517151,
+            "length": 15413,
+            "midi": 67,
+            "hz": 392,
+            "gain": 1
+          }
+        ],
+        "aw": [
+          {
+            "offset": 61200,
+            "length": 15300,
+            "midi": 43,
+            "hz": 98,
+            "gain": 1
+          },
+          {
+            "offset": 306232,
+            "length": 15358,
+            "midi": 47,
+            "hz": 123.47,
+            "gain": 1
+          },
+          {
+            "offset": 551760,
+            "length": 15308,
+            "midi": 51,
+            "hz": 155.56,
+            "gain": 1
+          },
+          {
+            "offset": 796656,
+            "length": 15300,
+            "midi": 55,
+            "hz": 196,
+            "gain": 1
+          },
+          {
+            "offset": 1041688,
+            "length": 15358,
+            "midi": 59,
+            "hz": 246.94,
+            "gain": 1
+          },
+          {
+            "offset": 1287216,
+            "length": 15308,
+            "midi": 63,
+            "hz": 311.13,
+            "gain": 1
+          },
+          {
+            "offset": 1532564,
+            "length": 15413,
+            "midi": 67,
+            "hz": 392,
+            "gain": 1
+          }
+        ],
+        "ax": [
+          {
+            "offset": 76500,
+            "length": 15300,
+            "midi": 43,
+            "hz": 98,
+            "gain": 1
+          },
+          {
+            "offset": 321590,
+            "length": 15358,
+            "midi": 47,
+            "hz": 123.47,
+            "gain": 1
+          },
+          {
+            "offset": 567068,
+            "length": 15308,
+            "midi": 51,
+            "hz": 155.56,
+            "gain": 1
+          },
+          {
+            "offset": 811956,
+            "length": 15300,
+            "midi": 55,
+            "hz": 196,
+            "gain": 1
+          },
+          {
+            "offset": 1057046,
+            "length": 15358,
+            "midi": 59,
+            "hz": 246.94,
+            "gain": 1
+          },
+          {
+            "offset": 1302524,
+            "length": 15308,
+            "midi": 63,
+            "hz": 311.13,
+            "gain": 1
+          },
+          {
+            "offset": 1547977,
+            "length": 15413,
+            "midi": 67,
+            "hz": 392,
+            "gain": 1
+          }
+        ],
+        "ay": [
+          {
+            "offset": 91800,
+            "length": 15300,
+            "midi": 43,
+            "hz": 98,
+            "gain": 1
+          },
+          {
+            "offset": 336948,
+            "length": 15358,
+            "midi": 47,
+            "hz": 123.47,
+            "gain": 1
+          },
+          {
+            "offset": 582376,
+            "length": 15308,
+            "midi": 51,
+            "hz": 155.56,
+            "gain": 1
+          },
+          {
+            "offset": 827256,
+            "length": 15300,
+            "midi": 55,
+            "hz": 196,
+            "gain": 1
+          },
+          {
+            "offset": 1072404,
+            "length": 15358,
+            "midi": 59,
+            "hz": 246.94,
+            "gain": 1
+          },
+          {
+            "offset": 1317832,
+            "length": 15308,
+            "midi": 63,
+            "hz": 311.13,
+            "gain": 1
+          },
+          {
+            "offset": 1563390,
+            "length": 15413,
+            "midi": 67,
+            "hz": 392,
+            "gain": 1
+          }
+        ],
+        "eh": [
+          {
+            "offset": 107100,
+            "length": 15300,
+            "midi": 43,
+            "hz": 98,
+            "gain": 1
+          },
+          {
+            "offset": 352306,
+            "length": 15358,
+            "midi": 47,
+            "hz": 123.47,
+            "gain": 1
+          },
+          {
+            "offset": 597684,
+            "length": 15308,
+            "midi": 51,
+            "hz": 155.56,
+            "gain": 1
+          },
+          {
+            "offset": 842556,
+            "length": 15300,
+            "midi": 55,
+            "hz": 196,
+            "gain": 1
+          },
+          {
+            "offset": 1087762,
+            "length": 15358,
+            "midi": 59,
+            "hz": 246.94,
+            "gain": 1
+          },
+          {
+            "offset": 1333140,
+            "length": 15308,
+            "midi": 63,
+            "hz": 311.13,
+            "gain": 1
+          },
+          {
+            "offset": 1578803,
+            "length": 15413,
+            "midi": 67,
+            "hz": 392,
+            "gain": 1
+          }
+        ],
+        "er": [
+          {
+            "offset": 122400,
+            "length": 15300,
+            "midi": 43,
+            "hz": 98,
+            "gain": 1
+          },
+          {
+            "offset": 367664,
+            "length": 15358,
+            "midi": 47,
+            "hz": 123.47,
+            "gain": 1
+          },
+          {
+            "offset": 612992,
+            "length": 15308,
+            "midi": 51,
+            "hz": 155.56,
+            "gain": 1
+          },
+          {
+            "offset": 857856,
+            "length": 15300,
+            "midi": 55,
+            "hz": 196,
+            "gain": 1
+          },
+          {
+            "offset": 1103120,
+            "length": 15358,
+            "midi": 59,
+            "hz": 246.94,
+            "gain": 1
+          },
+          {
+            "offset": 1348448,
+            "length": 15308,
+            "midi": 63,
+            "hz": 311.13,
+            "gain": 1
+          },
+          {
+            "offset": 1594216,
+            "length": 15413,
+            "midi": 67,
+            "hz": 392,
+            "gain": 1
+          }
+        ],
+        "ey": [
+          {
+            "offset": 137700,
+            "length": 15300,
+            "midi": 43,
+            "hz": 98,
+            "gain": 1
+          },
+          {
+            "offset": 383022,
+            "length": 15358,
+            "midi": 47,
+            "hz": 123.47,
+            "gain": 1
+          },
+          {
+            "offset": 628300,
+            "length": 15308,
+            "midi": 51,
+            "hz": 155.56,
+            "gain": 1
+          },
+          {
+            "offset": 873156,
+            "length": 15300,
+            "midi": 55,
+            "hz": 196,
+            "gain": 1
+          },
+          {
+            "offset": 1118478,
+            "length": 15358,
+            "midi": 59,
+            "hz": 246.94,
+            "gain": 1
+          },
+          {
+            "offset": 1363756,
+            "length": 15308,
+            "midi": 63,
+            "hz": 311.13,
+            "gain": 1
+          },
+          {
+            "offset": 1609629,
+            "length": 15413,
+            "midi": 67,
+            "hz": 392,
+            "gain": 1
+          }
+        ],
+        "ih": [
+          {
+            "offset": 153000,
+            "length": 15300,
+            "midi": 43,
+            "hz": 98,
+            "gain": 1
+          },
+          {
+            "offset": 398380,
+            "length": 15358,
+            "midi": 47,
+            "hz": 123.47,
+            "gain": 1
+          },
+          {
+            "offset": 643608,
+            "length": 15308,
+            "midi": 51,
+            "hz": 155.56,
+            "gain": 1
+          },
+          {
+            "offset": 888456,
+            "length": 15300,
+            "midi": 55,
+            "hz": 196,
+            "gain": 1
+          },
+          {
+            "offset": 1133836,
+            "length": 15358,
+            "midi": 59,
+            "hz": 246.94,
+            "gain": 1
+          },
+          {
+            "offset": 1379064,
+            "length": 15308,
+            "midi": 63,
+            "hz": 311.13,
+            "gain": 1
+          },
+          {
+            "offset": 1625042,
+            "length": 15413,
+            "midi": 67,
+            "hz": 392,
+            "gain": 1
+          }
+        ],
+        "iy": [
+          {
+            "offset": 168300,
+            "length": 15300,
+            "midi": 43,
+            "hz": 98,
+            "gain": 1
+          },
+          {
+            "offset": 413738,
+            "length": 15358,
+            "midi": 47,
+            "hz": 123.47,
+            "gain": 1
+          },
+          {
+            "offset": 658916,
+            "length": 15308,
+            "midi": 51,
+            "hz": 155.56,
+            "gain": 1
+          },
+          {
+            "offset": 903756,
+            "length": 15300,
+            "midi": 55,
+            "hz": 196,
+            "gain": 1
+          },
+          {
+            "offset": 1149194,
+            "length": 15358,
+            "midi": 59,
+            "hz": 246.94,
+            "gain": 1
+          },
+          {
+            "offset": 1394372,
+            "length": 15308,
+            "midi": 63,
+            "hz": 311.13,
+            "gain": 1
+          },
+          {
+            "offset": 1640455,
+            "length": 15413,
+            "midi": 67,
+            "hz": 392,
+            "gain": 1
+          }
+        ],
+        "ow": [
+          {
+            "offset": 183600,
+            "length": 15300,
+            "midi": 43,
+            "hz": 98,
+            "gain": 1
+          },
+          {
+            "offset": 429096,
+            "length": 15358,
+            "midi": 47,
+            "hz": 123.47,
+            "gain": 1
+          },
+          {
+            "offset": 674224,
+            "length": 15308,
+            "midi": 51,
+            "hz": 155.56,
+            "gain": 1
+          },
+          {
+            "offset": 919056,
+            "length": 15300,
+            "midi": 55,
+            "hz": 196,
+            "gain": 1
+          },
+          {
+            "offset": 1164552,
+            "length": 15358,
+            "midi": 59,
+            "hz": 246.94,
+            "gain": 1
+          },
+          {
+            "offset": 1409680,
+            "length": 15308,
+            "midi": 63,
+            "hz": 311.13,
+            "gain": 1
+          },
+          {
+            "offset": 1655868,
+            "length": 15413,
+            "midi": 67,
+            "hz": 392,
+            "gain": 1
+          }
+        ],
+        "oy": [
+          {
+            "offset": 198900,
+            "length": 15300,
+            "midi": 43,
+            "hz": 98,
+            "gain": 1
+          },
+          {
+            "offset": 444454,
+            "length": 15358,
+            "midi": 47,
+            "hz": 123.47,
+            "gain": 1
+          },
+          {
+            "offset": 689532,
+            "length": 15308,
+            "midi": 51,
+            "hz": 155.56,
+            "gain": 1
+          },
+          {
+            "offset": 934356,
+            "length": 15300,
+            "midi": 55,
+            "hz": 196,
+            "gain": 1
+          },
+          {
+            "offset": 1179910,
+            "length": 15358,
+            "midi": 59,
+            "hz": 246.94,
+            "gain": 1
+          },
+          {
+            "offset": 1424988,
+            "length": 15308,
+            "midi": 63,
+            "hz": 311.13,
+            "gain": 1
+          },
+          {
+            "offset": 1671281,
+            "length": 15413,
+            "midi": 67,
+            "hz": 392,
+            "gain": 1
+          }
+        ],
+        "uh": [
+          {
+            "offset": 214200,
+            "length": 15300,
+            "midi": 43,
+            "hz": 98,
+            "gain": 1
+          },
+          {
+            "offset": 459812,
+            "length": 15358,
+            "midi": 47,
+            "hz": 123.47,
+            "gain": 1
+          },
+          {
+            "offset": 704840,
+            "length": 15308,
+            "midi": 51,
+            "hz": 155.56,
+            "gain": 1
+          },
+          {
+            "offset": 949656,
+            "length": 15300,
+            "midi": 55,
+            "hz": 196,
+            "gain": 1
+          },
+          {
+            "offset": 1195268,
+            "length": 15358,
+            "midi": 59,
+            "hz": 246.94,
+            "gain": 1
+          },
+          {
+            "offset": 1440296,
+            "length": 15308,
+            "midi": 63,
+            "hz": 311.13,
+            "gain": 1
+          },
+          {
+            "offset": 1686694,
+            "length": 15413,
+            "midi": 67,
+            "hz": 392,
+            "gain": 1
+          }
+        ],
+        "uw": [
+          {
+            "offset": 229500,
+            "length": 15300,
+            "midi": 43,
+            "hz": 98,
+            "gain": 1
+          },
+          {
+            "offset": 475170,
+            "length": 15358,
+            "midi": 47,
+            "hz": 123.47,
+            "gain": 1
+          },
+          {
+            "offset": 720148,
+            "length": 15308,
+            "midi": 51,
+            "hz": 155.56,
+            "gain": 1
+          },
+          {
+            "offset": 964956,
+            "length": 15300,
+            "midi": 55,
+            "hz": 196,
+            "gain": 1
+          },
+          {
+            "offset": 1210626,
+            "length": 15358,
+            "midi": 59,
+            "hz": 246.94,
+            "gain": 1
+          },
+          {
+            "offset": 1455604,
+            "length": 15308,
+            "midi": 63,
+            "hz": 311.13,
+            "gain": 1
+          },
+          {
+            "offset": 1702107,
+            "length": 15413,
+            "midi": 67,
+            "hz": 392,
+            "gain": 1
+          }
+        ]
+      }
+    }
+  }
+}

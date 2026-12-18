@@ -1,26 +1,26 @@
 # Softwave
 
-A local, private music sketch studio. Type a mood, press **Generate**, and Softwave composes a short track with pads, full chords, bass, arpeggio, melody and drums — then plays it in the browser and exports WAV, MP3 or MIDI. **Smart Chord** is on by default: it writes a rhythmic full-chord layer and keeps strong melody beats and manual edits inside the current harmony. Switch to **Lyrics melody** and write the whole song in one plain-text box; Softwave turns it into a syllable-aligned original guide, and **Match words to melody** locks a shaped tune so later word edits fit the same notes. You can optionally voice it with a local formant voice: **Text blend** for a quiet chord-aware layer under the music, or soft female, male and choir as lead voices, with an adjustable **Diction** layer for approximate consonants and an automatic diatonic harmony lane.
+A local, private music sketch studio. Type a mood, press **Generate**, and Softwave composes a short track with pads, full chords, bass, arpeggio, melody and drums — then plays it in the browser and exports WAV, MP3 or MIDI. **Smart Chord** is on by default: it writes a rhythmic full-chord layer and keeps strong melody beats and manual edits inside the current harmony. Switch to **Lyrics melody** and write the whole song in one plain-text box; Softwave turns it into a syllable-aligned original guide, and **Match words to melody** locks a shaped tune so later word edits fit the same notes. You can optionally sing it with a local CHiAKi voice bank rendered from DiffSinger: **Text blend** for a quiet chord-aware layer under the music, or soft female, male and choir as lead voices, with sampled consonants at the **Diction** level and an automatic diatonic harmony lane. If the bank cannot load, the built-in formant synth takes over.
 
 The **Song Garden** front-end turns that engine into a playful five-step flow: describe a vibe, write your words, shape the melody note by note, flip through the lines for audio and text, then play and share. Describe several moods and Softwave builds a weighted **genre blend**; write Suno-style `[section]` tags and the tags become the arrangement, complete with optional per-section styles and tempo. Melody nudges stay in the chosen scale and follow the lyrics into playback, WAV/MP3/MIDI and share links. Unlocked melodies reset when the words change; **Match words to melody** locks the tune so new words are fitted to it instead. The older **Medley** links still play as an ordered multi-genre song.
 
 **Live site:** https://nanapaknanapak-huemirit.github.io/softwave/
 
-Softwave is **not** a neural clone of a hosted music service. It is a seeded algorithmic composer plus a small Web Audio synth kit. That keeps it instant, free, reproducible and completely on-device.
+Softwave is **not** a hosted music model. Its composer is a seeded algorithmic generator plus a small Web Audio synth kit; its singing voice is a compact pre-rendered local sample bank, not a runtime AI model or voice clone. Everything stays on-device and reproducible.
 
 ## Song Garden
 
 - **Step 1 · Vibe** — a free-text field is the main control: it detects every matching genre and shows weighted blend chips you can remove. The thirty-five single-genre cards stay available under **Quick vibes**, next to a one-tap surprise reroll.
 - **Step 2 · Song text** — one plain-text box for the whole song. Bracket tags such as `[Verse]`, `[Chorus: pop, synthwave]` or `[Bridge | cinematic, half-time @90]` set the section structure, local styles and tempo; plain lines become lyric lines and blank lines still separate stanzas. Tags with no words make an instrumental section. A live structure strip shows the sections, bar counts and tempo badges. Typing words switches to Lyrics melody and quietly blends the text under the music, while a manual voice or **No vocals** choice takes over. The **Smart Chord** toggle sits beside the mode switch.
 - **Step 3 · Melody** — the syllable melody shown as a colourful note grid. Tap a note, then **Higher** or **Lower** to move it by scale steps; **Match words to melody** locks the tune, **New melody** rerolls and **Reset** returns to the generated version.
-- **Step 4 · Flip It** — one card per lyric line. Flip a card to reveal its syllables, tap a syllable or line to seek, or **Hear line** to preview the line with the current synth voice. **Hear synth** auditions a short three-note phrase; **Reference sample** plays a labeled, pre-rendered neural clip for comparison. **Say words** reads the line with your device voice so you can check the text itself (spoken, never part of the song or exports). The card footer calls out lines that do not fit the arrangement.
-- **Step 5 · Play** — play, balance with the mixer, and export WAV, MP3 or MIDI. The **🎤 Sing my words** shortcut turns the typed lyrics into the sung formant vocal without leaving the player. Key, scale, tempo, length, seed and the share link live under **More magic**.
+- **Step 4 · Flip It** — one card per lyric line. Flip a card to reveal its syllables, tap a syllable or line to seek, or **Hear line** to preview the line with the current voice. **Hear synth** auditions a short three-note phrase; **Reference sample** plays a labeled Edge TTS comparison clip, separate from the song voice. **Say words** reads the line with your device voice so you can check the text itself (spoken, never part of the song or exports). The card footer calls out lines that do not fit the arrangement.
+- **Step 5 · Play** — play, balance with the mixer, and export WAV, MP3 or MIDI. The **🎤 Sing my words** shortcut turns the typed lyrics into the sung vocal without leaving the player. Key, scale, tempo, length, seed and the share link live under **More magic**.
 - **More magic** keeps the pro controls close without crowding the play flow. Melody edits and locks are stored in share links (`mel` and `fit`); changing the vibe, key, scale, medley or length unlocks the melody so it cannot drift out of context. Length becomes **Auto** whenever tags define the structure.
 
 
 ## Status
 
-`beta` — scaffold, composition engine, Smart Chord harmony, Web Audio playback, arrangement timeline, mixer, persistence, sharing, the whole-song text editor, the lyrics melody guide, the Flip It line-card explorer with synth auditions and optional neural reference clips, phrase-level formant vocal guides with a diatonic Harmony lane (including Text blend) and WAV/MP3/MIDI export are implemented. Unit tests, the static check and the production build pass. Browser audio and visual rendering still need a human pass; see `05-review/review.md`.
+`beta` — scaffold, composition engine, Smart Chord harmony, Web Audio playback, arrangement timeline, mixer, persistence, sharing, the whole-song text editor, the lyrics melody guide, the Flip It line-card explorer with voice auditions and separate Edge TTS comparison clips, local CHiAKi neural-bank vocals with formant fallback and a diatonic Harmony lane (including Text blend) and WAV/MP3/MIDI export are implemented. Unit tests, the static check and the production build pass. Browser audio and visual rendering still need a human pass; see `05-review/review.md`.
 
 ## Preset palette
 
@@ -83,9 +83,9 @@ a slower turn
 
 All three render from the same deterministic graph you hear, so the exported mix matches the live mixer. Everything stays on-device; the MP3 encoder is the only third-party runtime code and is documented in `THIRD_PARTY.md`.
 
-## Lyrics, guide melody, formant vocals and harmony
+## Lyrics, guide melody, local singing voices and harmony
 
-Lyrics mode composes an original guide melody and can optionally sing it with a lightweight formant synthesizer:
+Lyrics mode composes an original guide melody and can optionally sing it with a compact local CHiAKi voice bank rendered offline from DiffSinger (with a built-in formant fallback):
 
 - One note per syllable. Syllable onsets are spread across the line's whole-bar phrase on a quantized grid, the first syllable starts on the phrase downbeat, stressed syllables prefer strong beats, and the phrase leaves a short breath before the next line instead of stretching one note across it.
 - The guide stays in a comfortable vocal register (roughly G3–G#5) and follows a rising/falling contour within each line, so the phrase moves with intent instead of wandering. Sustained syllables hold to the next onset, and the harmony lane can drop as low as E2 while staying on chord tones on strong beats.
@@ -94,21 +94,21 @@ Lyrics mode composes an original guide melody and can optionally sing it with a 
 - Structured tags place each section's lines inside that section, two bars per line by default and one bar per line when a section is crowded. Untagged songs keep the original Intro/A/B/Outro plan.
 - A separate RNG fork derived from the lyrics, so different words produce different melodies and the same inputs stay reproducible.
 - An eight-character melody fingerprint for provenance.
-- Voice presets: **No vocals**, **Text blend**, **Soft female**, **Male voice** and **Choir** (3–5 voices), with vibrato, breath, choir-size and **Diction** controls. Diction is 60% by default and can be set from 0% (vowel-only guide) to 100% (strongest approximate consonants).
-- **Style-aware guide**: the selected preset — or each medley section's genre — tunes the vocal to the music. Brighter, faster presets get stronger and longer consonant bursts, a forward vowel colour, tighter/faster vibrato and shorter glides; slow, spacious presets get softer consonants, more breath, darker formants, slower/deeper vibrato, longer portamento and gentler attacks. The mapping is derived deterministically from the preset's lead timbre, tempo, pad attack and reverb, so there is no model or network call.
-- **Text blend** is the quiet auto layer: when lyrics are present it switches on by itself, sits under the pad/lead at roughly 55% of the Soft female level, adds a little more breath, and leaves the melody guide audible. Editing the words always re-engages it, so typed text is never left silent. Choosing any other voice keeps that voice, and **No vocals** mutes the layer until the next lyric edit.
+- Voice presets: **No vocals**, **Text blend**, **Soft female**, **Male voice** and **Choir** (3–5 voices), with vibrato, breath, choir-size and **Diction** controls. Diction is 60% by default and can be set from 0% (vowel-only) to 100% (strongest sampled or fallback consonant layer).
+- **Style-aware guide**: the selected preset — or each medley section's genre — tunes the vocal to the music. Brighter, faster presets get stronger and longer consonant bursts, tighter/faster vibrato and shorter glides; slow, spacious presets get softer consonants, more breath, darker fallback formants, slower/deeper vibrato and gentler attacks. The mapping is derived deterministically from the preset's lead timbre, tempo, pad attack and reverb, so there is no runtime model or network call.
+- **Text blend** is the quiet auto layer: when lyrics are present it switches on by itself, sits under the pad/lead at roughly 55% of the Soft female level, and leaves the melody guide audible. In bank mode it is a softly filtered, detuned stereo pair; in fallback it uses the formant profile with extra breath. Editing the words always re-engages it, so typed text is never left silent. Choosing any other voice keeps that voice, and **No vocals** mutes the layer until the next lyric edit.
 - Lead voices (**Soft female**, **Male voice**, **Choir**) sing louder and mute the melody guide automatically so the vocal leads; unmute **Melody** in the mixer to hear both, and the guide is restored when the voice is set to **No vocals** or the mode returns to Instrumental.
 - Choosing a voice repairs the mix: a muted, soloed or zero-volume **Vocals** lane is un-muted, un-soloed and given its default level, and stale solos on other lanes are cleared, so the selected voice is always audible. The same repair runs on load and from share links.
 - **🎤 Sing my words** turns your typed lyrics into a sung lead vocal in one click (Lyrics melody + Soft female, male or choir). It is available in the Vocal magic panel and as a shortcut in the Play step; both stay in sync. Typed words start on the quiet **Text blend** layer, so pressing the button upgrades that to a lead voice instead of switching the vocal off; pressing it again removes the vocal and keeps the lyric melody. The vocal is included in WAV/MP3/MIDI. Next to it, **🗣️ Hear words (spoken)** is a device-voice preview that is not part of the song or exports.
 - If a saved or shared song would be silent (master at 0, or every lane muted/zeroed), Softwave restores an audible default mix on load and says so. If the browser blocks audio until you interact, playback no longer pretends to run: a “Tap anywhere or press any key to enable sound” prompt appears and resumes the song on the next tap or key.
-- The vocal bus adds a 110 Hz high-pass, a gentle 2.6 kHz presence lift and light compression, keeping the formant guide clear without clipping the master.
-- Vocals and harmony render as phrases, not isolated notes: notes are grouped by lyric line, share a sustained oscillator/formant graph per phrase, glide across adjacent notes, and restart only at real line or gap breaks. The lead layers use a soft glottal periodic wave rather than a raw sawtooth, lift the first formants toward the sung fundamental on high notes, and shape per-syllable accents inside the shared phrase envelope. Seeking into the middle of a phrase starts at the current syllable.
+- The vocal bus adds a 110 Hz high-pass, a gentle 2.6 kHz presence lift and light compression, keeping the vocal clear without clipping the master.
+- Vocals and harmony render as phrase buffers from the local bank: the phrase sits on the beat grid with a dynamic onset pre-roll, syllables place consonant onsets and codas around the vowel, held notes loop phase-aligned sustained vowels, diphthongs crossfade their tails, and 44.1 kHz bank samples stay in tune when playback or export runs at 48 kHz. Seeking into a phrase starts at the current syllable. If bank loading fails, the formant phrase fallback renders the same notes with oscillator/formant graphs and glides.
 - A second **Harmony** vocal lane doubles the guide a diatonic third below (falling back to a sixth or octave), snaps strong beats to the current chord, stays scale-safe elsewhere and defaults to a quieter 32% level. It follows the voice automatically in lyrics mode; muting the Harmony lane disables it.
 - Dedicated **Vocals** and **Harmony** lanes in the timeline and mixer, plus conditional MIDI tracks on channels 4 and 6 (both `Voice Oohs`).
 
-This is not neural singing or voice cloning. `phonemes.js` splits each syllable into an onset, vowel and coda using a built-in lexicon of common words plus spelling rules (silent `e`/`-ed`, vowel digraphs, `qu`, soft `c`/`g`, `-tion`, and `-ed`/`-ing`/`-ly` suffixes). It maps to a 16-vowel inventory with diphthong glides rather than six letter buckets, so `ay`, `ow`, `oy` and friends move toward a second formant target; `voice.js` gives every vowel female and male formant tables, and the synth adds voiced and unvoiced consonant cues at the Diction level. Voiced sonorants (`m n ng l r w y`) render as pitched formant tones rather than noise bursts, and unstressed function words take weak forms (`the`→/ðə/, `to`→/tə/, `of`→/əv/), and common non-initial-stress words are accented on the right syllable (`be-LIEVE`), which removes the noisy `/w/`/`/r/` and over-stressed-word cues that read as an accent; high-note tuning moves only the first formant so `/i/` and `/u/` keep their identity; `/w/` and `/y/` glide into the following vowel. The footer build tag and **Reload latest** button make it clear which build is running. The result is a much clearer speech-shaped singer, but still an approximation: timing, coarticulation, stress and irregular spellings remain heuristic, and it is not a full text-to-speech engine. For clarity, **Hear words (spoken)** in Words and **Say words** on a Flip It card read the text with the browser's device voice; that is spoken, uses the OS voice, always requests English, and is never part of the composition or the WAV/MP3/MIDI exports. The vocals and harmony lanes are hidden in instrumental mode. There is no live device-voice overlay; the Play-step **Sing my words** shortcut uses the exported formant vocal. The Flip It **Reference sample** button is a separate pre-rendered neural comparison clip; it is never part of the composition, playback or export.
+This is a compact concatenative sample-bank singer, not runtime text-to-speech or voice cloning. `phonemes.js` splits each syllable into an onset, vowel and coda using a built-in lexicon of common words plus spelling rules (silent `e`/`-ed`, vowel digraphs, `qu`, soft `c`/`g`, `-tion`, and `-ed`/`-ing`/`-ly` suffixes). It maps to a 16-vowel inventory with diphthong glides rather than six letter buckets, and unstressed function words take weak forms (`the`→/ðə/, `to`→/tə/, `of`→/əv/) while common non-initial-stress words are accented on the right syllable (`be-LIEVE`). `voice.js` remains the fallback: it maps every vowel to female and male formant tables, provides the quiet Text blend and choir profiles, and answers fallback consonant cues. `neural-voice.js` loads the local CHiAKi bank (two mono 44.1 kHz WAVs: 16 vowels × 7 recorded pitches plus 24 consonant samples per voice), picks the nearest recorded pitch, and resamples by only ±2 semitones; it also applies vibrato, breath, consonant preroll and coda timing, and a phrase peak guard. The footer build tag and **Reload latest** button make it clear which build is running. The result is a more natural sung timbre, but timing, coarticulation, stress, irregular spellings and consonant blending remain heuristic approximations, and it is not general text-to-speech. For clarity, **Hear words (spoken)** in Words and **Say words** on a Flip It card read the text with the browser's device voice; that is spoken, uses the OS voice, always requests English, and is never part of the composition or the WAV/MP3/MIDI exports. The vocals and harmony lanes are hidden in instrumental mode. There is no live device-voice overlay; the Play-step **Sing my words** shortcut uses the exported vocal. The Flip It **Reference sample** button plays a separate pre-rendered Edge TTS comparison clip; it is never part of the composition, playback or export.
 
-Originality is structural: no melody corpus, no lookup, no sampling in the composition and no runtime network call. The only pre-rendered audio is the optional Flip It reference bank, which is a static UI asset. This guarantees algorithmic generation, not legal clearance against coincidental similarity; the user remains responsible for final clearance.
+Originality is structural: no melody corpus, no lookup and no runtime network call. The composition path does not sample a melody corpus; the singing voice uses a licensed, compact local sample bank rendered from CHiAKi, and the Flip It reference clips are separate static UI assets. This guarantees algorithmic generation, not legal clearance against coincidental similarity; the user remains responsible for final clearance.
 
 ## Song text
 
@@ -137,9 +137,10 @@ npm run check   # static integrity checks
 npm run build   # copy deployable files to _site/
 npm run icons   # regenerate PNG icons and the OG image
 npm run samples # rebuild the optional Flip It reference clips (needs edge-tts)
+npm run bank    # rebuild the local CHiAKi voice bank (needs OpenUtau.Cli + singer under tools/)
 ```
 
-The app is plain ES modules and static files. Opening `index.html` directly also works in most browsers, but serving it is recommended so the service worker can register.
+The app is plain ES modules and static files. Serving it is recommended so the service worker can register and the local neural bank can load over HTTP; opening `index.html` directly still runs the formant fallback in most browsers.
 
 ## How it works
 
@@ -148,13 +149,14 @@ The app is plain ES modules and static files. Opening `index.html` directly also
 3. **`phonemes.js`** splits syllables into onsets, vowels and codas with a common-word lexicon, English spelling rules and a 16-vowel inventory, and provides consonant articulation profiles.
 4. **`lyrics.js`** parses lyric lines and syllables, attaches vowel and consonant tokens, and builds a measure-aware quantized rhythm that fills each line's whole-bar phrase.
 5. **`melody.js`** captures, validates, shares and re-fits a locked melody: it splits or merges notes for new syllables, redistributes lines, and reports overflow.
-6. **`voice.js`** maps vowels to formant tables, defines the quiet Text blend profile, normalizes voice settings including Diction, and plans choirs.
-7. **`theory.js`** supplies scales, chord spelling, voice leading and pitch helpers.
-8. **`instruments.js` + `effects.js`** render the parts with subtractive synths, strummed Smart Chord stabs, phrase-level formant vocals and harmony, consonant bursts, noise drums, a vocal bus, reverb, delay and a compressor.
-9. **`flip.js` + `preview.js`** build one card per lyric line, map the playhead to syllables, and schedule short synth or reference auditions for Flip It.
-10. **`speech.js`** adds the optional spoken preview: it feature-detects the device voice, cleans line text, picks a language-matching voice and queues one utterance per line. It is separate from composition, playback and exports.
-11. **`engine.js`** schedules events with a 25 ms lookahead transport over the piecewise tempo map; **`render.js`** replays the same graph in an `OfflineAudioContext` for export.
-12. **`export.js`** writes a 16-bit stereo WAV or a Type-1 MIDI file; **`mp3.js`** encodes the same offline mix to a 256 kbps stereo MP3 at 48 kHz with a lazily loaded, vendored lamejs encoder.
+6. **`neural-voice.js`** loads the local CHiAKi WAV bank and manifest with a scoped local fetch, maps syllables to sampled vowels and consonants, picks the nearest recorded pitch, folds notes into range by octaves, and synthesizes phrase buffers with sample-rate compensation, consonant preroll/coda timing, vibrato, breath and loop crossfades. If the bank is missing or fails to load, `voice.js` and the formant render path take over.
+7. **`voice.js`** supplies fallback formant tables for every vowel, defines the quiet Text blend profile, normalizes voice settings including Diction, and plans choirs.
+8. **`theory.js`** supplies scales, chord spelling, voice leading and pitch helpers.
+9. **`instruments.js` + `effects.js`** render the parts with subtractive synths, strummed Smart Chord stabs, bank-backed or fallback vocals and harmony, consonant bursts, noise drums, a vocal bus, reverb, delay and a compressor.
+10. **`flip.js` + `preview.js`** build one card per lyric line, map the playhead to syllables, and schedule short voice or reference auditions for Flip It.
+11. **`speech.js`** adds the optional spoken preview: it feature-detects the device voice, cleans line text, picks a language-matching voice and queues one utterance per line. It is separate from composition, playback and exports.
+12. **`engine.js`** schedules events with a 25 ms lookahead transport over the piecewise tempo map; **`render.js`** preloads the local bank once and replays the same graph in an `OfflineAudioContext` for export.
+13. **`export.js`** writes a 16-bit stereo WAV or a Type-1 MIDI file; **`mp3.js`** encodes the same offline mix to a 256 kbps stereo MP3 at 48 kHz with a lazily loaded, vendored lamejs encoder.
 
 The same seed, prompt, preset, lyrics and variation always produce the same notes. The share link stores those values in the URL fragment; nothing is sent to a server.
 
@@ -174,7 +176,7 @@ The same seed, prompt, preset, lyrics and variation always produce the same note
 | Export | WAV / MP3 / MIDI buttons, `W` / `P` / `M` |
 | Composition mode | Instrumental / Lyrics melody toggle |
 | Genre blend | Type several moods in the vibe field; remove detected chips to reweight. Quick vibes cards set a single genre. Legacy `medley=` links still play. |
-| Vocal guide | Voice preset (including Text blend), vibrato, breath, choir size and Diction; text blend follows lyrics automatically; **Sing my words** turns the words into the exported vocal, while **Hear words (spoken)** reads the text with the device voice (not exported) |
+| Vocal guide | Voice preset (including Text blend), vibrato, breath, choir size and Diction; text blend follows lyrics automatically; **Sing my words** turns the words into the exported local-bank vocal (formant fallback), while **Hear words (spoken)** reads the text with the device voice (not exported) |
 | Smart Chord | Toggle beside the composition mode; full chords and harmony guard on by default |
 | Shortcuts | header button or footer link |
 
@@ -191,10 +193,11 @@ softwave/
 │   ├── css/theme.css          tokens, base controls, modal, toasts
 │   ├── css/studio.css         layout and studio components
 │   ├── css/song-garden.css    candy theme, stepper, melody grid, Flip It cards, confetti
-│   ├── audio/voices/          build-time Flip It reference clips + manifest
+│   ├── audio/neural/          local CHiAKi voice bank WAVs + manifest
+│   ├── audio/voices/          build-time Flip It Edge TTS reference clips + manifest
 │   ├── favicon.svg
 │   ├── icons/                 generated PNG icons + OG image
-│   ├── js/                    app, state, ui, composer, flip, preview, lyrics, melody, phonemes, voice, engine, export, mp3
+│   ├── js/                    app, state, ui, composer, flip, preview, lyrics, melody, phonemes, neural-voice, voice, engine, export, mp3
 │   └── vendor/lamejs/         vendored LGPL-3.0 MP3 encoder (lazy-loaded)
 ├── scripts/                   serve, check, build, samples, icon generation
 ├── tests/                     Node test runner suites
@@ -208,11 +211,11 @@ softwave/
 
 ## Privacy
 
-- No accounts, uploads, analytics, API keys or third-party scripts. The only bundled third-party code is a local MP3 encoder, loaded on demand for export; the optional reference clips are static audio generated at build time.
-- Tracks, lyric melodies, phrase-level vocals and harmony are generated deterministically in the page. Flip It reference clips are not part of that composition path.
+- No accounts, uploads, analytics, API keys or third-party scripts. The only bundled third-party code is a local MP3 encoder, loaded on demand for export; the neural voice bank and the Flip It comparison clips are static local audio assets.
+- Tracks, lyric melodies and harmony are generated deterministically in the page. The singing path plays a local sample bank and falls back to the formant synth; Flip It reference clips are not part of the composition path.
 - Settings, mix, the last prompt and the whole song text live in `localStorage` under `softwave:v1`.
-- The service worker caches the app shell, including the vendored MP3 encoder and Flip It reference clips, locally.
-- The static check rejects runtime network APIs in `assets/js`. Reference clips are built at development time with `npm run samples`; the app only reads the local MP3s.
+- The service worker caches the app shell, including the vendored MP3 encoder, neural voice bank and Flip It reference clips, locally.
+- The static check rejects runtime network APIs in `assets/js`, except for `neural-voice.js`’s scoped local `fetch()` of the bundled manifest and WAVs (remote URL literals, XHR, WebSocket and beacon APIs are still rejected). Build-time `npm run bank` and `npm run samples` use local tools; the app never contacts a model or the network at runtime.
 
 ## Verification
 
@@ -222,8 +225,8 @@ npm run check
 npm run build
 ```
 
-`npm run check` validates JS syntax, local references, duplicate ids, module imports, manifest icons, the service-worker shell, required docs and package scripts, and rejects runtime network APIs. It also checks the Flip It reference bank, its manifest and the `.mp3` server MIME. The WAV/MP3/MIDI encoders, composer, lyrics parser, melody lock/fitting, Flip It cards/preview events, phoneme/articulation helpers, voice/formant helpers and preset palette are covered by unit tests.
+`npm run check` validates JS syntax, local references, duplicate ids, module imports, manifest icons, the service-worker shell, required docs and package scripts, and rejects runtime network APIs except the scoped local bank fetch. It validates the neural bank manifest, WAV headers, sample rates, unit ranges and shell entries, plus the Flip It reference bank and `.wav`/`.mp3` server MIME types. The WAV/MP3/MIDI encoders, composer, lyrics parser, melody lock/fitting, Flip It cards/preview events, phoneme/articulation helpers, neural bank mapping/synthesis/loading, voice/formant helpers and preset palette are covered by unit tests.
 
 ## License
 
-MIT — see `LICENSE`. The bundled MP3 encoder is LGPL-3.0; see `THIRD_PARTY.md`.
+MIT — see `LICENSE`. The bundled MP3 encoder is LGPL-3.0; the CHiAKi-rendered voice bank and its terms are credited in `THIRD_PARTY.md`.

@@ -29,6 +29,35 @@ function walk(directory, output = []) {
   return output;
 }
 
+function wavInfo(file) {
+  const buf = readFileSync(file);
+  if (buf.length < 44 || buf.toString("ascii", 0, 4) !== "RIFF" || buf.toString("ascii", 8, 12) !== "WAVE") {
+    return null;
+  }
+  let offset = 12;
+  let fmt = null;
+  let dataLength = 0;
+  while (offset + 8 <= buf.length) {
+    const id = buf.toString("ascii", offset, offset + 4);
+    const size = buf.readUInt32LE(offset + 4);
+    const body = offset + 8;
+    if (body + size > buf.length) return null;
+    if (id === "fmt " && size >= 16) {
+      fmt = {
+        format: buf.readUInt16LE(body),
+        channels: buf.readUInt16LE(body + 2),
+        sampleRate: buf.readUInt32LE(body + 4),
+        bits: buf.readUInt16LE(body + 14)
+      };
+    } else if (id === "data") {
+      dataLength = size;
+    }
+    offset = body + size + (size % 2);
+  }
+  if (!fmt || !dataLength || fmt.format !== 1 || fmt.channels < 1 || fmt.bits !== 16) return null;
+  return { ...fmt, frames: dataLength / (2 * fmt.channels) };
+}
+
 const required = [
   "index.html",
   "manifest.webmanifest",
@@ -121,8 +150,15 @@ for (const file of jsFiles) {
     const target = resolve(dirname(file), specifier);
     if (!existsSync(target)) fail(`Unresolved import in ${file.replace(root + "/", "")}: ${specifier}`);
   }
+  const relative = file.replace(root + "/", "");
   if (/\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon/.test(source)) {
-    fail(`Runtime network API found in ${file.replace(root + "/", "")}; the studio must stay on-device.`);
+    if (relative !== "assets/js/neural-voice.js") {
+      fail(`Runtime network API found in ${relative}; the studio must stay on-device.`);
+    } else if (/\b(?:XMLHttpRequest|WebSocket|sendBeacon)\b/.test(source)) {
+      fail(`Unsupported runtime network API found in ${relative}; only local fetch is allowed.`);
+    } else if (/["'`](?:https?:)?\/\//.test(source)) {
+      fail(`Remote URL literal found in ${relative}; the voice bank must load locally.`);
+    }
   }
   if (/(?:from|import)\s*\(\s*["'`]https?:/.test(source)) {
     fail(`Remote module import found in ${file.replace(root + "/", "")}; the studio must stay on-device.`);
@@ -152,6 +188,9 @@ if (manifest) {
 const serve = read("scripts/serve.mjs");
 if (!/\.mp3["']?\s*:\s*["']audio\/mpeg/.test(serve)) {
   fail('scripts/serve.mjs must map ".mp3" to "audio/mpeg" so Flip It reference samples play locally.');
+}
+if (!/\.wav["']?\s*:\s*["']audio\/wav/.test(serve)) {
+  fail('scripts/serve.mjs must map ".wav" to "audio/wav" so the local neural voice bank can load.');
 }
 
 let voiceManifest = null;
@@ -183,6 +222,93 @@ if (voiceManifest) {
   }
 }
 
+const neuralShellFiles = ["assets/audio/neural/manifest.json"];
+let neuralManifest = null;
+try {
+  neuralManifest = JSON.parse(read("assets/audio/neural/manifest.json"));
+} catch (error) {
+  fail(`assets/audio/neural/manifest.json is not valid JSON: ${error.message}`);
+}
+if (neuralManifest) {
+  const voices = Object.entries(neuralManifest.voices || {});
+  if (!voices.length) fail("neural voice manifest has no voices");
+  for (const name of ["female", "male"]) {
+    if (!neuralManifest.voices?.[name]) fail(`neural voice manifest is missing "${name}"`);
+  }
+  const sampleRate = Number(neuralManifest.sampleRate);
+  if (!Number.isFinite(sampleRate) || sampleRate < 8000) fail("neural voice manifest has an invalid sampleRate");
+  for (const key of ["engine", "credit", "source", "license", "phonemizer"]) {
+    if (typeof neuralManifest[key] !== "string" || !neuralManifest[key].trim()) {
+      fail(`neural voice manifest is missing "${key}"`);
+    }
+  }
+  const checkRange = (unit, length, label) => {
+    if (!unit || !Number.isInteger(unit.offset) || !Number.isInteger(unit.length)) {
+      fail(`${label} has a non-integer offset or length`);
+      return false;
+    }
+    if (unit.offset < 0 || unit.length < 1 || unit.offset + unit.length > length) {
+      fail(`${label} is out of range`);
+      return false;
+    }
+    if (!(Number(unit.gain) > 0)) {
+      fail(`${label} has an invalid gain`);
+      return false;
+    }
+    return true;
+  };
+  for (const [name, voice] of voices) {
+    if (!voice || typeof voice !== "object") {
+      fail(`neural voice "${name}" is invalid`);
+      continue;
+    }
+    if (typeof voice.file !== "string" || !/^[A-Za-z0-9._-]+\.wav$/.test(voice.file)) {
+      fail(`neural voice "${name}" must use a local .wav file`);
+      continue;
+    }
+    const relative = `assets/audio/neural/${voice.file}`;
+    neuralShellFiles.push(relative);
+    if (!existsSync(join(root, relative))) {
+      fail(`neural voice bank file does not exist: ${relative}`);
+      continue;
+    }
+    const info = wavInfo(join(root, relative));
+    if (!info) {
+      fail(`neural voice bank is not a 16-bit PCM WAV: ${relative}`);
+      continue;
+    }
+    if (info.channels !== 1 || info.bits !== 16) fail(`neural voice bank must be mono 16-bit PCM: ${relative}`);
+    if (info.sampleRate !== sampleRate || Number(voice.sampleRate) !== sampleRate) {
+      fail(`neural voice bank sample rate mismatch: ${relative}`);
+    }
+    if (!voice.vowels || !voice.units) {
+      fail(`neural voice "${name}" is missing vowels or consonants`);
+      continue;
+    }
+    for (const key of neuralManifest.vowels || []) {
+      if (!Array.isArray(voice.vowels[key]) || !voice.vowels[key].length) {
+        fail(`neural voice "${name}" is missing vowel "${key}"`);
+      }
+    }
+    for (const [key, list] of Object.entries(voice.vowels)) {
+      if (!Array.isArray(list) || !list.length) {
+        fail(`neural voice "${name}" vowel "${key}" is empty`);
+        continue;
+      }
+      for (const unit of list) {
+        if (!checkRange(unit, info.frames, `neural voice "${name}" vowel "${key}"`)) continue;
+        if (!(Number(unit.hz) > 0) || !Number.isFinite(Number(unit.midi))) {
+          fail(`neural voice "${name}" vowel "${key}" needs pitch metadata`);
+        }
+      }
+    }
+    for (const [key, unit] of Object.entries(voice.units)) {
+      if (!checkRange(unit, info.frames, `neural voice "${name}" consonant "${key}"`)) continue;
+      if (unit.kind && unit.kind !== "consonant") fail(`neural voice "${name}" unit "${key}" has the wrong kind`);
+    }
+  }
+}
+
 const sw = read("sw.js");
 const shellMatch = sw.match(/const SHELL = \[([\s\S]*?)\];/);
 if (!shellMatch) fail("sw.js does not declare a SHELL array");
@@ -196,6 +322,9 @@ else {
     if (!file.endsWith(".js")) continue;
     const entry = `assets/js/${file}`;
     if (!shellMatch[1].includes(`"${entry}"`)) fail(`Service worker shell is missing app module: ${entry}`);
+  }
+  for (const entry of neuralShellFiles) {
+    if (!shellMatch[1].includes(`"${entry}"`)) fail(`Service worker shell is missing neural voice asset: ${entry}`);
   }
 }
 

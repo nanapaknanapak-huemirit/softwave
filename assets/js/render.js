@@ -1,10 +1,18 @@
 import { flatten, hasLeadVocal } from "./composer.js";
 import { applyMix, buildMix } from "./effects.js";
 import { Kit } from "./instruments.js";
+import { getNeuralBank, loadNeuralBank } from "./neural-voice.js";
 
 export async function renderArrangement(arrangement, options = {}) {
   const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   if (!Offline) throw new Error("Offline audio rendering is not available in this browser.");
+  if (!getNeuralBank() && typeof document !== "undefined" && typeof fetch === "function") {
+    try {
+      await loadNeuralBank();
+    } catch (error) {
+      console.warn("Neural voice bank unavailable; rendering with the formant fallback.", error);
+    }
+  }
 
   const sampleRate = options.sampleRate || 44100;
   const tail = options.tail ?? 3;
@@ -25,7 +33,7 @@ export async function renderArrangement(arrangement, options = {}) {
     arrangement.vocalPhrases
   );
   const registry = [];
-  const start = 0.05;
+  const start = 0.2;
 
   const beatToSeconds = arrangement.beatToSeconds
     ? (beat) => arrangement.beatToSeconds(beat)

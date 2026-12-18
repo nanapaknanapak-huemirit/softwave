@@ -1,4 +1,4 @@
-const CACHE = "softwave-shell-v38";
+const CACHE = "softwave-shell-v39";
 const SHELL = [
   "./",
   "index.html",
@@ -21,6 +21,7 @@ const SHELL = [
   "assets/js/lyrics.js",
   "assets/js/melody.js",
   "assets/js/mp3.js",
+  "assets/js/neural-voice.js",
   "assets/js/phonemes.js",
   "assets/js/presets.js",
   "assets/js/preview.js",
@@ -32,6 +33,9 @@ const SHELL = [
   "assets/js/ui.js",
   "assets/js/util.js",
   "assets/js/voice.js",
+  "assets/audio/neural/manifest.json",
+  "assets/audio/neural/chiaki-female.wav",
+  "assets/audio/neural/chiaki-male.wav",
   "assets/audio/voices/female-ref.mp3",
   "assets/audio/voices/male-ref.mp3",
   "assets/audio/voices/manifest.json",

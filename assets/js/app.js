@@ -6,6 +6,7 @@ import { lyricSummary } from "./lyrics.js";
 import { melodyLockContext, melodyLockFromNotes, melodyLockMatches } from "./melody.js";
 import { encodeMp3, mp3Blob } from "./mp3.js";
 import { LinePreview } from "./preview.js";
+import { getNeuralBank, loadNeuralBank } from "./neural-voice.js";
 import { PRESETS, PRESET_ORDER, detectGenres } from "./presets.js";
 import { renderArrangement } from "./render.js";
 import { Speaker, lineTexts, speechSupported } from "./speech.js";
@@ -817,7 +818,7 @@ function updateSingWordsUI() {
       els.playSingWordsHint.textContent =
         settings.voice === "blend"
           ? "Quiet text blend · press to sing with a lead voice"
-          : "Lyric melody only · turn on to add the formant vocal";
+          : "Lyric melody only · turn on to add the singing voice";
     } else {
       els.playSingWordsHint.textContent = "Words drive the melody in Lyrics melody · turn on to sing them";
     }
@@ -907,8 +908,8 @@ function updateLyricsUI(meta = null) {
       settings.voice === "none"
         ? "Original melody generated on-device from your lyrics and seed. Nothing is looked up or sampled."
         : settings.voice === "blend"
-          ? "Text blend adds a quiet, chord-aware formant layer under the melody. Consonants and vowels are approximate; the melody guide stays audible. A diatonic Harmony lane doubles it a third or sixth below — mute Harmony in the mixer to remove it."
-          : "Formant vocals approximate the consonants and vowels of each syllable on-device. The melody guide is muted automatically so the vocal leads — unmute Melody in the mixer to hear both. A diatonic Harmony lane doubles the guide a third or sixth below.";
+          ? "Text blend adds a quiet, chord-aware vocal layer from the local CHiAKi voice bank under the melody. If the bank is unavailable, the formant synth takes over. The melody guide stays audible and a diatonic Harmony lane doubles the vocal a third or sixth below — mute Harmony in the mixer to remove it."
+          : "Soft female, Male and Choir sing from a local CHiAKi voice bank; Diction applies sampled consonants, and the formant synth takes over if the bank cannot load. The melody guide is muted automatically so the vocal leads — unmute Melody in the mixer to hear both. A diatonic Harmony lane doubles it a third or sixth below.";
   }
   if (!els.lyrics) return;
   const summary = lyricSummary(els.lyrics.value);
@@ -967,13 +968,13 @@ function updateFlipReferenceUI() {
   if (!els.flipReferenceHint) return;
   if (voice === "none") {
     els.flipReferenceHint.textContent =
-      "Pick a voice to hear a reference sample. The synth audition still plays the melody guide.";
+      "Pick a voice to hear a reference sample. The audition still plays the melody guide.";
   } else if (voice === "choir" || voice === "blend") {
     els.flipReferenceHint.textContent =
-      "Choir and Text blend references are derived from the female reference clip; the song uses the synth layer.";
+      "Choir and Text blend references are derived from the female reference clip; the song uses the CHiAKi voice bank with formant fallback.";
   } else {
     els.flipReferenceHint.textContent =
-      "Reference clips are short neural previews for comparison; the song uses Softwave's own formant synth.";
+      "Reference clips are short Edge TTS previews for comparison; the song uses the local CHiAKi voice bank with formant fallback.";
   }
 }
 
@@ -1195,7 +1196,7 @@ function hearFlipSynth() {
   if (!arrangement) return;
   stopSpeech();
   if (!preview.audition(arrangement, settings.voice)) {
-    showToast(els.toast, "The synth audition could not start.", "error");
+    showToast(els.toast, "The voice audition could not start.", "error");
     return;
   }
   updateTransport();
@@ -1377,6 +1378,17 @@ function syncMixer() {
   }
 }
 
+async function ensureNeuralBank() {
+  if (getNeuralBank()) return true;
+  try {
+    await loadNeuralBank();
+    return true;
+  } catch (error) {
+    console.warn("Neural voice bank unavailable; using the formant fallback.", error);
+    return false;
+  }
+}
+
 async function refreshMixer() {
   syncMixer();
 }
@@ -1384,6 +1396,7 @@ async function refreshMixer() {
 async function generate({ autoplay = false, announce = true } = {}) {
   preview.stop();
   stopSpeech();
+  await ensureNeuralBank();
   if (settings.melodyLock && !melodyLockMatches(settings.melodyLock, settings)) {
     settings = normalizeSettings({ ...settings, melodyLock: null, melodyEdits: [] });
     selectedMelodyIndex = 0;

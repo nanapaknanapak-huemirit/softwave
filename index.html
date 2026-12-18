@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Softwave Song Garden — write a little song and sing it</title>
-  <meta name="description" content="Softwave Song Garden turns a few words into an original song with a weighted genre blend, Suno-style [section] tags and per-section tempo, phrase-level formant vocals and diatonic harmony, composed, played and exported as WAV, MP3 or MIDI entirely in your browser.">
+  <meta name="description" content="Softwave Song Garden turns a few words into an original song with a weighted genre blend, Suno-style [section] tags and per-section tempo, a local CHiAKi singing voice with formant fallback and diatonic harmony, composed, played and exported as WAV, MP3 or MIDI entirely in your browser.">
   <meta name="theme-color" content="#fff7fb">
   <meta name="color-scheme" content="light dark">
   <meta property="og:title" content="Softwave Song Garden — a little song from a few words">
-  <meta property="og:description" content="Describe a vibe and blend genres, tag the song structure, shape the melody and sing it with local formant voices. Export WAV, MP3 or MIDI; everything happens in your browser.">
+  <meta property="og:description" content="Describe a vibe and blend genres, tag the song structure, shape the melody and sing it with a local neural voice. Export WAV, MP3 or MIDI; everything happens in your browser.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="assets/icons/og.png">
   <meta name="twitter:card" content="summary_large_image">
@@ -25,7 +25,7 @@
       "name": "Softwave Song Garden",
       "applicationCategory": "MultimediaApplication",
       "operatingSystem": "Any modern browser",
-      "description": "A local, private, browser-based song maker: describe a vibe and blend genres, write [section]-tagged lyrics, shape the melody, sing with formant voices and export WAV, MP3 or MIDI.",
+      "description": "A local, private, browser-based song maker: describe a vibe and blend genres, write [section]-tagged lyrics, shape the melody, sing with a local CHiAKi voice and export WAV, MP3 or MIDI.",
       "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
     }
   </script>
@@ -57,7 +57,7 @@
 
     <div class="header-actions">
       <span class="header-badge"><span class="pulse-dot"></span>Song Garden</span>
-      <button class="button button-quiet" type="button" id="build-btn" title="Reload the latest build (clears cache)">v0.18.6 · b1</button>
+      <button class="button button-quiet" type="button" id="build-btn" title="Reload the latest build (clears cache)">v0.19.0 · b1</button>
       <button class="button button-quiet" type="button" id="help-btn">Shortcuts</button>
       <button class="button button-quiet" type="button" id="install-btn" hidden>Install</button>
     </div>
@@ -68,7 +68,7 @@
       <div class="hero-copy">
         <p class="eyebrow"><span class="pulse-dot"></span>Local · private · playful</p>
         <h1>Grow a little song.<br><em>Sing it your way.</em></h1>
-        <p class="hero-lede">Pick a vibe, write your own words, shape the melody note by note and let a local formant voice sing it back. Softwave composes chords, bass and drums in your browser — no account, no upload, no API key.</p>
+        <p class="hero-lede">Pick a vibe, write your own words, shape the melody note by note and let a local CHiAKi voice sing it back. Softwave composes chords, bass and drums in your browser — no account, no upload, no API key.</p>
         <div class="hero-stats">
           <div><span id="preset-count">35</span><p>vibes</p></div>
           <div><span>5</span><p>easy steps</p></div>
@@ -206,7 +206,7 @@
           </div>
 
           <div class="field-block vocal-guide" id="voice-panel">
-            <span class="field-label">Vocal magic <span class="field-hint">formant voices · stays on this device</span></span>
+            <span class="field-label">Vocal magic <span class="field-hint">CHiAKi voice bank · stays on this device</span></span>
             <div class="control-grid">
               <label class="field" for="voice-select">
                 <span class="field-label">Voice</span>
@@ -239,7 +239,7 @@
                 <input id="voice-diction" type="range" min="0" max="100" step="1" value="60">
               </label>
             </div>
-            <p class="voice-hint" id="voice-hint">Text blend adds a quiet, chord-aware layer under the music. Soft female, Male and Choir lead louder. Diction adds approximate consonants.</p>
+            <p class="voice-hint" id="voice-hint">Text blend adds a quiet, chord-aware layer under the music. Soft female, Male and Choir sing from a local CHiAKi voice bank; Diction shapes sampled consonants. If the bank cannot load, Softwave falls back to its formant synth.</p>
             <div class="speak-row">
               <button class="button button-quiet button-small" type="button" id="sing-words-toggle" aria-pressed="false" disabled title="Use your typed words as the sung vocal (included in exports)">
                 🎤 Sing my words
@@ -257,7 +257,7 @@
           </label>
           <p class="lyrics-hint" id="lyrics-hint" aria-live="polite">0 lines · 0 syllables · 0 sections</p>
           <div class="structure-strip" id="structure-strip" aria-live="polite" hidden></div>
-          <p class="lyrics-note" id="lyrics-note" hidden>Formant vocals approximate the consonants and vowels of each syllable on-device. Diction is approximate; the composition uses no samples, voice cloning or network calls. Flip It reference clips are optional static previews and are never part of the song.</p>
+          <p class="lyrics-note" id="lyrics-note" hidden>Vocals use a local CHiAKi voice bank rendered from DiffSinger with sampled vowels and consonants; Diction applies the consonant layer. Singing stays on-device with no network calls and falls back to the formant synth if the bank is unavailable. Flip It reference clips are separate static previews and are never part of the song.</p>
 
           <div class="step-nav">
             <button class="button button-quiet" type="button" data-go-step="vibe">← Vibe</button>
@@ -324,7 +324,7 @@
               <button class="button button-quiet button-small" type="button" id="flip-hear-synth">Hear synth</button>
               <button class="button button-quiet button-small" type="button" id="flip-reference">Reference sample</button>
             </div>
-            <p class="voice-hint" id="flip-reference-hint">Reference clips are short neural previews for comparison; the song uses Softwave's own formant synth.</p>
+            <p class="voice-hint" id="flip-reference-hint">Reference clips are short Edge TTS previews; the song uses the local CHiAKi voice bank with formant fallback.</p>
           </div>
 
           <div class="flip-empty" id="flip-empty" hidden>
@@ -446,7 +446,7 @@
             <button class="button button-quiet button-small" type="button" id="play-sing-words-toggle" aria-pressed="false" disabled title="Use your typed words as the sung vocal (included in exports)">
               🎤 Sing my words
             </button>
-            <span class="field-hint" id="play-sing-words-hint">Formant vocal · included in playback and exports</span>
+            <span class="field-hint" id="play-sing-words-hint">CHiAKi voice bank · included in playback and exports</span>
           </div>
           <p class="vocal-status" id="vocal-status" role="status" aria-live="polite" data-state="idle">Vocals off — write words in Step 2 to add them.</p>
 
@@ -484,8 +484,8 @@
     <section class="how" aria-labelledby="how-title">
       <div class="section-head">
         <p class="eyebrow">Under the hood</p>
-        <h2 id="how-title">Algorithmic, not a model</h2>
-        <p>Softwave is not a neural clone of a hosted music service. It writes music with a seeded random generator, music theory and a small Web Audio synth kit. That keeps it instant, free and reproducible. The only pre-rendered audio is the optional Flip It reference bank; it is never used in the composition or exports.</p>
+        <h2 id="how-title">Algorithmic songs, local voices</h2>
+        <p>Softwave is not a hosted music model. It writes music with a seeded random generator, music theory and a small Web Audio synth kit. That keeps it instant, free and reproducible. Singing uses a compact local CHiAKi voice bank (with formant fallback); the separate Flip It reference clips are never part of the song.</p>
       </div>
       <div class="how-grid">
         <article>
@@ -514,7 +514,7 @@
     </div>
     <div class="footer-meta">
       <span>No accounts · No uploads · No keys</span>
-      <span id="build-version">v0.18.6 · build 1</span>
+      <span id="build-version">v0.19.0 · build 1</span>
       <button class="link-button" type="button" id="footer-reload">Reload latest</button>
       <button class="link-button" type="button" id="footer-help">Keyboard shortcuts</button>
     </div>

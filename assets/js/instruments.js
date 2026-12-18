@@ -1,4 +1,5 @@
 import { clamp, midiToFreq } from "./util.js";
+import { bankVoiceForPlan, getNeuralBank, synthesizePhrase } from "./neural-voice.js";
 import {
   blendPlan,
   choirPlan,
@@ -154,6 +155,14 @@ function vocalFundamental(note, plan) {
   return midiToFreq(note.midi) * Math.pow(2, (plan.octaveShift || 0) / 12);
 }
 
+function neuralVoiceFor(plan) {
+  const bank = getNeuralBank();
+  const voice = bankVoiceForPlan(plan);
+  return bank?.voices?.[voice]?.data?.length ? { bank, voice } : null;
+}
+
+const NEURAL_LEAD_IN = 0.14;
+
 export class Kit {
   constructor(ctx, preset, secondsPerBeat, voice = {}, presets = null, phrases = null) {
     this.ctx = ctx;
@@ -194,6 +203,43 @@ export class Kit {
   spbFor(event) {
     const value = Number(event?.secondsPerBeat);
     return Number.isFinite(value) && value > 0 ? value : this.secondsPerBeat;
+  }
+
+  scheduleNeuralBuffer(data, sampleRate, startTime, destination, registry, plan = {}, isBlend = false) {
+    const ctx = this.ctx;
+    if (!data?.length || !destination || !sampleRate) return false;
+    const duration = data.length / sampleRate;
+    const when = Math.max(0, Number(ctx.currentTime) || 0, Number(startTime) || 0);
+    const offset = Math.max(0, when - startTime);
+    if (offset >= duration - 0.001) return false;
+    const buffer = ctx.createBuffer(1, data.length, sampleRate);
+    if (typeof buffer.copyToChannel === "function") buffer.copyToChannel(data, 0);
+    else buffer.getChannelData(0).set(data);
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    const nodes = [];
+    let output = source;
+    if (isBlend) {
+      const tone = ctx.createBiquadFilter();
+      tone.type = "lowpass";
+      tone.frequency.setValueAtTime(5200, when);
+      tone.Q.setValueAtTime(0.7, when);
+      output.connect(tone);
+      output = tone;
+      nodes.push(tone);
+    }
+    if (typeof ctx.createStereoPanner === "function" && plan.pan != null) {
+      const panner = ctx.createStereoPanner();
+      panner.pan.setValueAtTime(clamp(Number(plan.pan) || 0, -1, 1), when);
+      output.connect(panner);
+      panner.connect(destination);
+      nodes.push(panner);
+    } else {
+      output.connect(destination);
+    }
+    source.start(when, offset);
+    finish(registry, [source], nodes);
+    return true;
   }
 
   play(event, time, destination, registry = []) {
@@ -495,6 +541,30 @@ export class Kit {
     const diction = clamp(settings.diction ?? 0.6, 0, 1);
     const isBlendLayer = isBlend;
     const style = this.styleFor(first);
+    const neural = neuralVoiceFor(plan);
+    if (neural) {
+      const phrase = synthesizePhrase(neural.bank, neural.voice, notes, {
+        sampleRate: ctx.sampleRate,
+        secondsPerBeat: spb,
+        settings,
+        style,
+        plan,
+        leadIn: NEURAL_LEAD_IN
+      });
+      if (
+        this.scheduleNeuralBuffer(
+          phrase.data,
+          ctx.sampleRate,
+          start - phrase.leadIn,
+          destination,
+          registry,
+          plan,
+          isBlendLayer
+        )
+      ) {
+        return;
+      }
+    }
 
     const gain = ctx.createGain();
     const makeup = ctx.createGain();
@@ -846,6 +916,50 @@ export class Kit {
     const start = time + (plan.delay || 0);
     const legato = Boolean(event.legato) && Number.isFinite(event.prevMidi);
     const style = this.styleFor(event);
+    const neural = neuralVoiceFor(plan);
+    if (neural) {
+      const eventSpb = this.spbFor(event);
+      const phrase = synthesizePhrase(
+        neural.bank,
+        neural.voice,
+        [
+          {
+            beat: 0,
+            dur: Math.max(0.12, hold / eventSpb),
+            midi: event.midi,
+            vowel,
+            glide: event.glide,
+            onset: event.onset,
+            coda: event.coda,
+            velocity: event.velocity,
+            humanizeMs: 0,
+            driftCents: event.driftCents,
+            wordStart: event.wordStart
+          }
+        ],
+        {
+          sampleRate: ctx.sampleRate,
+          secondsPerBeat: eventSpb,
+          settings,
+          style,
+          plan,
+          leadIn: NEURAL_LEAD_IN
+        }
+      );
+      if (
+        this.scheduleNeuralBuffer(
+          phrase.data,
+          ctx.sampleRate,
+          start - phrase.leadIn,
+          destination,
+          registry,
+          plan,
+          isBlend
+        )
+      ) {
+        return;
+      }
+    }
     const slide = legato
       ? clamp(0.05 + (Number(event.gapBeats) || 0) * this.spbFor(event), 0.03, 0.09) * style.glide
       : 0;
