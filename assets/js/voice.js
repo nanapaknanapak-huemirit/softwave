@@ -183,31 +183,31 @@ export function voiceProfile(type) {
     return { voice, level: 0.58, octaveShift: 0, formantType: "female" };
   }
   if (voice === "blend") {
-    return { voice, level: 1, octaveShift: 0, formantType: "female", breath: 0.9 };
+    return { voice, level: 0.58, octaveShift: 0, formantType: "female", breath: 1.35 };
   }
   return { voice, level: 1, octaveShift: 0, formantType: "female" };
 }
 
 export function blendPlan() {
-  const level = 1 / Math.SQRT2;
+  const level = 0.58 / Math.SQRT2;
   return [
     {
       formantType: "female",
       octaveShift: 0,
-      detune: -2,
-      pan: -0.12,
+      detune: -4,
+      pan: -0.18,
       delay: 0,
       level,
-      breath: 0.9
+      breath: 1.35
     },
     {
       formantType: "female",
       octaveShift: 0,
-      detune: 2,
-      pan: 0.12,
-      delay: 0,
+      detune: 4,
+      pan: 0.18,
+      delay: 0.006,
       level,
-      breath: 0.9
+      breath: 1.35
     }
   ];
 }

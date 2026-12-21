@@ -1,6 +1,5 @@
 import { Kit } from "./instruments.js";
 import { previewEvents } from "./flip.js";
-import { getNeuralBank, loadNeuralBank } from "./neural-voice.js";
 
 const REFERENCE_FILES = {
   female: "female-ref.mp3",
@@ -22,7 +21,6 @@ export class LinePreview {
     this.audios = [];
     this.nodes = [];
     this.timer = 0;
-    this.auditionRun = 0;
   }
 
   ensureContext() {
@@ -36,7 +34,6 @@ export class LinePreview {
 
   stop() {
     this.stopTimer();
-    this.auditionRun += 1;
     const now = this.transport.ctx?.currentTime || 0;
     const sources = this.registry.slice();
     this.registry.length = 0;
@@ -137,19 +134,10 @@ export class LinePreview {
     return true;
   }
 
-  async audition(arrangement, voice = arrangement?.voice?.voice || "female") {
+  audition(arrangement, voice = arrangement?.voice?.voice || "female") {
     this.stop();
     if (!arrangement) return false;
     this.pauseTransport();
-    const run = this.auditionRun;
-    if (voice !== "none" && !getNeuralBank()) {
-      try {
-        await loadNeuralBank();
-      } catch (error) {
-        console.warn("Neural voice bank unavailable; audition using the formant fallback.", error);
-      }
-    }
-    if (run !== this.auditionRun) return false;
     const ctx = this.ensureContext();
     const now = ctx.currentTime + 0.05;
     const gain = ctx.createGain();
@@ -157,55 +145,33 @@ export class LinePreview {
     gain.gain.linearRampToValueAtTime(0.85, now + 0.03);
     gain.connect(ctx.destination);
     this.gain = gain;
-    const notes = [
-      { beat: 0, dur: 0.45, midi: 60, velocity: 0.85, vowel: "aa", onset: ["l"], syllable: "la" },
-      { beat: 0.5, dur: 0.45, midi: 64, velocity: 0.85, vowel: "aa", onset: ["l"], syllable: "la" },
-      { beat: 1, dur: 0.45, midi: 67, velocity: 0.85, vowel: "aa", onset: ["l"], syllable: "la" }
-    ];
-    const phrases = voice === "none"
-      ? {}
-      : { audition: { id: "audition", startBeat: 0, notes } };
     const kit = new Kit(
       ctx,
       arrangement.preset,
       arrangement.secondsPerBeat,
       { ...arrangement.voice, voice },
       arrangement.presets,
-      phrases
+      {}
     );
     this.kit = kit;
-    if (voice === "none") {
-      for (const note of notes) {
-        kit.play(
-          {
-            part: "melody",
-            beat: note.beat,
-            dur: 0.42,
-            midi: note.midi,
-            velocity: 0.85,
-            vowel: "aa",
-            syllable: "la"
-          },
-          now + note.beat,
-          gain,
-          this.registry
-        );
-      }
-    } else {
+    const part = voice === "none" ? "melody" : "vocals";
+    const notes = [
+      { beat: 0, midi: 60 },
+      { beat: 0.5, midi: 64 },
+      { beat: 1, midi: 67 }
+    ];
+    for (const note of notes) {
       kit.play(
         {
-          part: "vocals",
-          beat: 0,
-          dur: 0.45,
-          midi: notes[0].midi,
+          part,
+          beat: note.beat,
+          dur: 0.42,
+          midi: note.midi,
           velocity: 0.85,
-          vowel: "aa",
-          onset: ["l"],
-          syllable: "la",
-          phraseId: "audition",
-          secondsPerBeat: 1
+          vowel: "a",
+          syllable: "la"
         },
-        now,
+        now + note.beat,
         gain,
         this.registry
       );

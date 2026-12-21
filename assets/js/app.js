@@ -815,7 +815,10 @@ function updateSingWordsUI() {
       const voice = VOICE_LABELS[settings.voice] || settings.voice;
       els.playSingWordsHint.textContent = `Sung with ${voice} · included in playback and exports`;
     } else if (settings.mode === "lyrics") {
-      els.playSingWordsHint.textContent = "Lyric melody only · turn on to add the singing voice";
+      els.playSingWordsHint.textContent =
+        settings.voice === "blend"
+          ? "Quiet text blend · press to sing with a lead voice"
+          : "Lyric melody only · turn on to add the singing voice";
     } else {
       els.playSingWordsHint.textContent = "Words drive the melody in Lyrics melody · turn on to sing them";
     }
@@ -842,6 +845,12 @@ function updateVocalStatus() {
   } else if (notes === 0) {
     message = "Vocals lane is empty — add singable words or reroll the seed.";
     state = "warn";
+  } else if (voice === "blend") {
+    message =
+      notes == null
+        ? "Text blend on — quiet vocal layer under the band."
+        : `Text blend on — ${notes} quiet vocal note${notes === 1 ? "" : "s"} under the band.`;
+    state = "on";
   } else if (
     PART_ORDER.some((part) => settings.mix?.[part]?.solo) &&
     !settings.mix?.vocals?.solo
@@ -899,7 +908,7 @@ function updateLyricsUI(meta = null) {
       settings.voice === "none"
         ? "Original melody generated on-device from your lyrics and seed. Nothing is looked up or sampled."
         : settings.voice === "blend"
-          ? "Text blend sings your lyrics as a clear lead vocal from the local CHiAKi voice bank, with a subtle stereo double. Diction applies sampled consonants, and the formant synth takes over if the bank cannot load. The melody guide is muted automatically so the vocal leads — unmute Melody in the mixer to hear both. A diatonic Harmony lane doubles it a third or sixth below."
+          ? "Text blend adds a quiet, chord-aware vocal layer from the local CHiAKi voice bank under the melody. If the bank is unavailable, the formant synth takes over. The melody guide stays audible and a diatonic Harmony lane doubles the vocal a third or sixth below — mute Harmony in the mixer to remove it."
           : "Soft female, Male and Choir sing from a local CHiAKi voice bank; Diction applies sampled consonants, and the formant synth takes over if the bank cannot load. The melody guide is muted automatically so the vocal leads — unmute Melody in the mixer to hear both. A diatonic Harmony lane doubles it a third or sixth below.";
   }
   if (!els.lyrics) return;
@@ -1183,16 +1192,10 @@ function playFlipLine(card) {
   syncFlipHighlight(Number(card.startBeat) + 1e-4);
 }
 
-async function hearFlipSynth() {
+function hearFlipSynth() {
   if (!arrangement) return;
   stopSpeech();
-  let started = false;
-  try {
-    started = await preview.audition(arrangement, settings.voice);
-  } catch (error) {
-    console.warn("Voice audition failed.", error);
-  }
-  if (!started) {
+  if (!preview.audition(arrangement, settings.voice)) {
     showToast(els.toast, "The voice audition could not start.", "error");
     return;
   }

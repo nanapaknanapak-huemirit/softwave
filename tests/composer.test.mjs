@@ -17,7 +17,6 @@ import {
 import { PRESETS } from "../assets/js/presets.js";
 import { chordPitchClasses } from "../assets/js/theory.js";
 import { melodyLockFromNotes } from "../assets/js/melody.js";
-import { arrangementOptions, decodeHash, normalizeSettings } from "../assets/js/state.js";
 
 const OPTIONS = {
   seed: "rainy study",
@@ -301,39 +300,6 @@ test("lyrics mode writes an original, deterministic guide melody", () => {
   const synthwave = buildArrangement({ ...shared, presetId: "synthwave" });
   const triphop = buildArrangement({ ...shared, presetId: "triphop" });
   assert.notEqual(synthwave.lyricsMeta.fingerprint, triphop.lyricsMeta.fingerprint);
-});
-
-test("the shared lyrics song keeps the chorus label out of the melody and aligns vocals", () => {
-  const hash =
-    "#prompt=Chorus%29%0AOh%2C+the+maps+remain+true%2C%0AHidden+deep+in+waters+blue.%0AWere+they+myths+or+lore%3F%0AEchoes+call+forevermore.&seed=&mode=lyrics&lyrics=Ancient+maps+in+hands+old%2C%0ATales+of+lands+untold.%0AGolden+lines+on+pages+worn%2C%0ASecrets+lost+but+never+torn.%0A%0AChorus%29%0AOh%2C+the+maps+remain+true%2C%0AHidden+deep+in+waters+blue.%0AWere+they+myths+or+lore%3F%0AEchoes+call+forevermore.&preset=edmambient&blend=edmambient%7E1&key=9&scale=auto&tempo=118&bars=32&variation=64&chords=0&voice=female&vibrato=0.32&breath=0.41&diction=0.99&choir=4";
-  const arrangement = buildArrangement(arrangementOptions(normalizeSettings(decodeHash(hash))));
-  assert.equal(arrangement.mode, "lyrics");
-  assert.equal(arrangement.bars, 32);
-  assert.equal(arrangement.lyricsMeta.lineCount, 8);
-  assert.equal(arrangement.lyricsMeta.syllableCount, 50);
-  assert.equal(arrangement.lyricsMeta.stanzaCount, 2);
-  assert.equal(arrangement.lyricsMeta.placedLines, 8);
-  assert.equal(arrangement.lyricsMeta.overflowLines, 0);
-  assert.equal(arrangement.parts.melody.length, 50);
-  assert.equal(arrangement.parts.vocals.length, 50);
-  assert.equal(arrangement.parts.harmony.length, 50);
-  assert.ok(arrangement.lyricsMeta.lines.every((line) => !/chorus/i.test(line.text)));
-  assert.equal(arrangement.parts.vocals[0].beat, 16);
-  assert.ok(arrangement.parts.vocals.at(-1).beat < 80);
-  for (let index = 0; index < arrangement.parts.melody.length; index += 1) {
-    const melody = arrangement.parts.melody[index];
-    const vocal = arrangement.parts.vocals[index];
-    const harmony = arrangement.parts.harmony[index];
-    assert.equal(vocal.beat, melody.beat);
-    assert.equal(vocal.midi, melody.midi);
-    assert.equal(vocal.syllable, melody.syllable);
-    assert.equal(vocal.lineIndex, melody.lineIndex);
-    assert.equal(vocal.humanizeMs, 0);
-    assert.equal(harmony.beat, melody.beat);
-    assert.equal(harmony.syllable, melody.syllable);
-    assert.equal(harmony.lineIndex, melody.lineIndex);
-    assert.equal(harmony.humanizeMs, 0);
-  }
 });
 
 test("lyrics guide stays inside each line's measure phrase", () => {

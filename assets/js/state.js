@@ -334,12 +334,13 @@ export function isSingingWords(settings) {
   return (
     normalized.mode === "lyrics" &&
     normalized.voice !== "none" &&
+    normalized.voice !== "blend" &&
     normalized.lyrics.trim().length > 0
   );
 }
 
 export function isLeadVoice(voice) {
-  return voice === "female" || voice === "male" || voice === "choir" || voice === "blend";
+  return voice === "female" || voice === "male" || voice === "choir";
 }
 
 export function autoEnableSinging(settings) {
@@ -356,6 +357,7 @@ export function applyGuideAutoMute(settings) {
   const shouldDuck =
     normalized.mode === "lyrics" &&
     normalized.voice !== "none" &&
+    normalized.voice !== "blend" &&
     hasLyrics;
   if (shouldDuck) {
     const melody = normalized.mix.melody;

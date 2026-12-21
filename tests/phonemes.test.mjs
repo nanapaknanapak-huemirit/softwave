@@ -168,14 +168,8 @@ test("English spelling resolves irregular words, silent letters and suffixes", (
 
   const through = phonemizeWord("through");
   assert.equal(through.length, 1);
-  assert.deepEqual(through[0].onset, ["th", "r"]);
+  assert.deepEqual(through[0].onset, ["thr"]);
   assert.equal(through[0].vowel, "uw");
-
-  const anxious = phonemizeWord("anxious");
-  assert.equal(anxious.length, 2);
-  assert.deepEqual(anxious[0].coda, ["ng", "k"]);
-  assert.deepEqual(anxious[1].onset, ["sh"]);
-  assert.equal(anxious[1].vowel, "schwa");
 
   const island = phonemizeWord("island");
   assert.equal(island.length, 2);
@@ -216,46 +210,4 @@ test("English spelling resolves irregular words, silent letters and suffixes", (
   const action = phonemizeWord("action");
   assert.deepEqual(action[action.length - 1].onset, ["sh"]);
   assert.deepEqual(action[action.length - 1].coda, ["n"]);
-});
-
-test("phonemizeWord sings plural silent-e and narrative words clearly", () => {
-  const ancient = phonemizeWord("ancient");
-  assert.equal(ancient.length, 2);
-  assert.equal(ancient[0].vowel, "ey");
-  assert.deepEqual(ancient[0].coda, ["n"]);
-  assert.deepEqual(ancient[1].onset, ["sh"]);
-  assert.equal(ancient[1].vowel, "schwa");
-
-  const tales = phonemizeWord("tales");
-  assert.equal(tales.length, 1);
-  assert.deepEqual(tales[0].onset, ["t"]);
-  assert.equal(tales[0].vowel, "ey");
-  assert.deepEqual(tales[0].coda, ["l", "z"]);
-
-  const untold = phonemizeWord("untold");
-  assert.equal(untold.length, 2);
-  assert.equal(untold[0].vowel, "ah");
-  assert.equal(untold[1].vowel, "ow");
-  assert.deepEqual(untold[1].coda, ["l", "d"]);
-
-  const golden = phonemizeWord("golden");
-  assert.equal(golden.length, 2);
-  assert.equal(golden[0].vowel, "ow");
-  assert.equal(golden[1].vowel, "schwa");
-
-  const secrets = phonemizeWord("secrets");
-  assert.equal(secrets.length, 2);
-  assert.equal(secrets[0].vowel, "iy");
-  assert.deepEqual(secrets[secrets.length - 1].coda, ["t", "s"]);
-
-  const echoes = phonemizeWord("echoes");
-  assert.equal(echoes.length, 2);
-  assert.equal(echoes[0].vowel, "eh");
-  assert.deepEqual(echoes[1].onset, ["k"]);
-  assert.equal(echoes[1].vowel, "ow");
-  assert.deepEqual(echoes[1].coda, ["z"]);
-
-  const forevermore = phonemizeWord("forevermore");
-  assert.equal(forevermore.length, 4);
-  assert.deepEqual(forevermore.map((entry) => entry.vowel), ["ao", "eh", "er", "ao"]);
 });

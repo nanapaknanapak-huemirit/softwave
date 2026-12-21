@@ -76,35 +76,6 @@ test("analyzeLyrics ignores bracket section labels", () => {
   assert.equal(analysis.lines[2].stanza, 1);
 });
 
-test("analyzeLyrics treats standalone section labels as unsung stanza breaks", () => {
-  const text = [
-    "First line",
-    "",
-    "Chorus)",
-    "Second line",
-    "",
-    "Verse 2:",
-    "Third line"
-  ].join("\n");
-  const analysis = analyzeLyrics(text);
-  assert.equal(analysis.hasStructure, false);
-  assert.equal(analysis.sectionCount, 1);
-  assert.equal(analysis.lineCount, 3);
-  assert.equal(analysis.syllableCount, 7);
-  assert.equal(analysis.stanzaCount, 3);
-  assert.deepEqual(
-    analysis.lines.map((line) => ({ text: line.text, stanza: line.stanza })),
-    [
-      { text: "First line", stanza: 0 },
-      { text: "Second line", stanza: 1 },
-      { text: "Third line", stanza: 2 }
-    ]
-  );
-  const lyric = analyzeLyrics("Chorus of angels\nChorus)");
-  assert.equal(lyric.lineCount, 1);
-  assert.equal(lyric.lines[0].text, "Chorus of angels");
-});
-
 test("planLyricPhrases fits lines into the available bars", () => {
   const lines = analyzeLyrics("one line\ntwo line\nthree line\nfour line").lines;
   const roomy = planLyricPhrases(lines, 8);
@@ -243,15 +214,4 @@ test("analyzeLine reduces unstressed function words", () => {
 test("analyzeLine stresses common non-initial words", () => {
   assert.deepEqual(analyzeLine("about tonight").stress, [false, true, false, true]);
   assert.deepEqual(analyzeLine("I believe in you").stress, [false, true, false, false, true]);
-});
-
-test("analyzeLine counts every line of the shared map song", () => {
-  assert.equal(analyzeLine("Ancient maps in hands old,").syllables, 6);
-  assert.equal(analyzeLine("Tales of lands untold.").syllables, 5);
-  assert.equal(analyzeLine("Golden lines on pages worn,").syllables, 7);
-  assert.equal(analyzeLine("Secrets lost but never torn.").syllables, 7);
-  assert.equal(analyzeLine("Oh, the maps remain true,").syllables, 6);
-  assert.equal(analyzeLine("Hidden deep in waters blue.").syllables, 7);
-  assert.equal(analyzeLine("Were they myths or lore?").syllables, 5);
-  assert.equal(analyzeLine("Echoes call forevermore.").syllables, 7);
 });

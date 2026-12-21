@@ -142,11 +142,6 @@ const SECTION_ALIASES = [
   ["tag", "Outro"]
 ];
 
-const STANDALONE_SECTION_PATTERN = new RegExp(
-  `^(?:${SECTION_ALIASES.map(([alias]) => alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(?:\\s+\\d+)?\\s*[):.\\-–—]*$`,
-  "i"
-);
-
 export function classifySectionName(name) {
   const text = String(name ?? "")
     .toLowerCase()
@@ -271,10 +266,6 @@ export function analyzeLyrics(input) {
         lines: []
       };
       sections.push(current);
-      continue;
-    }
-    if (STANDALONE_SECTION_PATTERN.test(text)) {
-      if (lines.length) pendingBreak = true;
       continue;
     }
     if (!text) {

@@ -17,12 +17,11 @@ const VOWEL_MAP = Object.freeze({ schwa: "ax" });
 const CONSONANT_MAP = Object.freeze({ j: "jh", h: "hh", x: "k" });
 const FALLBACK_VOWEL = "ax";
 const MIN_CONSONANT_SECONDS = 0.022;
-const MAX_CONSONANT_SECONDS = 0.16;
+const MAX_CONSONANT_SECONDS = 0.32;
 const MAX_PREROLL_SECONDS = 0.36;
 const NOTE_GAIN = 1.35;
 const CONSONANT_GAIN = 0.95;
 const CODA_GAIN = 0.75;
-const SONORANT_CONSONANTS = new Set(["m", "n", "ng", "l", "r", "w", "y"]);
 
 export function mapVowel(key) {
   const value = String(key || "").toLowerCase();
@@ -276,21 +275,10 @@ function collectConsonants(bank, voiceName, keys, sourceRate, style) {
       key: mapped,
       samples: found.samples,
       unit: found.unit,
-      span: consonantSpanSeconds(found.samples.length, sourceRate, style),
-      sourceRate,
-      sonorant: SONORANT_CONSONANTS.has(mapped)
+      span: consonantSpanSeconds(found.samples.length, sourceRate, style)
     });
   }
   return entries;
-}
-
-function resolveConsonant(entry, hz, referenceHz) {
-  const rate = entry.sonorant
-    ? Math.min(3.5, Math.max(0.55, hz / Math.max(40, referenceHz)))
-    : 1;
-  const natural = entry.samples.length / Math.max(1, entry.sourceRate);
-  const span = Math.min(entry.span, natural / rate);
-  return { ...entry, rate, span };
 }
 
 /**
@@ -382,20 +370,21 @@ export function synthesizePhrase(bank, voiceName, notes, options = {}) {
 
   const startBeat = prepared[0].beat;
   let endBeat = startBeat;
+  let maxHumanizeMs = 0;
   let maxOnsetSeconds = 0;
   for (const entry of prepared) {
     endBeat = Math.max(endBeat, entry.beat + entry.dur);
+    maxHumanizeMs = Math.max(maxHumanizeMs, Number(entry.note.humanizeMs) || 0);
     maxOnsetSeconds = Math.max(maxOnsetSeconds, entry.onsetSeconds);
   }
   const leadIn = Math.max(baseLeadIn, maxOnsetSeconds + 0.03);
-  const totalSeconds = (endBeat - startBeat) * spb + leadIn + 0.25;
+  const totalSeconds = (endBeat - startBeat) * spb + leadIn + 0.25 + Math.max(0, maxHumanizeMs) / 1000;
   const buffer = new Float32Array(Math.max(1, Math.ceil(totalSeconds * sampleRate)));
-  const positionOf = (beat) =>
-    Math.round((leadIn + (beat - startBeat) * spb) * sampleRate);
+  const positionOf = (beat, humanizeMs = 0) =>
+    Math.round((leadIn + (beat - startBeat) * spb + (Number(humanizeMs) || 0) / 1000) * sampleRate);
 
   const octaveShift = Number(plan.octaveShift) || 0;
   const detuneCents = Number(plan.detune) || 0;
-  const referenceHz = Math.max(40, Number(bank.referenceHz) || 220);
   const level = clamp(plan.level ?? 1, 0, 2) || 0;
   const diction = clamp(settings.diction ?? 0.6, 0, 1);
   const breath = clamp((settings.breath ?? 0.3) * (style.breath ?? 1) * (plan.breath ?? 1), 0, 1);
@@ -414,33 +403,9 @@ export function synthesizePhrase(bank, voiceName, notes, options = {}) {
     const vowelKey = mapVowel(note.vowel || "schwa");
     const sampled = nearestVowel(bank, voiceName, vowelKey, hz);
     if (!sampled) continue;
-    const onsetPlay = onset.map((entry) => resolveConsonant(entry, hz, referenceHz));
-    const codaPlay = coda.map((entry) => resolveConsonant(entry, hz, referenceHz));
 
-    const start = positionOf(beat);
-    const windowFrames = Math.max(1, Math.round(dur * spb * sampleRate));
-    const windowSeconds = windowFrames / sampleRate;
-    const codaPlan = [];
-    let codaFrames = 0;
-    if (diction > 0 && codaPlay.length) {
-      const minVowelSeconds = Math.min(0.14, windowSeconds * 0.5);
-      const budgetSeconds = Math.max(0, windowSeconds - minVowelSeconds);
-      const naturalSeconds = codaPlay.reduce((sum, entry) => sum + entry.span, 0);
-      if (budgetSeconds > 0 && naturalSeconds > 0) {
-        const scale = Math.min(1, budgetSeconds / naturalSeconds);
-        let cursor = windowFrames;
-        for (let ci = codaPlay.length - 1; ci >= 0; ci -= 1) {
-          const entry = codaPlay[ci];
-          const span = entry.span * scale;
-          const frames = Math.max(1, Math.round(span * sampleRate));
-          if (frames >= cursor) break;
-          cursor -= frames;
-          codaPlan.unshift({ entry, startFrame: cursor, span });
-        }
-        codaFrames = windowFrames - cursor;
-      }
-    }
-    const length = Math.max(1, windowFrames - codaFrames);
+    const start = positionOf(beat, note.humanizeMs);
+    const length = Math.max(1, Math.round(dur * spb * sampleRate));
     const noteSeconds = length / sampleRate;
     const vibratoDelay = Math.min(
       0.3 * clamp(style.vibratoDelay ?? 1, 0.5, 2),
@@ -510,34 +475,41 @@ export function synthesizePhrase(bank, voiceName, notes, options = {}) {
 
     // Onset consonants pre-roll before the beat with the last consonant next to
     // the vowel. They are placed backwards so their natural order is preserved.
-    if (diction > 0 && onsetPlay.length) {
+    if (diction > 0 && onset.length) {
       let cursor = start;
-      for (let ci = onsetPlay.length - 1; ci >= 0; ci -= 1) {
-        const entry = onsetPlay[ci];
+      for (let ci = onset.length - 1; ci >= 0; ci -= 1) {
+        const entry = onset[ci];
         const frames = Math.max(1, Math.round(entry.span * sampleRate));
         cursor -= frames;
         addSample(buffer, {
           source: entry.samples,
           start: cursor,
           gain: consonantLevel * level * velocity * (entry.unit.gain ?? 1),
-          rate: entry.rate,
           sourceSampleRate: sourceRate,
           sampleRate,
-          maxSeconds: entry.span * entry.rate
+          maxSeconds: entry.span
         });
       }
     }
 
-    if (diction > 0 && codaPlan.length) {
-      for (const { entry, startFrame, span } of codaPlan) {
+    // Coda consonants sit at the end of the note, truncated if the note is too
+    // short to hold the full cluster.
+    if (diction > 0 && coda.length) {
+      let cursor = start + noteSamples.length;
+      for (let ci = coda.length - 1; ci >= 0; ci -= 1) {
+        const entry = coda[ci];
+        const available = (cursor - start) / sampleRate;
+        if (available < MIN_CONSONANT_SECONDS) break;
+        const span = Math.min(entry.span, available);
+        const frames = Math.max(1, Math.round(span * sampleRate));
+        cursor -= frames;
         addSample(buffer, {
           source: entry.samples,
-          start: start + startFrame,
+          start: cursor,
           gain: consonantLevel * level * velocity * CODA_GAIN * (entry.unit.gain ?? 1),
-          rate: entry.rate,
           sourceSampleRate: sourceRate,
           sampleRate,
-          maxSeconds: span * entry.rate,
+          maxSeconds: span,
           fadeOut: 0.012
         });
       }
@@ -592,9 +564,8 @@ export function neuralBankError() {
  */
 export async function loadNeuralBank(baseUrl = "", options = {}) {
   if (bank) return bank;
-  if (bankPromise) return bankPromise;
   if (bankFailure && !options.retry) throw bankFailure;
-  if (options.retry) bankFailure = null;
+  if (bankPromise) return bankPromise;
   bankPromise = (async () => {
     try {
       const base = baseUrl || new URL("./", document.baseURI).href;
