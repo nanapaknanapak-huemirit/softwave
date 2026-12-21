@@ -201,7 +201,7 @@ function groupVocalPhrases(part, notes) {
       phrases.push(current);
     }
     const hash = hashString(`${part}|${note.midi}|${note.beat}`);
-    note.humanizeMs = ((hash & 0xffff) / 0xffff - 0.5) * 16;
+    note.humanizeMs = 0;
     note.driftCents = (((hash >>> 16) & 0xffff) / 0xffff - 0.5) * 10;
     note.phraseId = current.id;
     note.phraseIndex = current.notes.length;

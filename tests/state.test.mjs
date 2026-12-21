@@ -103,7 +103,8 @@ test("a lead voice with words repairs instrumental mode", () => {
   );
   assert.equal(
     autoEnableSinging({ mode: "instrumental", lyrics: "one two", voice: "blend" }).mode,
-    "instrumental"
+    "lyrics",
+    "Text blend now sings as a lead voice"
   );
   assert.equal(
     autoEnableSinging({ mode: "lyrics", lyrics: "one two", voice: "female" }).mode,
@@ -265,7 +266,7 @@ test("activateVoiceMix preserves volume and leaves no-voice mixes alone", () => 
   assert.equal(untouched.mix.vocals.volume, 0);
 });
 
-test("applyTextBlend quietly follows lyrics and re-engages the voice", () => {
+test("applyTextBlend follows lyrics, re-engages the voice and ducks the guide", () => {
   const auto = normalizeSettings({
     presetId: "lofi",
     mode: "lyrics",
@@ -279,8 +280,8 @@ test("applyTextBlend quietly follows lyrics and re-engages the voice", () => {
 
   const blend = applyTextBlend(auto);
   const guide = applyGuideAutoMute(blend);
-  assert.equal(guide.guideAutoMuted, false, "text blend leaves the melody guide audible");
-  assert.equal(guide.mix.melody.muted, false);
+  assert.equal(guide.guideAutoMuted, true, "text blend now leads, so the melody guide ducks");
+  assert.equal(guide.mix.melody.muted, true);
 });
 
 test("a voice=none share link no longer disables the automatic blend", () => {
@@ -540,7 +541,7 @@ test("isAudibleMix respects solo lanes", () => {
   assert.equal(isAudibleMix(normalizeSettings({ mix: silentSolo })), false);
 });
 
-test("isSingingWords requires a lead voice, not the quiet text blend", () => {
+test("isSingingWords includes the lead-level text blend", () => {
   assert.equal(isSingingWords(normalizeSettings({})), false);
 
   const lyricsNone = normalizeSettings({ mode: "lyrics", voice: "none", lyrics: "hello world" });
@@ -550,14 +551,13 @@ test("isSingingWords requires a lead voice, not the quiet text blend", () => {
   assert.equal(isSingingWords(instrumentalBlend), false);
 
   const blend = normalizeSettings({ mode: "lyrics", voice: "blend", lyrics: "hello world" });
-  assert.equal(isSingingWords(blend), false, "the automatic text blend is not a lead singer");
+  assert.equal(isSingingWords(blend), true, "the text blend sings as a lead vocal");
 
-  for (const voice of ["female", "male", "choir"]) {
+  for (const voice of ["blend", "female", "male", "choir"]) {
     const lead = normalizeSettings({ mode: "lyrics", voice, lyrics: "hello world" });
     assert.equal(isSingingWords(lead), true, `${voice} sings`);
     assert.equal(isLeadVoice(voice), true);
   }
-  assert.equal(isLeadVoice("blend"), false);
   assert.equal(isLeadVoice("none"), false);
 
   const noWords = normalizeSettings({ mode: "lyrics", voice: "female", lyrics: "   " });
