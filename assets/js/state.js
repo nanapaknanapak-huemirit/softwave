@@ -19,13 +19,14 @@ export const DEFAULT_SETTINGS = Object.freeze({
   key: 0,
   scale: "auto",
   tempo: 76,
-  bars: 32,
+  bars: 64,
   variation: 0,
   seed: "",
   loop: true,
   master: 0.85,
   smartChord: true,
   voice: "none",
+  composeVoice: "female",
   voiceVibrato: 0.35,
   voiceBreath: 0.3,
   voiceDiction: 0.6,
@@ -108,8 +109,8 @@ export function blendParam(blend) {
 }
 
 function mixLevel(preset, part) {
-  if (part === "vocals") return preset.levels?.vocals ?? 0.48;
-  if (part === "harmony") return preset.levels?.harmony ?? 0.32;
+  if (part === "vocals") return preset.levels?.vocals ?? 0.6;
+  if (part === "harmony") return preset.levels?.harmony ?? 0.28;
   if (part === "chords") return preset.levels?.chords ?? 0.34;
   return preset.levels?.[part] ?? 0.5;
 }
@@ -245,7 +246,7 @@ export function normalizeSettings(raw = {}) {
   return {
     prompt,
     mode: source.mode === "lyrics" ? "lyrics" : "instrumental",
-    lyrics: String(source.lyrics ?? "").slice(0, 2000),
+    lyrics: String(source.lyrics ?? "").slice(0, 4000),
     presetId,
     medley,
     blend,
@@ -259,6 +260,9 @@ export function normalizeSettings(raw = {}) {
     master,
     smartChord: source.smartChord === undefined ? true : Boolean(source.smartChord),
     voice: VOICE_IDS.includes(voiceSettings.voice) ? voiceSettings.voice : DEFAULT_SETTINGS.voice,
+    composeVoice: ["female", "male", "choir"].includes(source.composeVoice)
+      ? source.composeVoice
+      : DEFAULT_SETTINGS.composeVoice,
     voiceVibrato: voiceSettings.vibrato,
     voiceBreath: voiceSettings.breath,
     voiceDiction: voiceSettings.diction,

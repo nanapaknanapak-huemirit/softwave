@@ -195,6 +195,8 @@ export function synthesizeVowelSample(source, {
   vibratoDelay = 0.14,
   breath = 0,
   seed = 0,
+  startHz = 0,
+  glideSeconds = 0.06,
   sourceSampleRate = sampleRate
 }) {
   const len = source?.length || 0;
@@ -208,6 +210,10 @@ export function synthesizeVowelSample(source, {
   const vibDepth = clamp(vibrato, 0, 1) * 0.25;
   const vibDelay = Math.max(0, Number(vibratoDelay) || 0);
   const vibRate = Math.max(0.5, Number(vibratoRate) || 5.1);
+  const startTarget = Number(startHz) > 0 ? Math.max(20, Number(startHz)) : 0;
+  const hasPortamento = startTarget > 0 && Math.abs(startTarget - targetHz) > 0.01;
+  const glideTime = Math.max(0.01, Number(glideSeconds) || 0.06);
+  const glideRatio = hasPortamento ? startTarget / targetHz : 1;
   const twoPi = Math.PI * 2;
   let noiseState = seed ? (Math.abs(Math.sin(seed * 12.9898)) * 43758.5453) % 1 : 0.1234567;
   const random = () => {
@@ -235,6 +241,11 @@ export function synthesizeVowelSample(source, {
   for (let i = 0; i < out.length; i += 1) {
     const t = i / outRate;
     let increment = baseIncrement;
+    if (hasPortamento && t < glideTime) {
+      const u = clamp(t / glideTime, 0, 1);
+      const eased = u * u * (3 - 2 * u);
+      increment *= glideRatio + (1 - glideRatio) * eased;
+    }
     if (vibDepth > 0 && t > vibDelay) {
       const since = t - vibDelay;
       const vib = Math.sin(twoPi * vibRate * since) * vibDepth * Math.min(1, since / 0.12);
@@ -250,7 +261,8 @@ export function synthesizeVowelSample(source, {
     }
     if (breath > 0) {
       breathLp += (random() - breathLp) * 0.18;
-      value += breathLp * clamp(breath, 0, 1) * 0.16;
+      const breathEnv = Math.min(1, t / 0.04) * (0.85 + 0.15 * Math.exp(-t / 0.5));
+      value += breathLp * clamp(breath, 0, 1) * 0.16 * breathEnv;
     }
     out[i] = value;
     pos += Math.max(0.001, increment);
@@ -393,8 +405,18 @@ export function synthesizePhrase(bank, voiceName, notes, options = {}) {
   const consonantLevel =
     diction * (clamp(style.consonantGain ?? 1, 0.2, 2) || 1) * CONSONANT_GAIN;
 
+  let prevHz = 0;
+  let prevEnd = -Infinity;
   for (let n = 0; n < prepared.length; n += 1) {
     const { note, beat, dur, onset, coda } = prepared[n];
+    const nextEntry = prepared[n + 1] || null;
+    const nextGap = nextEntry ? nextEntry.beat - (beat + dur) : Infinity;
+    const legatoNext =
+      Boolean(nextEntry) &&
+      nextEntry.note.lineIndex === note.lineIndex &&
+      nextGap >= -0.05 &&
+      nextGap <= 0.5;
+    const phraseFinal = !nextEntry || nextEntry.note.lineIndex !== note.lineIndex || nextGap > 0.5;
     const velocity = clamp(note.velocity ?? 0.8, 0.1, 1) || 0.1;
     const targetMidi =
       (Number(note.midi) || 0) + octaveShift + (detuneCents + (Number(note.driftCents) || 0)) / 100;
@@ -405,13 +427,20 @@ export function synthesizePhrase(bank, voiceName, notes, options = {}) {
     if (!sampled) continue;
 
     const start = positionOf(beat, note.humanizeMs);
-    const length = Math.max(1, Math.round(dur * spb * sampleRate));
+    const baseSeconds = dur * spb;
+    const tailSeconds = legatoNext ? Math.min(0.06, baseSeconds * 0.25) : 0;
+    const length = Math.max(1, Math.round((baseSeconds + tailSeconds) * sampleRate));
     const noteSeconds = length / sampleRate;
     const vibratoDelay = Math.min(
       0.3 * clamp(style.vibratoDelay ?? 1, 0.5, 2),
       noteSeconds * 0.5
     );
     const seed = (n + 1) * 1.618 + midi * 0.01;
+    const humanize = Math.abs(Math.sin((n + 1) * 12.9898 + midi * 0.37)) % 1;
+    const noteVibratoRate = vibratoRate * (0.94 + 0.12 * humanize);
+    const legatoGap = beat - prevEnd;
+    const portamentoHz = n > 0 && prevHz > 0 && legatoGap >= -0.05 && legatoGap <= 0.5;
+    const leapSemitones = portamentoHz ? Math.abs(12 * Math.log2(hz / prevHz)) : 0;
     const noteSamples = synthesizeVowelSample(sampled.samples, {
       sampleRate,
       sourceSampleRate: sampled.sampleRate,
@@ -419,11 +448,15 @@ export function synthesizePhrase(bank, voiceName, notes, options = {}) {
       unitHz: sampled.hz,
       duration: noteSeconds,
       vibrato,
-      vibratoRate,
+      vibratoRate: noteVibratoRate,
       vibratoDelay,
       breath,
-      seed
+      seed,
+      startHz: portamentoHz ? prevHz : 0,
+      glideSeconds: Math.min(0.09, 0.05 + leapSemitones * 0.004)
     });
+    prevHz = hz;
+    prevEnd = beat + dur;
 
     // Diphthong / guide glide: replace the tail's vowel with a crossfade into
     // the target vowel. Replacing inside the note buffer (rather than stacking
@@ -442,7 +475,7 @@ export function synthesizePhrase(bank, voiceName, notes, options = {}) {
           unitHz: sampledGlide.hz,
           duration: tail / sampleRate,
           vibrato,
-          vibratoRate,
+          vibratoRate: noteVibratoRate,
           vibratoDelay: Math.min(vibratoDelay, (tail / sampleRate) * 0.5),
           breath,
           seed: seed + 7
@@ -457,11 +490,21 @@ export function synthesizePhrase(bank, voiceName, notes, options = {}) {
     }
 
     const durationSeconds = noteSamples.length / sampleRate;
-    const attack = Math.max(0.004, Math.min(0.035 * (style.attack ?? 1), durationSeconds * 0.3));
-    const release = Math.max(0.008, Math.min(0.06 * (style.release ?? 1), durationSeconds * 0.4));
+    const attackScale = portamentoHz ? 0.4 : 1;
+    const attack = Math.max(
+      0.003,
+      Math.min(0.035 * (style.attack ?? 1) * attackScale, durationSeconds * 0.3)
+    );
+    const release = Math.max(
+      0.008,
+      Math.min((legatoNext ? 0.035 : 0.06) * (style.release ?? 1), durationSeconds * 0.4)
+    );
     const attackFrames = Math.max(1, Math.min(noteSamples.length, Math.round(attack * sampleRate)));
     const releaseFrames = Math.max(1, Math.min(noteSamples.length, Math.round(release * sampleRate)));
-    const noteGain = NOTE_GAIN * level * velocity;
+    const phraseGain = phraseFinal
+      ? 1.05
+      : 0.97 + 0.05 * (n / Math.max(1, prepared.length - 1));
+    const noteGain = NOTE_GAIN * level * velocity * phraseGain;
     for (let i = 0; i < noteSamples.length; i += 1) {
       const index = start + i;
       if (index < 0 || index >= buffer.length) continue;

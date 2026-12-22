@@ -158,6 +158,27 @@
             </button>
           </div>
 
+          <div class="compose-block" aria-labelledby="compose-title">
+            <label class="field" for="song-text">
+              <span class="field-label" id="compose-title">Or write your whole song <span class="field-hint">stanzas become verse · chorus · bridge · a 64-bar full song</span></span>
+              <textarea id="song-text" rows="6" maxlength="4000" spellcheck="false" placeholder="Write a few lines, leave a blank line, then write the chorus..."></textarea>
+            </label>
+            <div class="compose-row">
+              <label class="field compose-voice" for="compose-voice">
+                <span class="field-label">Sing with</span>
+                <select id="compose-voice">
+                  <option value="female">Soft female</option>
+                  <option value="male">Male voice</option>
+                  <option value="choir">Choir</option>
+                </select>
+              </label>
+              <button class="button button-solid button-large" type="button" id="compose-btn">
+                Compose full song
+              </button>
+            </div>
+            <p class="field-hint" id="compose-hint" aria-live="polite">Write a few lines and press Compose — Softwave builds a full 64-bar song and sings it in your chosen voice.</p>
+          </div>
+
           <div class="step-nav">
             <span class="step-nav-note">Tip: try a few vibes — the melody follows your words.</span>
             <button class="button button-solid" type="button" data-next-step="words">Next: your words →</button>
@@ -253,7 +274,7 @@
 
           <label class="field field-song-text" for="lyrics-input" id="lyrics-field">
             <span class="field-label">Song text <span class="field-hint">[tags] set structure · add a style or tempo</span></span>
-            <textarea id="lyrics-input" rows="12" maxlength="2000" spellcheck="false" aria-describedby="lyrics-hint" placeholder="[Intro]&#10;&#10;[Verse | lo-fi]&#10;Write the first line here&#10;Then another line&#10;&#10;[Chorus: pop, synthwave]&#10;This becomes the next section&#10;&#10;[Bridge | cinematic, half-time @90]&#10;A slower turn"></textarea>
+            <textarea id="lyrics-input" rows="12" maxlength="4000" spellcheck="false" aria-describedby="lyrics-hint" placeholder="[Intro]&#10;&#10;[Verse | lo-fi]&#10;Write the first line here&#10;Then another line&#10;&#10;[Chorus: pop, synthwave]&#10;This becomes the next section&#10;&#10;[Bridge | cinematic, half-time @90]&#10;A slower turn"></textarea>
           </label>
           <p class="lyrics-hint" id="lyrics-hint" aria-live="polite">0 lines · 0 syllables · 0 sections</p>
           <div class="structure-strip" id="structure-strip" aria-live="polite" hidden></div>

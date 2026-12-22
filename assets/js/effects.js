@@ -1,13 +1,13 @@
 import { clamp } from "./util.js";
 
 const PART_PANS = Object.freeze({
-  pad: -0.12,
-  chords: 0.16,
+  pad: -0.18,
+  chords: 0.22,
   bass: 0,
-  arp: 0.32,
-  melody: 0.1,
+  arp: 0.4,
+  melody: 0.14,
   vocals: 0,
-  harmony: 0,
+  harmony: -0.12,
   drums: 0
 });
 
@@ -82,8 +82,11 @@ export function makeImpulseResponse(ctx, seconds = 2.5, decay = 2.5) {
   };
   for (let channel = 0; channel < 2; channel += 1) {
     const data = impulse.getChannelData(channel);
+    let smooth = 0;
     for (let i = 0; i < length; i += 1) {
-      data[i] = (random() * 2 - 1) * Math.pow(1 - i / length, decay);
+      const grain = random() * 2 - 1;
+      smooth += (grain - smooth) * 0.42;
+      data[i] = smooth * Math.pow(1 - i / length, decay);
     }
   }
   return impulse;
@@ -100,9 +103,9 @@ export function buildMix(ctx, preset, destination = ctx.destination) {
   master.gain.value = 0.85;
 
   const compressor = track(ctx.createDynamicsCompressor());
-  compressor.threshold.value = -18;
+  compressor.threshold.value = -20;
   compressor.knee.value = 18;
-  compressor.ratio.value = 2;
+  compressor.ratio.value = 2.5;
   compressor.attack.value = 0.012;
   compressor.release.value = 0.22;
 
@@ -110,42 +113,66 @@ export function buildMix(ctx, preset, destination = ctx.destination) {
   highpass.type = "highpass";
   highpass.frequency.value = 30;
 
+  const softClip = track(ctx.createWaveShaper());
+  softClip.curve = softClipCurve(1.15, 4096);
+  softClip.oversample = "2x";
+
   const limiter = track(ctx.createDynamicsCompressor());
-  limiter.threshold.value = -2;
+  limiter.threshold.value = -1.5;
   limiter.knee.value = 0;
-  limiter.ratio.value = 8;
-  limiter.attack.value = 0.005;
-  limiter.release.value = 0.18;
+  limiter.ratio.value = 16;
+  limiter.attack.value = 0.003;
+  limiter.release.value = 0.12;
+
+  const trim = track(ctx.createGain());
+  trim.gain.value = 0.94;
 
   const dry = track(ctx.createGain());
   dry.gain.value = 1;
 
   dry.connect(highpass);
   highpass.connect(compressor);
-  compressor.connect(limiter);
-  limiter.connect(master);
+  compressor.connect(softClip);
+  softClip.connect(limiter);
+  limiter.connect(trim);
+  trim.connect(master);
   master.connect(destination);
 
   const reverb = track(ctx.createConvolver());
   reverb.buffer = makeImpulseResponse(ctx, preset.reverb.seconds, preset.reverb.decay);
   const reverbSend = track(ctx.createGain());
   reverbSend.gain.value = preset.reverb.mix;
+  const reverbPre = track(ctx.createDelay(0.2));
+  reverbPre.delayTime.value = 0.024;
   const reverbReturn = track(ctx.createGain());
   reverbReturn.gain.value = 0.9;
-  reverbSend.connect(reverb);
+  const reverbHighpass = track(ctx.createBiquadFilter());
+  reverbHighpass.type = "highpass";
+  reverbHighpass.frequency.value = 220;
+  reverbSend.connect(reverbPre);
+  reverbPre.connect(reverb);
   reverb.connect(reverbReturn);
-  reverbReturn.connect(compressor);
+  reverbReturn.connect(reverbHighpass);
+  reverbHighpass.connect(compressor);
 
   const delay = track(ctx.createDelay(2));
   delay.delayTime.value = Math.max(0.02, preset.delay.time);
   const feedback = track(ctx.createGain());
   feedback.gain.value = clamp(preset.delay.feedback, 0, 0.85);
+  const delayDamp = track(ctx.createBiquadFilter());
+  delayDamp.type = "lowpass";
+  delayDamp.frequency.value = 6000;
+  const delayLowCut = track(ctx.createBiquadFilter());
+  delayLowCut.type = "highpass";
+  delayLowCut.frequency.value = 300;
   const delaySend = track(ctx.createGain());
   delaySend.gain.value = preset.delay.mix;
   const delayReturn = track(ctx.createGain());
   delayReturn.gain.value = 0.9;
   delaySend.connect(delay);
-  delay.connect(feedback);
+  delay.connect(delayDamp);
+  delayDamp.connect(delayLowCut);
+  delayLowCut.connect(feedback);
   feedback.connect(delay);
   delay.connect(delayReturn);
   delayReturn.connect(compressor);
@@ -153,32 +180,55 @@ export function buildMix(ctx, preset, destination = ctx.destination) {
   const vocalBus = track(ctx.createGain());
   const vocalHighpass = track(ctx.createBiquadFilter());
   vocalHighpass.type = "highpass";
-  vocalHighpass.frequency.value = 70;
+  vocalHighpass.frequency.value = 100;
   const vocalTone = track(ctx.createBiquadFilter());
   vocalTone.type = "lowshelf";
   vocalTone.frequency.value = 220;
-  vocalTone.gain.value = 0;
+  vocalTone.gain.value = -1.5;
   const vocalPresence = track(ctx.createBiquadFilter());
   vocalPresence.type = "peaking";
   vocalPresence.frequency.value = 2600;
   vocalPresence.Q.value = 0.9;
   vocalPresence.gain.value = 2.5;
-  const vocalDeEss = track(ctx.createBiquadFilter());
-  vocalDeEss.type = "highshelf";
-  vocalDeEss.frequency.value = 6800;
-  vocalDeEss.gain.value = -1.5;
+  const vocalDeEssBand = track(ctx.createBiquadFilter());
+  vocalDeEssBand.type = "highpass";
+  vocalDeEssBand.frequency.value = 5500;
+  vocalDeEssBand.Q.value = 0.7;
+  const vocalDeEssInvert = track(ctx.createGain());
+  vocalDeEssInvert.gain.value = -1;
+  const vocalDeEssComp = track(ctx.createDynamicsCompressor());
+  vocalDeEssComp.threshold.value = -24;
+  vocalDeEssComp.knee.value = 6;
+  vocalDeEssComp.ratio.value = 5;
+  vocalDeEssComp.attack.value = 0.003;
+  vocalDeEssComp.release.value = 0.09;
+  const vocalSum = track(ctx.createGain());
+  vocalSum.gain.value = 1;
   const vocalCompressor = track(ctx.createDynamicsCompressor());
   vocalCompressor.threshold.value = -22;
   vocalCompressor.knee.value = 18;
   vocalCompressor.ratio.value = 3;
   vocalCompressor.attack.value = 0.004;
   vocalCompressor.release.value = 0.16;
+  const vocalAir = track(ctx.createBiquadFilter());
+  vocalAir.type = "highshelf";
+  vocalAir.frequency.value = 11000;
+  vocalAir.gain.value = 1.8;
+  const vocalMakeup = track(ctx.createGain());
+  vocalMakeup.gain.value = 1.05;
   vocalBus.connect(vocalHighpass);
   vocalHighpass.connect(vocalTone);
   vocalTone.connect(vocalPresence);
-  vocalPresence.connect(vocalDeEss);
-  vocalDeEss.connect(vocalCompressor);
-  vocalCompressor.connect(dry);
+  vocalPresence.connect(vocalSum);
+  vocalPresence.connect(vocalDeEssBand);
+  vocalDeEssBand.connect(vocalDeEssInvert);
+  vocalDeEssInvert.connect(vocalSum);
+  vocalDeEssBand.connect(vocalDeEssComp);
+  vocalDeEssComp.connect(vocalSum);
+  vocalSum.connect(vocalCompressor);
+  vocalCompressor.connect(vocalAir);
+  vocalAir.connect(vocalMakeup);
+  vocalMakeup.connect(dry);
 
   const parts = {};
   for (const name of ["pad", "chords", "bass", "arp", "melody", "vocals", "harmony", "drums"]) {
@@ -187,7 +237,7 @@ export function buildMix(ctx, preset, destination = ctx.destination) {
     const isVoice = name === "vocals" || name === "harmony";
     const output = isVoice ? vocalBus : dry;
     let bus = gain;
-    if (!isVoice && typeof ctx.createStereoPanner === "function") {
+    if ((!isVoice || name === "harmony") && typeof ctx.createStereoPanner === "function") {
       const panner = track(ctx.createStereoPanner());
       panner.pan.value = partPan(name, preset);
       gain.connect(panner);
@@ -201,7 +251,7 @@ export function buildMix(ctx, preset, destination = ctx.destination) {
     if (reverbAmount > 0) {
       const send = track(ctx.createGain());
       send.gain.value = reverbAmount;
-      (isVoice ? vocalCompressor : bus).connect(send);
+      (isVoice ? vocalMakeup : bus).connect(send);
       send.connect(reverbSend);
     }
 
@@ -209,7 +259,7 @@ export function buildMix(ctx, preset, destination = ctx.destination) {
     if (delayAmount > 0) {
       const send = track(ctx.createGain());
       send.gain.value = delayAmount;
-      (isVoice ? vocalCompressor : bus).connect(send);
+      (isVoice ? vocalMakeup : bus).connect(send);
       send.connect(delaySend);
     }
 
@@ -242,11 +292,15 @@ export function buildMix(ctx, preset, destination = ctx.destination) {
 export function applyMix(mixState, parts, { immediate = false, vocalFocus = false } = {}) {
   if (!mixState || !parts) return;
   const anySolo = Object.values(mixState).some((state) => state && state.solo);
+  const vocals = mixState.vocals;
+  const vocalsAudible =
+    Boolean(vocals) && !vocals.muted && (!anySolo || vocals.solo) && vocals.volume > 0.02;
+  const duckActive = vocalFocus && vocalsAudible && !anySolo;
   for (const [name, state] of Object.entries(mixState)) {
     const gain = parts[name];
     if (!gain || !state) continue;
     const audible = !state.muted && (!anySolo || state.solo);
-    const focus = anySolo ? 1 : vocalDuckFactor(name, vocalFocus);
+    const focus = duckActive ? vocalDuckFactor(name, true) : 1;
     const value = audible ? clamp(state.volume, 0, 1) * focus : 0;
     const param = gain.gain;
     const now = gain.context.currentTime;

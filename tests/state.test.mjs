@@ -148,10 +148,10 @@ test("normalizeSettings repairs voice controls", () => {
 test("normalizeSettings validates lyrics mode and caps lyrics", () => {
   const settings = normalizeSettings({
     mode: "lyrics",
-    lyrics: "x".repeat(3000)
+    lyrics: "x".repeat(5000)
   });
   assert.equal(settings.mode, "lyrics");
-  assert.equal(settings.lyrics.length, 2000);
+  assert.equal(settings.lyrics.length, 4000);
 
   assert.equal(normalizeSettings({ mode: "nonsense" }).mode, "instrumental");
 });

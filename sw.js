@@ -1,4 +1,4 @@
-const CACHE = "softwave-shell-v41";
+const CACHE = "softwave-shell-v43";
 const SHELL = [
   "./",
   "index.html",
@@ -27,6 +27,7 @@ const SHELL = [
   "assets/js/preview.js",
   "assets/js/render.js",
   "assets/js/seed.js",
+  "assets/js/song.js",
   "assets/js/speech.js",
   "assets/js/state.js",
   "assets/js/theory.js",

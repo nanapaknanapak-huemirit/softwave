@@ -317,6 +317,32 @@ body {
   color: var(--muted);
 }
 
+.compose-block {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--paper-2);
+}
+
+.compose-block .compose-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.compose-block .compose-voice {
+  flex: 0 1 180px;
+  min-width: 150px;
+}
+
+.compose-block .compose-row .button {
+  flex: 1 1 220px;
+}
+
 .speak-row {
   display: flex;
   flex-wrap: wrap;

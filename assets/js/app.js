@@ -9,6 +9,7 @@ import { LinePreview } from "./preview.js";
 import { getNeuralBank, loadNeuralBank } from "./neural-voice.js";
 import { PRESETS, PRESET_ORDER, detectGenres } from "./presets.js";
 import { renderArrangement } from "./render.js";
+import { FULL_SONG_BARS, expandToFullSong, fullSongSummary } from "./song.js";
 import { Speaker, lineTexts, speechSupported } from "./speech.js";
 import { SCALE_LABELS, SCALE_IDS } from "./theory.js";
 import {
@@ -82,6 +83,10 @@ const els = {
   medleyNote: $("#medley-note"),
   generate: $("#generate-btn"),
   reroll: $("#reroll-btn"),
+  songText: $("#song-text"),
+  composeVoice: $("#compose-voice"),
+  composeBtn: $("#compose-btn"),
+  composeHint: $("#compose-hint"),
   genreSelect: $("#genre-select"),
   genreHint: $("#genre-hint"),
   presets: $("#preset-list"),
@@ -747,6 +752,7 @@ function syncControls() {
   syncGenreSelect();
   syncSmartChordUI();
   updateSeedHint();
+  updateComposeHint();
 }
 
 function updateVoiceUI() {
@@ -778,6 +784,7 @@ function updateVoiceUI() {
     els.choirSize.value = String(settings.choirSize);
     els.choirSize.disabled = voice !== "choir";
   }
+  if (els.composeVoice) els.composeVoice.value = settings.composeVoice;
   syncVoiceChoices();
   updateFlipReferenceUI();
   updateSingWordsUI();
@@ -932,8 +939,64 @@ function updateLyricsUI(meta = null) {
     }
   }
   const length = els.lyrics.value.length;
-  if (length >= 1800) text += ` · ${length}/2000 characters`;
+  if (length >= 3600) text += ` · ${length}/4000 characters`;
   if (els.lyricsHint) els.lyricsHint.textContent = text;
+}
+
+function updateComposeHint() {
+  if (!els.composeHint || !els.songText) return;
+  const raw = els.songText.value;
+  if (!raw.trim()) {
+    els.composeHint.textContent =
+      "Write a few lines and press Compose — Softwave builds a full 64-bar song and sings it in your chosen voice.";
+    return;
+  }
+  const summary = fullSongSummary(raw);
+  if (!summary.text) {
+    els.composeHint.textContent = "Add at least one lyric line to compose a song.";
+    return;
+  }
+  const seconds = FULL_SONG_BARS * 4 * (60 / Math.max(1, settings.tempo));
+  els.composeHint.textContent = `${summary.sections} sections · ${summary.lines} lines · ${FULL_SONG_BARS} bars · about ${formatTime(seconds)} at ${settings.tempo} BPM`;
+}
+
+function composeSong() {
+  const raw = els.songText ? els.songText.value : "";
+  if (!raw.trim()) {
+    showToast(els.toast, "Write some words first, then compose.", "info");
+    els.songText?.focus();
+    return;
+  }
+  const expanded = expandToFullSong(raw);
+  if (!expanded) {
+    showToast(els.toast, "Add at least one lyric line to compose a song.", "info");
+    els.songText?.focus();
+    return;
+  }
+  const chosen = els.composeVoice?.value;
+  const voice = ["female", "male", "choir"].includes(chosen) ? chosen : settings.composeVoice;
+  captureForm();
+  guideOverride = false;
+  settings = normalizeSettings({
+    ...settings,
+    lyrics: expanded,
+    mode: "lyrics",
+    voice,
+    composeVoice: voice,
+    melodyEdits: [],
+    melodyLock: null
+  });
+  settings = activateVoiceMix(settings);
+  settings = applyGuideAutoMute(settings);
+  syncControls();
+  saveSettings(settings);
+  setStep("play");
+  generate({ autoplay: true });
+  showToast(
+    els.toast,
+    `Composed a full ${FULL_SONG_BARS}-bar song with ${VOICE_LABELS[voice] || voice}.`,
+    "success"
+  );
 }
 
 function clearFlipHighlight() {
@@ -1575,7 +1638,7 @@ async function exportWav() {
   setStatus("Rendering offline audio…", "busy");
   await new Promise((resolve) => setTimeout(resolve, 40));
   try {
-    const buffer = await renderArrangement(target, { sampleRate: 48000 });
+    const buffer = await renderArrangement(target, { sampleRate: 48000, master: settings.master });
     const blob = wavBlob(buffer);
     const name = `${slugify(target.title)}-${target.tempo}bpm.wav`;
     downloadBlob(blob, name);
@@ -1602,7 +1665,7 @@ async function exportMp3() {
   setStatus("Rendering offline audio…", "busy");
   await new Promise((resolve) => setTimeout(resolve, 40));
   try {
-    const buffer = await renderArrangement(target, { sampleRate: 48000 });
+    const buffer = await renderArrangement(target, { sampleRate: 48000, master: settings.master });
     setStatus("Encoding MP3… 0%", "busy");
     const bytes = await encodeMp3(buffer, {
       bitrate: 256,
@@ -1736,6 +1799,12 @@ function bindEvents() {
     generate({ autoplay: true });
   });
   els.reroll.addEventListener("click", reroll);
+  els.composeBtn?.addEventListener("click", composeSong);
+  els.songText?.addEventListener("input", updateComposeHint);
+  els.composeVoice?.addEventListener("change", () => {
+    settings = normalizeSettings({ ...settings, composeVoice: els.composeVoice.value });
+    saveSettings(settings);
+  });
   renderPresets(els.presets, medleyActive() ? settings.medley : (settings.blend.length ? settings.blend.map((entry) => entry.id) : settings.presetId), selectPreset);
   renderGenreSelect(els.genreSelect, (id) => selectPreset(id, { single: true }));
   syncGenreSelect();

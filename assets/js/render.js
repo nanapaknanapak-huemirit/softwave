@@ -15,7 +15,10 @@ export async function renderArrangement(arrangement, options = {}) {
   }
 
   const sampleRate = options.sampleRate || 44100;
-  const tail = options.tail ?? 3;
+  const reverbSeconds = Number(arrangement.preset?.reverb?.seconds);
+  const tail =
+    options.tail ?? Math.min(7, Math.max(3, (Number.isFinite(reverbSeconds) ? reverbSeconds : 2.5) + 1));
+  const level = Number.isFinite(options.master) ? Math.min(1, Math.max(0, options.master)) : 0.85;
   const songDuration = arrangement.duration ?? arrangement.totalBeats * arrangement.secondsPerBeat;
   const duration = songDuration + tail;
   const ctx = new Offline(2, Math.ceil(duration * sampleRate), sampleRate);
@@ -48,11 +51,31 @@ export async function renderArrangement(arrangement, options = {}) {
   const gain = mix.master.gain;
   gain.cancelScheduledValues(0);
   gain.setValueAtTime(0.0001, 0);
-  gain.linearRampToValueAtTime(0.85, fadeIn);
-  gain.setValueAtTime(0.85, Math.max(fadeIn, duration - fadeOut));
+  gain.linearRampToValueAtTime(level, fadeIn);
+  gain.setValueAtTime(level, Math.max(fadeIn, duration - fadeOut));
   gain.linearRampToValueAtTime(0.0001, duration);
 
   const buffer = await ctx.startRendering();
   mix.dispose();
+  if (options.normalize !== false && level >= 0.85) {
+    peakNormalize(buffer, 0.891);
+  }
   return buffer;
+}
+
+function peakNormalize(buffer, target) {
+  let peak = 0;
+  for (let channel = 0; channel < buffer.numberOfChannels; channel += 1) {
+    const data = buffer.getChannelData(channel);
+    for (let i = 0; i < data.length; i += 1) {
+      const value = Math.abs(data[i]);
+      if (value > peak) peak = value;
+    }
+  }
+  if (peak <= 1e-4 || peak >= target) return;
+  const gain = target / peak;
+  for (let channel = 0; channel < buffer.numberOfChannels; channel += 1) {
+    const data = buffer.getChannelData(channel);
+    for (let i = 0; i < data.length; i += 1) data[i] *= gain;
+  }
 }
