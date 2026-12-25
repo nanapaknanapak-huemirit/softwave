@@ -47,6 +47,33 @@ export function partDelaySend(name) {
   return DELAY_SENDS[name] ?? 0.45;
 }
 
+export const MASTER_CEILING = 0.891;
+
+export const MASTER_CHAIN = Object.freeze({
+  order: Object.freeze(["highpass", "glue", "softClip", "limiter", "trim"]),
+  highpassHz: 30,
+  glue: Object.freeze({
+    threshold: -20,
+    knee: 18,
+    ratio: 2.5,
+    attack: 0.012,
+    release: 0.22
+  }),
+  softClip: Object.freeze({
+    drive: 1.15,
+    samples: 4096,
+    oversample: "2x"
+  }),
+  limiter: Object.freeze({
+    threshold: -1.5,
+    knee: 0,
+    ratio: 16,
+    attack: 0.003,
+    release: 0.12
+  }),
+  trim: 0.94
+});
+
 export function softClipCurve(amount = 1.12, samples = 2048) {
   const drive = Math.max(1, Number(amount) || 1);
   const size = Math.max(2, Math.round(Number(samples) || 2048));
@@ -103,29 +130,29 @@ export function buildMix(ctx, preset, destination = ctx.destination) {
   master.gain.value = 0.85;
 
   const compressor = track(ctx.createDynamicsCompressor());
-  compressor.threshold.value = -20;
-  compressor.knee.value = 18;
-  compressor.ratio.value = 2.5;
-  compressor.attack.value = 0.012;
-  compressor.release.value = 0.22;
+  compressor.threshold.value = MASTER_CHAIN.glue.threshold;
+  compressor.knee.value = MASTER_CHAIN.glue.knee;
+  compressor.ratio.value = MASTER_CHAIN.glue.ratio;
+  compressor.attack.value = MASTER_CHAIN.glue.attack;
+  compressor.release.value = MASTER_CHAIN.glue.release;
 
   const highpass = track(ctx.createBiquadFilter());
   highpass.type = "highpass";
-  highpass.frequency.value = 30;
+  highpass.frequency.value = MASTER_CHAIN.highpassHz;
 
   const softClip = track(ctx.createWaveShaper());
-  softClip.curve = softClipCurve(1.15, 4096);
-  softClip.oversample = "2x";
+  softClip.curve = softClipCurve(MASTER_CHAIN.softClip.drive, MASTER_CHAIN.softClip.samples);
+  softClip.oversample = MASTER_CHAIN.softClip.oversample;
 
   const limiter = track(ctx.createDynamicsCompressor());
-  limiter.threshold.value = -1.5;
-  limiter.knee.value = 0;
-  limiter.ratio.value = 16;
-  limiter.attack.value = 0.003;
-  limiter.release.value = 0.12;
+  limiter.threshold.value = MASTER_CHAIN.limiter.threshold;
+  limiter.knee.value = MASTER_CHAIN.limiter.knee;
+  limiter.ratio.value = MASTER_CHAIN.limiter.ratio;
+  limiter.attack.value = MASTER_CHAIN.limiter.attack;
+  limiter.release.value = MASTER_CHAIN.limiter.release;
 
   const trim = track(ctx.createGain());
-  trim.gain.value = 0.94;
+  trim.gain.value = MASTER_CHAIN.trim;
 
   const dry = track(ctx.createGain());
   dry.gain.value = 1;

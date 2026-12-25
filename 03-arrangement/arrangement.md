@@ -8,6 +8,12 @@ Two planners share the same lane rules:
 - **Untagged songs** normalise the requested length to multiples of four bars between 8 and 128: 8 bars become two halves (A, B); 12–15 bars get a short intro/outro and one middle block; 16+ bars get a 4-bar intro, 4-bar outro and 4- or 8-bar middle blocks named A, B, A2, B2, A3, B3.
 - Intensity rises from Intro → Verse → Chorus, varies through the middle and drops for the Outro. Each section gets a small deterministic jitter.
 
+## Full-song expansion
+
+`assets/js/song.js` powers **Compose full song**. It parses plain lines, bracket tags and `Tag:` labels, normalizes CRLF/BOM, merges duplicate section hints, classifies repeated stanzas as the chorus when untagged, and builds a 64–96-bar Suno-like form (Intro · Verse · Pre-Chorus · Chorus · Verse · Pre-Chorus · Chorus · Bridge · Instrumental · Final Chorus · Outro by default). It preserves style, tempo and half/double-time hints, turns tag-only sections into instrumental breaks, repeats whole stanzas and filler cycles instead of cycling individual lines, and keeps the expanded text within 4000 characters by trimming long lines at word boundaries. Output is deterministic and capped at 128 bars.
+
+Repeated chorus sections share one cached melody/rhythm (keyed by normalized line text and phrase length), so the hook returns intact while surrounding sections change. Chord stabs, bass, arpeggio, instrumental melody and drums react to section kind: verse patterns thin and syncopate, pre-choruses ramp, choruses add off-beat lifts and fuller parts, bridges drop to a sparse breakdown, and instrumentals add octave/fill accents.
+
 ## Tempo map
 
 Every section has its own tempo. A tag may set an absolute tempo (`@128`/`128bpm`) or scale the anchor with `half-time`/`double-time`; otherwise the section uses the anchor tempo. `applySectionTiming()` stores each section's `startBeat`, `startSecond` and `secondsPerBeat`, and the arrangement exposes `beatToSeconds()`, `secondsToBeat()` and `secondsPerBeatAt()` for the transport, offline render, previews and UI. `duration` is the sum of the section durations, not `totalBeats × anchor secondsPerBeat`.
@@ -49,3 +55,9 @@ Six strips normally: Pad, Chords, Bass, Arp, Melody, Drums. Lyrics mode adds Voc
 ## Export lengths
 
 WAV duration = the sum of each section's `bars × 4 × 60 / tempo` plus a 3-second tail for reverb and release. MP3 encodes the same rendered buffer at 256 kbps stereo (48 kHz), including the vocals and harmony layers when a voice is enabled, with the encoder loaded only for that export. MIDI uses 480 PPQ, a tempo meta event at every tempo change, six tracks in instrumental mode (pad, chords, bass, arp, melody, drums), a seventh Vocals track on channel 4/program 53 and an eighth Harmony track on channel 6/program 53 when lyrics and a voice are enabled. Smart Chord off omits the Chords track. Drums stay on channel 10 and the melody guide keeps its "Vocal Melody" name in lyrics mode.
+
+Before export, `render.js` runs `finalizeBuffer()`: it zeroes non-finite samples, applies a raised-cosine 30 ms fade-in and up-to-3 s fade-out, and peak-normalizes to `MASTER_CEILING` (0.891, −1 dBFS) when the master is at its default, attenuating overs as well as boosting quiet mixes. `effects.js` exposes `MASTER_CHAIN` for the 30 Hz high-pass → 2.5:1 glue compressor (−20 dB threshold, 18 dB knee) → soft-clip waveshaper (drive 1.15, 2× oversampling) → 16:1 limiter (−1.5 dB threshold) → 0.94 trim path.
+
+## Vocal doubling and expression
+
+In full-song arrangement, chorus sections mark their vocal notes `double` and the flag is copied through `flatten()`. `neural-voice.js` renders a second deterministic wet voice at +6 cents, level 0.34, +9 ms humanization (plus a per-note timing spread), +22 ms delay, a shifted noise seed and slightly stronger breath/weaker vibrato; the dry and wet voices are summed and peak-guarded at 0.98. Lead phrases also accent stressed syllables, shape phrase gain, add a gentle decay across sustained notes and grow/delay vibrato on phrase endings.

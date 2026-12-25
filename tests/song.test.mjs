@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { FULL_SONG_BARS, expandToFullSong, fullSongSummary } from "../assets/js/song.js";
-import { buildArrangement } from "../assets/js/composer.js";
+import { buildArrangement, flatten } from "../assets/js/composer.js";
 
 const SONG = [
   "first line of the verse",
@@ -225,6 +225,138 @@ test("expandToFullSong stays within the song-text character budget", () => {
 test("expandToFullSong returns an empty string for empty input", () => {
   assert.equal(expandToFullSong("   \n\n  "), "");
   assert.equal(fullSongSummary("").text, "");
+});
+
+test("full-song sections double chorus vocals and vary rhythms by section kind", () => {
+  const arrangement = buildArrangement({
+    mode: "lyrics",
+    voice: "female",
+    lyrics: expandToFullSong(SONG),
+    bars: FULL_SONG_BARS,
+    presetId: "synthwave"
+  });
+  const chorus = arrangement.sections.find((section) => section.kind === "Chorus");
+  const verse = arrangement.sections.find((section) => section.kind === "Verse");
+  const bridge = arrangement.sections.find((section) => section.kind === "Bridge");
+  const instrumental = arrangement.sections.find((section) => section.kind === "Instrumental");
+  const inSection = (note, section) =>
+    note.beat >= section.startBeat && note.beat < section.startBeat + section.beats;
+  const localBeats = (part, section, type) =>
+    new Set(
+      arrangement.parts[part]
+        .filter((note) => inSection(note, section) && (!type || note.type === type))
+        .map((note) => Number((((note.beat - section.startBeat) % 4 + 4) % 4).toFixed(3)))
+    );
+  assert.ok(localBeats("chords", chorus).has(1.5));
+  assert.ok(localBeats("chords", chorus).has(3.5));
+  assert.ok(localBeats("chords", verse).has(2.5));
+  assert.ok(localBeats("chords", instrumental).has(3.5));
+  assert.ok(localBeats("chords", bridge).has(2.5));
+  const count = (part, section) =>
+    arrangement.parts[part].filter((note) => inSection(note, section)).length;
+  assert.ok(count("arp", chorus) > count("arp", verse));
+  assert.ok(count("bass", chorus) > count("bass", verse));
+
+  const sectionAt = (beat) => {
+    let cursor = 0;
+    for (const section of arrangement.sections) {
+      const end = cursor + section.beats;
+      if (beat < end - 1e-9) return section;
+      cursor = end;
+    }
+    return arrangement.sections.at(-1);
+  };
+  const chorusNotes = arrangement.parts.vocals.filter((note) => sectionAt(note.beat).kind === "Chorus");
+  const verseNotes = arrangement.parts.vocals.filter((note) => sectionAt(note.beat).kind === "Verse");
+  assert.ok(chorusNotes.length > 0 && verseNotes.length > 0);
+  assert.ok(chorusNotes.every((note) => note.double === true));
+  assert.ok(verseNotes.every((note) => note.double === false));
+  assert.ok(arrangement.parts.harmony.every((note) => note.double === false));
+  const vocalEvents = flatten(arrangement).filter((event) => event.part === "vocals");
+  assert.ok(
+    vocalEvents.filter((event) => sectionAt(event.beat).kind === "Chorus").every((event) => event.double === true)
+  );
+  assert.ok(
+    vocalEvents.filter((event) => sectionAt(event.beat).kind !== "Chorus").every((event) => !event.double)
+  );
+  const harmonyEvents = flatten(arrangement).filter((event) => event.part === "harmony");
+  assert.ok(harmonyEvents.every((event) => !event.double));
+});
+
+test("expandToFullSong normalizes CRLF/BOM and honours numbered, instrumental and styled tags", () => {
+  const input = [
+    "\uFEFF[Verse]",
+    "first verse line",
+    "second verse line",
+    "",
+    "[Chorus 1: synthwave @128]",
+    "hook line one",
+    "hook line two",
+    "",
+    "[Instrumental]",
+    "",
+    "[Chorus 2]",
+    "hook line one",
+    "hook line two",
+    "",
+    "[Bridge]",
+    "bridge line one",
+    "bridge line two",
+    "",
+    "[Outro]",
+    "outro line"
+  ].join("\r\n");
+  const text = expandToFullSong(input);
+  const summary = fullSongSummary(input);
+  assert.ok(!text.includes("\r"), "line endings are normalized");
+  assert.equal(text, summary.text);
+  assert.equal(summary.sections, sectionTags(text).length);
+  assert.ok(summary.bars >= 64 && summary.bars <= 96, `bars ${summary.bars} stay in the soft range`);
+  const arrangement = buildArrangement({
+    mode: "lyrics",
+    voice: "female",
+    lyrics: text,
+    bars: FULL_SONG_BARS
+  });
+  const kinds = arrangement.sections.map((section) => section.kind);
+  assert.ok(kinds.includes("Instrumental"), "the instrumental tag becomes a break");
+  assert.equal(kinds.at(-1), "Outro");
+  const choruses = arrangement.sections.filter((section) => section.kind === "Chorus");
+  assert.ok(choruses.length >= 3, "numbered choruses repeat the hook");
+  for (const chorus of choruses) {
+    assert.deepEqual(
+      chorus.lines.map((line) => line.text),
+      ["hook line one", "hook line two"]
+    );
+    assert.equal(chorus.tempo, 128);
+    assert.ok(chorus.styles.includes("synthwave"));
+  }
+  const outro = arrangement.sections.at(-1);
+  assert.deepEqual(outro.lines.map((line) => line.text), ["outro line"]);
+});
+
+test("expandToFullSong stays deterministic and bounded for a very long multi-stanza song", () => {
+  const stanzas = [];
+  for (let stanza = 0; stanza < 12; stanza += 1) {
+    stanzas.push(
+      [
+        `verse ${stanza} starts with a long descriptive line that keeps going and going`,
+        `verse ${stanza} second line also carries plenty of words for the budget`,
+        `verse ${stanza} third line drifts across the page without stopping soon`,
+        `verse ${stanza} final line closes the stanza with more syllables than needed`
+      ].join("\n")
+    );
+  }
+  const input = stanzas.join("\n\n");
+  const a = expandToFullSong(input);
+  const b = expandToFullSong(input);
+  const summary = fullSongSummary(input);
+  assert.equal(a, b, "expansion is deterministic");
+  assert.equal(a, summary.text);
+  assert.ok(a.length <= 4000, `expanded text is ${a.length} characters`);
+  assert.ok(summary.bars >= 64 && summary.bars <= 128, `bars ${summary.bars} within hard cap`);
+  assert.equal(summary.sections, sectionTags(a).length);
+  assert.ok(summary.lines > 0);
 });
 
 test("full-song arrangement lifts choruses and thins verses and bridge", () => {

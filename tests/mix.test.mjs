@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  MASTER_CHAIN,
+  MASTER_CEILING,
   applyMix,
   partPan,
   partDelaySend,
@@ -123,6 +125,19 @@ test("a solo disables vocal-focus ducking so the soloed lane stays honest", () =
   applyMix(mix, parts, { immediate: true, vocalFocus: true });
   assert.equal(parts.pad.gain.value, 0.7);
   assert.equal(parts.bass.gain.value, 0);
+});
+
+test("master chain constants expose the high-pass, glue, soft-clip, limiter and trim path", () => {
+  assert.deepEqual(MASTER_CHAIN.order, ["highpass", "glue", "softClip", "limiter", "trim"]);
+  assert.equal(MASTER_CHAIN.highpassHz, 30);
+  assert.equal(MASTER_CHAIN.glue.threshold, -20);
+  assert.equal(MASTER_CHAIN.glue.ratio, 2.5);
+  assert.equal(MASTER_CHAIN.softClip.drive, 1.15);
+  assert.equal(MASTER_CHAIN.softClip.oversample, "2x");
+  assert.equal(MASTER_CHAIN.limiter.ratio, 16);
+  assert.equal(MASTER_CHAIN.limiter.threshold, -1.5);
+  assert.equal(MASTER_CHAIN.trim, 0.94);
+  assert.ok(MASTER_CEILING < 1 && MASTER_CEILING > 0.85);
 });
 
 test("soft clip curve is bounded, centred and monotonic", () => {

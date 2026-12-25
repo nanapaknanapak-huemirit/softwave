@@ -23,6 +23,19 @@ const NOTE_GAIN = 1.35;
 const CONSONANT_GAIN = 0.95;
 const CODA_GAIN = 0.75;
 
+export const DOUBLE_VOICE = Object.freeze({
+  detuneCents: 6,
+  level: 0.34,
+  humanizeMs: 9,
+  delayMs: 22,
+  seedShift: 31.7,
+  breathScale: 1.1,
+  vibratoScale: 0.94
+});
+
+const DOUBLE_HUMANIZE_SPREAD = Object.freeze([0, 2.4, -1.2, 1.5, -0.8, 0.6]);
+const DOUBLE_DRIFT_SPREAD = Object.freeze([1.8, -1.4]);
+
 export function mapVowel(key) {
   const value = String(key || "").toLowerCase();
   return VOWEL_MAP[value] || value;
@@ -359,6 +372,52 @@ export function synthesizePhrase(bank, voiceName, notes, options = {}) {
   if (!voice || !Array.isArray(notes) || !notes.length) {
     return { data: new Float32Array(0), leadIn: Math.max(baseLeadIn, 0), startBeat: 0 };
   }
+  if (!options._noDouble && options.double !== false && notes.some((note) => note.double)) {
+    const dry = synthesizePhrase(bank, voiceName, notes, { ...options, _noDouble: true });
+    const wetNotes = notes.map((note, index) => ({
+      ...note,
+      humanizeMs:
+        (Number(note.humanizeMs) || 0) +
+        DOUBLE_VOICE.humanizeMs +
+        DOUBLE_HUMANIZE_SPREAD[index % DOUBLE_HUMANIZE_SPREAD.length],
+      driftCents:
+        (Number(note.driftCents) || 0) +
+        DOUBLE_DRIFT_SPREAD[index % DOUBLE_DRIFT_SPREAD.length]
+    }));
+    const delayOption = Number(options.doubleDelayMs);
+    const delayMs = Number.isFinite(delayOption) && delayOption >= 0 ? delayOption : DOUBLE_VOICE.delayMs;
+    const wet = synthesizePhrase(bank, voiceName, wetNotes, {
+      ...options,
+      _noDouble: true,
+      _seedShift: (Number(options._seedShift) || 0) + DOUBLE_VOICE.seedShift,
+      plan: {
+        ...plan,
+        detune: (Number(plan.detune) || 0) + DOUBLE_VOICE.detuneCents,
+        level: clamp(plan.level ?? 1, 0, 2) * DOUBLE_VOICE.level,
+        breath:
+          (Number.isFinite(Number(plan.breath)) ? Number(plan.breath) : 1) *
+          DOUBLE_VOICE.breathScale,
+        vibrato:
+          (Number.isFinite(Number(plan.vibrato)) ? Number(plan.vibrato) : 1) *
+          DOUBLE_VOICE.vibratoScale
+      }
+    });
+    const delay = Math.round((delayMs / 1000) * sampleRate);
+    const leadIn = Math.max(dry.leadIn, wet.leadIn);
+    const dryShift = Math.round((leadIn - dry.leadIn) * sampleRate);
+    const wetShift = Math.round((leadIn - wet.leadIn) * sampleRate) + delay;
+    const length = Math.max(dryShift + dry.data.length, wetShift + wet.data.length, 1);
+    const mixed = new Float32Array(length);
+    for (let i = 0; i < dry.data.length; i += 1) mixed[dryShift + i] += dry.data[i];
+    for (let i = 0; i < wet.data.length; i += 1) mixed[wetShift + i] += wet.data[i];
+    let peak = 0;
+    for (let i = 0; i < mixed.length; i += 1) peak = Math.max(peak, Math.abs(mixed[i]));
+    if (peak > 0.98) {
+      const scale = 0.98 / peak;
+      for (let i = 0; i < mixed.length; i += 1) mixed[i] *= scale;
+    }
+    return { data: mixed, leadIn, startBeat: dry.startBeat };
+  }
   const sourceRate = sourceRateFor(bank, voice);
 
   const prepared = notes.map((note) => {
@@ -400,7 +459,11 @@ export function synthesizePhrase(bank, voiceName, notes, options = {}) {
   const level = clamp(plan.level ?? 1, 0, 2) || 0;
   const diction = clamp(settings.diction ?? 0.6, 0, 1);
   const breath = clamp((settings.breath ?? 0.3) * (style.breath ?? 1) * (plan.breath ?? 1), 0, 1);
-  const vibrato = clamp((settings.vibrato ?? 0.35) * (style.vibratoDepth ?? 1), 0, 1);
+  const vibrato = clamp(
+    (settings.vibrato ?? 0.35) * (style.vibratoDepth ?? 1) * (plan.vibrato ?? 1),
+    0,
+    1
+  );
   const vibratoRate = Math.max(0.5, Number(style.vibratoRate) || 5.1);
   const consonantLevel =
     diction * (clamp(style.consonantGain ?? 1, 0.2, 2) || 1) * CONSONANT_GAIN;
@@ -435,9 +498,15 @@ export function synthesizePhrase(bank, voiceName, notes, options = {}) {
       0.3 * clamp(style.vibratoDelay ?? 1, 0.5, 2),
       noteSeconds * 0.5
     );
-    const seed = (n + 1) * 1.618 + midi * 0.01;
+    const seed = (n + 1) * 1.618 + midi * 0.01 + (Number(options._seedShift) || 0);
     const humanize = Math.abs(Math.sin((n + 1) * 12.9898 + midi * 0.37)) % 1;
     const noteVibratoRate = vibratoRate * (0.94 + 0.12 * humanize);
+    const noteVibrato = clamp(
+      vibrato * (0.84 + 0.16 * clamp(noteSeconds / 1.1, 0, 1)) +
+        (phraseFinal ? vibrato * 0.06 : 0),
+      0,
+      1
+    );
     const legatoGap = beat - prevEnd;
     const portamentoHz = n > 0 && prevHz > 0 && legatoGap >= -0.05 && legatoGap <= 0.5;
     const leapSemitones = portamentoHz ? Math.abs(12 * Math.log2(hz / prevHz)) : 0;
@@ -447,9 +516,9 @@ export function synthesizePhrase(bank, voiceName, notes, options = {}) {
       hz,
       unitHz: sampled.hz,
       duration: noteSeconds,
-      vibrato,
+      vibrato: noteVibrato,
       vibratoRate: noteVibratoRate,
-      vibratoDelay,
+      vibratoDelay: phraseFinal ? vibratoDelay * 0.85 : vibratoDelay,
       breath,
       seed,
       startHz: portamentoHz ? prevHz : 0,
@@ -474,7 +543,7 @@ export function synthesizePhrase(bank, voiceName, notes, options = {}) {
           hz,
           unitHz: sampledGlide.hz,
           duration: tail / sampleRate,
-          vibrato,
+          vibrato: noteVibrato,
           vibratoRate: noteVibratoRate,
           vibratoDelay: Math.min(vibratoDelay, (tail / sampleRate) * 0.5),
           breath,
@@ -502,14 +571,17 @@ export function synthesizePhrase(bank, voiceName, notes, options = {}) {
     const attackFrames = Math.max(1, Math.min(noteSamples.length, Math.round(attack * sampleRate)));
     const releaseFrames = Math.max(1, Math.min(noteSamples.length, Math.round(release * sampleRate)));
     const phraseGain = phraseFinal
-      ? 1.05
-      : 0.97 + 0.05 * (n / Math.max(1, prepared.length - 1));
-    const noteGain = NOTE_GAIN * level * velocity * phraseGain;
+      ? 1.06
+      : 0.95 + 0.06 * (n / Math.max(1, prepared.length - 1));
+    const stressGain = note.stress ? 1.07 : 1;
+    const noteGain = NOTE_GAIN * level * velocity * phraseGain * stressGain;
     for (let i = 0; i < noteSamples.length; i += 1) {
       const index = start + i;
       if (index < 0 || index >= buffer.length) continue;
       let envelope = noteGain;
       if (i < attackFrames) envelope *= i / attackFrames;
+      const progress = noteSamples.length > 1 ? i / (noteSamples.length - 1) : 0;
+      envelope *= 1 - 0.06 * progress + 0.025 * Math.sin(Math.PI * progress);
       if (i > noteSamples.length - 1 - releaseFrames) {
         envelope *= Math.max(0, (noteSamples.length - 1 - i) / releaseFrames);
       }

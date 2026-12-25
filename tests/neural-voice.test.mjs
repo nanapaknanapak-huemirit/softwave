@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, statSync } from "node:fs";
 
 import {
+  DOUBLE_VOICE,
   NEURAL_MANIFEST_URL,
   addSample,
   bankVoiceForPlan,
@@ -559,6 +560,77 @@ test("synthesizePhrase honors plan level, detune, velocity and the 0.98 peak gua
     detuneDiff = Math.max(detuneDiff, Math.abs(quiet.data[i] - detuned.data[i]));
   }
   assert.ok(detuneDiff > 0.001);
+});
+
+test("synthesizePhrase doubles flagged phrases with a delayed, detuned second voice", () => {
+  const bank = syntheticBank();
+  const options = {
+    sampleRate: 44100,
+    secondsPerBeat: 0.5,
+    settings: { diction: 0, breath: 0, vibrato: 0 },
+    style: { consonantGain: 1, consonantLength: 1, vibratoDepth: 1, breath: 1, glide: 1, attack: 1, release: 1 },
+    plan: { level: 1 }
+  };
+  const note = { beat: 0, dur: 2, midi: 57, vowel: "aa", onset: [], coda: [], velocity: 0.8 };
+  const single = synthesizePhrase(bank, "female", [{ ...note, double: false }], options);
+  const doubled = synthesizePhrase(bank, "female", [{ ...note, double: true }], options);
+  const optOut = synthesizePhrase(bank, "female", [{ ...note, double: true }], {
+    ...options,
+    double: false
+  });
+  const again = synthesizePhrase(bank, "female", [{ ...note, double: true }], options);
+  assert.deepEqual(optOut.data, single.data);
+  assert.deepEqual(again.data, doubled.data);
+  assert.equal(doubled.startBeat, single.startBeat);
+  assert.equal(doubled.leadIn, single.leadIn);
+  assert.ok(doubled.data.length >= single.data.length + Math.round((DOUBLE_VOICE.delayMs / 1000) * 44100));
+  assert.ok(doubled.data.every(Number.isFinite));
+  const peak = Math.max(...doubled.data);
+  assert.ok(peak <= 0.98 + 1e-6);
+  const beatFrame = Math.round(0.14 * 44100);
+  const silentGap = Math.round(0.02 * 44100);
+  for (let i = beatFrame; i < beatFrame + silentGap; i += 1) {
+    assert.ok(Math.abs(doubled.data[i] - single.data[i]) < 1e-6, "dry voice stays on the beat");
+  }
+  let diff = 0;
+  let singleEnergy = 0;
+  let doubledEnergy = 0;
+  for (let i = beatFrame + silentGap; i < single.data.length; i += 1) {
+    diff = Math.max(diff, Math.abs(doubled.data[i] - single.data[i]));
+    singleEnergy += single.data[i] * single.data[i];
+    doubledEnergy += doubled.data[i] * doubled.data[i];
+  }
+  assert.ok(diff > 0.02, "the delayed, detuned double changes the body of the note");
+  assert.ok(doubledEnergy > singleEnergy * 1.04, "doubling adds vocal weight");
+});
+
+test("synthesizePhrase accents stressed syllables and gently decays sustained notes", () => {
+  const bank = syntheticBank();
+  const options = {
+    sampleRate: 44100,
+    secondsPerBeat: 0.5,
+    settings: { diction: 0, breath: 0, vibrato: 0 },
+    style: { consonantGain: 1, consonantLength: 1, vibratoDepth: 1, breath: 1, glide: 1, attack: 1, release: 1 },
+    plan: { level: 1 }
+  };
+  const base = { beat: 0, dur: 1.4, midi: 57, vowel: "aa", onset: [], coda: [], velocity: 0.8 };
+  const plain = synthesizePhrase(bank, "female", [base], options);
+  const stressed = synthesizePhrase(bank, "female", [{ ...base, stress: true }], options);
+  let plainPeak = 0;
+  let stressedPeak = 0;
+  for (let i = 0; i < plain.data.length; i += 1) {
+    plainPeak = Math.max(plainPeak, Math.abs(plain.data[i]));
+    stressedPeak = Math.max(stressedPeak, Math.abs(stressed.data[i]));
+  }
+  assert.ok(Math.abs(stressedPeak / plainPeak - 1.07) < 0.02, "stressed syllables are accented");
+  const rms = (signal, from, to) => {
+    let total = 0;
+    const start = Math.round(from * 44100);
+    const end = Math.round(to * 44100);
+    for (let i = start; i < end; i += 1) total += signal[i] * signal[i];
+    return Math.sqrt(total / Math.max(1, end - start));
+  };
+  assert.ok(rms(plain.data, 0.19, 0.25) > rms(plain.data, 0.62, 0.68) * 1.015);
 });
 
 test("both shipped CHiAKi voices synthesize finite, audible phrases", () => {

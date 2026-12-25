@@ -9,6 +9,7 @@ const MAX_LINES_PER_SECTION = 4;
 
 const TAGGED_LINE = /^\[([^\]]*)\]$/;
 const SECTION_WORD = /^(intro|verse|chorus|hook|refrain|bridge|breakdown|break|drop|pre[\s-]?chorus|post[\s-]?chorus|outro|instrumental|interlude|solo|build|tag)(\s*\d+)?\s*:?$/i;
+const CHORUS_HINTS = ["Chorus", "Drop"];
 const CHORUS_KINDS = new Set(["Chorus", "Post-Chorus", "Drop"]);
 const SUNG_OUTRO_KINDS = new Set(["Outro"]);
 const INSTRUMENTAL_KINDS = new Set(["Intro", "Instrumental"]);
@@ -56,7 +57,10 @@ function parseInput(raw) {
     current = null;
   };
 
-  for (const rawLine of String(raw ?? "").replace(/\r\n?/g, "\n").split("\n")) {
+  const source = String(raw ?? "")
+    .replace(/^\uFEFF/, "")
+    .replace(/\r\n?/g, "\n");
+  for (const rawLine of source.split("\n")) {
     const line = rawLine.trim();
     if (!line) {
       finish();
@@ -68,12 +72,14 @@ function parseInput(raw) {
     else if (SECTION_WORD.test(line)) tagText = line.replace(/:$/, "");
     if (tagText !== null) {
       finish();
-      if (!tagText) continue;
+      if (pending && INSTRUMENTAL_KINDS.has(pending.kind)) wantsInstrumental = true;
+      if (!tagText) {
+        pending = null;
+        continue;
+      }
       const tag = parseSectionTag(tagText);
       allTags.push(tag);
-      if (tag.kind === "Instrumental") {
-        wantsInstrumental = true;
-      }
+      if (INSTRUMENTAL_KINDS.has(tag.kind)) wantsInstrumental = true;
       pending = tag;
       continue;
     }
@@ -83,7 +89,7 @@ function parseInput(raw) {
         hintKind: pending?.kind ?? null,
         tag: pending
       };
-      if (pending?.kind === "Instrumental") wantsInstrumental = true;
+      if (pending && INSTRUMENTAL_KINDS.has(pending.kind)) wantsInstrumental = true;
       pending = null;
     }
     current.lines.push(line);
@@ -144,26 +150,36 @@ function classifyStanzas(stanzas) {
         hintKind: stanza.hintKind,
         tag: stanza.tag,
         source,
-        fp: fingerprint(lines)
+        fp: fingerprint(lines),
+        hints: new Set(stanza.hintKind ? [stanza.hintKind] : [])
       });
     }
   });
-  const counts = new Map();
-  for (const unit of units) counts.set(unit.fp, (counts.get(unit.fp) || 0) + 1);
+  if (!units.length) return null;
+
+  const byFp = new Map();
+  for (const unit of units) {
+    if (!byFp.has(unit.fp)) byFp.set(unit.fp, []);
+    byFp.get(unit.fp).push(unit);
+  }
+  const counts = new Map([...byFp].map(([fp, list]) => [fp, list.length]));
   const unique = [];
   const seen = new Set();
   for (const unit of units) {
     if (seen.has(unit.fp)) continue;
     seen.add(unit.fp);
-    unique.push(unit);
+    const hints = new Set();
+    for (const match of byFp.get(unit.fp) || []) {
+      for (const hint of match.hints || []) hints.add(hint);
+    }
+    unique.push({ ...unit, hints });
   }
-  if (!unique.length) return null;
+  const hasHint = (unit, kinds) => kinds.some((kind) => unit.hints?.has(kind) || unit.hintKind === kind);
 
   const single = stanzas.length === 1;
-  const hintedChorus =
-    unique.find((unit) => unit.hintKind === "Chorus" || unit.hintKind === "Drop") ||
-    unique.find((unit) => unit.hintKind === "Post-Chorus");
-  let chorus = hintedChorus;
+  let chorus =
+    unique.find((unit) => hasHint(unit, CHORUS_HINTS)) ||
+    unique.find((unit) => hasHint(unit, ["Post-Chorus"]));
   if (!chorus && single) chorus = unique[0];
   if (!chorus) {
     chorus =
@@ -173,14 +189,15 @@ function classifyStanzas(stanzas) {
       unique[0];
   }
   const postChorus =
-    unique.find((unit) => unit.hintKind === "Post-Chorus" && unit !== chorus) || null;
-  const preChorus = unique.find((unit) => unit.hintKind === "Pre-Chorus" && unit !== chorus) || null;
+    unique.find((unit) => hasHint(unit, ["Post-Chorus"]) && unit !== chorus) || null;
+  const preChorus =
+    unique.find((unit) => hasHint(unit, ["Pre-Chorus"]) && unit !== chorus) || null;
   const outroStanza =
-    unique.find((unit) => SUNG_OUTRO_KINDS.has(unit.hintKind) && unit !== chorus) || null;
+    unique.find((unit) => hasHint(unit, [...SUNG_OUTRO_KINDS]) && unit !== chorus) || null;
   let bridge =
     unique.find(
       (unit) =>
-        (unit.hintKind === "Bridge" || unit.hintKind === "Breakdown") &&
+        hasHint(unit, ["Bridge", "Breakdown"]) &&
         unit !== chorus &&
         unit !== preChorus &&
         unit !== postChorus &&
@@ -206,72 +223,72 @@ function chorusBlock(chosen) {
   return block;
 }
 
+function cycleSections(verse, chosen) {
+  const cycle = [{ role: "Verse", unit: verse }];
+  if (chosen.preChorus) cycle.push({ role: "Pre-Chorus", unit: chosen.preChorus });
+  cycle.push(...chorusBlock(chosen));
+  return cycle;
+}
+
+function totalBars(sections) {
+  return sections.reduce((sum, section) => sum + barsForSection(section), 0);
+}
+
+function finalCycleStart(sections) {
+  let chorus = -1;
+  for (let index = sections.length - 1; index >= 0; index -= 1) {
+    if (sections[index].role === "Chorus") {
+      chorus = index;
+      break;
+    }
+  }
+  if (chorus < 0) return Math.max(0, sections.length - 1);
+  let start = chorus;
+  while (start > 0) {
+    const previous = sections[start - 1].role;
+    if (previous === "Pre-Chorus" || previous === "Verse") start -= 1;
+    else break;
+  }
+  return start;
+}
+
+function instrumentalIndex(sections, hasBridgeBlock) {
+  if (hasBridgeBlock) {
+    let chorus = -1;
+    for (let index = sections.length - 1; index >= 0; index -= 1) {
+      if (sections[index].role === "Chorus") {
+        chorus = index;
+        break;
+      }
+    }
+    const bridge = sections.findIndex((section) => section.role === "Bridge");
+    if (bridge >= 0 && chorus > bridge) return chorus;
+  }
+  return finalCycleStart(sections);
+}
+
 function buildSections(chosen, wantsInstrumental) {
-  const { verses, preChorus, bridge, outroStanza } = chosen;
+  const { verses, bridge, outroStanza } = chosen;
   const intro = { role: "Intro", unit: null };
-  const outro = outroStanza
-    ? { role: "Outro", unit: outroStanza }
-    : { role: "Outro", unit: null };
-
-  const cycleSections = (verse) => {
-    const cycle = [{ role: "Verse", unit: verse }];
-    if (preChorus) cycle.push({ role: "Pre-Chorus", unit: preChorus });
-    cycle.push(...chorusBlock(chosen));
-    return cycle;
-  };
-
+  const outro = outroStanza ? { role: "Outro", unit: outroStanza } : { role: "Outro", unit: null };
   const initialCycles = verses.length < 2 ? 2 : verses.length;
-  const cyclesList = [];
+  const cycles = [];
   for (let index = 0; index < initialCycles; index += 1) {
-    cyclesList.push(cycleSections(verses[index % verses.length]));
+    cycles.push(cycleSections(verses[index % verses.length], chosen));
   }
   const bridgeSections = bridge
     ? [{ role: "Bridge", unit: bridge }, ...chorusBlock(chosen)]
     : [];
+  const assemble = (list) =>
+    bridgeSections.length
+      ? [intro, ...list.flat(), ...bridgeSections, outro]
+      : [intro, ...list.flat(), outro];
 
-  const assemble = () => {
-    const flatCycles = cyclesList.flat();
-    if (!bridgeSections.length && flatCycles.length) {
-      return [intro, ...flatCycles, outro];
-    }
-    return [intro, ...flatCycles, ...bridgeSections, outro];
-  };
-  const totalBars = (list) => list.reduce((sum, section) => sum + barsForSection(section), 0);
-
-  let sections = assemble();
+  let sections = assemble(cycles);
   let hasInstrumental = false;
 
-  const finalCycleStart = () => {
-    let chorus = -1;
-    for (let i = sections.length - 1; i >= 0; i -= 1) {
-      if (sections[i].role === "Chorus") {
-        chorus = i;
-        break;
-      }
-    }
-    if (chorus < 0) return Math.max(0, sections.length - 1);
-    let start = chorus;
-    while (start > 0) {
-      const previous = sections[start - 1].role;
-      if (previous === "Pre-Chorus" || previous === "Verse") start -= 1;
-      else break;
-    }
-    return start;
-  };
-
   const insertInstrumental = () => {
-    let index = finalCycleStart();
-    if (bridgeSections.length) {
-      let chorus = -1;
-      for (let i = sections.length - 1; i >= 0; i -= 1) {
-        if (sections[i].role === "Chorus") {
-          chorus = i;
-          break;
-        }
-      }
-      const bridge = sections.findIndex((section) => section.role === "Bridge");
-      if (bridge >= 0 && chorus > bridge) index = chorus;
-    }
+    const index = instrumentalIndex(sections, bridgeSections.length > 0);
     sections.splice(index, 0, { role: "Instrumental", unit: null });
     hasInstrumental = true;
   };
@@ -280,7 +297,7 @@ function buildSections(chosen, wantsInstrumental) {
 
   let guard = 0;
   let extraCycle = 0;
-  while (totalBars(sections) < MIN_FULL_BARS && guard < 60) {
+  while (totalBars(sections) < MIN_FULL_BARS && guard < 80) {
     guard += 1;
     const gap = MIN_FULL_BARS - totalBars(sections);
     if (!hasInstrumental && (wantsInstrumental || gap <= 12)) {
@@ -289,17 +306,16 @@ function buildSections(chosen, wantsInstrumental) {
     }
     const verse = verses[extraCycle % verses.length];
     extraCycle += 1;
-    const cycle = cycleSections(verse);
-    let insertAt = -1;
+    const cycle = cycleSections(verse, chosen).map((section) => ({ ...section, extra: true }));
+    let insertAt;
     if (bridgeSections.length) {
       insertAt = sections.findIndex((section) => section.role === "Bridge");
     } else {
       insertAt = sections.findIndex((section) => section.role === "Instrumental");
-      if (insertAt < 0) insertAt = finalCycleStart();
+      if (insertAt < 0) insertAt = finalCycleStart(sections);
     }
     if (insertAt < 0) insertAt = Math.max(0, sections.length - 1);
     sections.splice(insertAt, 0, ...cycle);
-    if (extraCycle > 40) break;
   }
 
   if (totalBars(sections) > SOFT_MAX_BARS && hasInstrumental) {
@@ -309,12 +325,26 @@ function buildSections(chosen, wantsInstrumental) {
       hasInstrumental = false;
     }
   }
+  while (totalBars(sections) > SOFT_MAX_BARS) {
+    const index = sections.findIndex((section) => section.extra);
+    if (index < 0) break;
+    sections.splice(index, 1);
+  }
   if (totalBars(sections) > HARD_MAX_BARS) {
-    for (let i = sections.length - 1; i >= 0 && totalBars(sections) > HARD_MAX_BARS; i -= 1) {
-      const section = sections[i];
-      if (section.role === "Pre-Chorus" || section.role === "Instrumental") {
-        sections.splice(i, 1);
+    for (let index = sections.length - 1; index >= 0 && totalBars(sections) > HARD_MAX_BARS; index -= 1) {
+      if (sections[index].role === "Pre-Chorus" || sections[index].role === "Instrumental") {
+        sections.splice(index, 1);
       }
+    }
+    while (totalBars(sections) > HARD_MAX_BARS) {
+      const index = sections.findIndex(
+        (section, at) =>
+          at > 0 &&
+          at < sections.length - 1 &&
+          (section.role === "Verse" || section.role === "Bridge")
+      );
+      if (index < 0) break;
+      sections.splice(index, 1);
     }
   }
   return sections;
@@ -346,11 +376,19 @@ function render(outline, suffixFor) {
     .join("\n\n");
 }
 
+function trimLine(line, maxLine) {
+  if (line.length <= maxLine) return line;
+  const cut = line.slice(0, maxLine);
+  const space = cut.lastIndexOf(" ");
+  const trimmed = (space > maxLine * 0.5 ? cut.slice(0, space) : cut).trim();
+  return trimmed || line.slice(0, maxLine).trim();
+}
+
 function fitBudget(outline, suffixFor) {
-  const text = render(outline, suffixFor);
-  if (text.length <= MAX_SONG_CHARS) return outline;
-  const allLines = outline.flatMap((section) => section.lines || []);
-  if (!allLines.length) return outline;
+  if (render(outline, suffixFor).length <= MAX_SONG_CHARS) return outline;
+  const original = new Map(outline.map((section) => [section, (section.lines || []).slice()]));
+  const lineCount = [...original.values()].reduce((sum, lines) => sum + lines.length, 0);
+  if (!lineCount) return outline;
   const skeleton = render(
     outline.map((section) => ({
       ...section,
@@ -359,16 +397,31 @@ function fitBudget(outline, suffixFor) {
     suffixFor
   ).length;
   const available = Math.max(40, MAX_SONG_CHARS - skeleton - 16);
-  const maxLine = Math.max(12, Math.floor(available / Math.max(1, allLines.length)));
-  for (const section of outline) {
-    if (!section.lines || !section.lines.length) continue;
-    section.lines = section.lines.map((line) => {
-      if (line.length <= maxLine) return line;
-      const cut = line.slice(0, maxLine);
-      const space = cut.lastIndexOf(" ");
-      const trimmed = (space > maxLine * 0.5 ? cut.slice(0, space) : cut).trim();
-      return trimmed || line.slice(0, maxLine).trim();
-    });
+  let maxLine = Math.max(12, Math.floor(available / lineCount));
+  for (let pass = 0; pass < 6; pass += 1) {
+    for (const section of outline) {
+      const lines = original.get(section);
+      if (!lines || !lines.length) continue;
+      section.lines = lines.map((line) => trimLine(line, maxLine));
+    }
+    if (render(outline, suffixFor).length <= MAX_SONG_CHARS) return outline;
+    maxLine = Math.max(4, Math.floor(maxLine * 0.82));
+  }
+  let excess = render(outline, suffixFor).length - MAX_SONG_CHARS;
+  for (let index = outline.length - 1; index >= 0 && excess > 0; index -= 1) {
+    const section = outline[index];
+    while (section.lines?.length && excess > 0) {
+      const line = section.lines[section.lines.length - 1];
+      if (line.length > 4) {
+        const target = Math.max(4, line.length - excess);
+        const replacement = trimLine(line, target);
+        excess -= line.length - replacement.length;
+        section.lines[section.lines.length - 1] = replacement;
+      } else {
+        section.lines.pop();
+        excess -= 1;
+      }
+    }
   }
   return outline;
 }
@@ -386,6 +439,10 @@ function planSong(input) {
     if (!meta || !suffixOf(meta)) continue;
     const keys = new Set([tag.kind, tag.name]);
     if (CHORUS_KINDS.has(tag.kind)) keys.add("Chorus");
+    if (INSTRUMENTAL_KINDS.has(tag.kind)) {
+      keys.add("Instrumental");
+      keys.add("Intro");
+    }
     for (const key of keys) {
       if (key && !roleHints[key]) roleHints[key] = meta;
     }
