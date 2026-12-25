@@ -32,5 +32,5 @@
     "MIDI Type-1"
   ],
   "privacy": "All composition, playback and rendering happen on the device. No accounts, API keys, analytics or external requests. The local CHiAKi voice bank and Flip It reference clips are bundled static audio loaded from the same origin; OpenUtau.Cli, CHiAKi and Edge TTS are development/build tools only.",
-  "version": "0.20.1"
+  "version": "0.20.2"
 }

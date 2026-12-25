@@ -13,6 +13,7 @@
 | Headless layout screenshots | pass (1440, 768 and 390 px; instrumental and lyrics modes; grouped presets, mixer labels, no column gaps) |
 | Preset palette coverage | pass (35 presets, four categories, prompt aliases; every preset builds an arrangement) |
 | Song text unit coverage | pass (bracket labels, stanza counts, CRLF/BOM handling, opt-in vocals) |
+| Vocal tone shaping (v0.20.2) | pass (neural phrases always low-passed at 4200/3600 Hz; fallback 8-harmonic pulse with all resonator Q <= 2.4 and 3600/3200 Hz low-pass; vocal status reports active engine) |
 | Vocal fallback + preview unit coverage (v0.20.1) | pass (fallback lead uses no sawtooth oscillator, dark 20-harmonic pulse rolloff below 7% at the 8th/2nd ratio, gentle low-pass present; Text blend fallback has no sawtooth shimmer; line and voice auditions load the local CHiAKi bank and schedule audible neural buffers) |
 | Full-song composition unit coverage (v0.20.0) | pass (64-bar default form, bracket and `Tag:` labels, CRLF/BOM normalization, repeated whole stanzas, tag-only instrumental sections, style/tempo/half-time/double-time hints, 4000-character boundary trimming, deterministic long-input bounds, shared chorus hook cache, section-kind bass/arp/melody/drum rhythm variation, doubled-chorus flags through flatten) |
 | Song structure unit coverage | pass (tag separator parsing (`\|` and `:`), section kinds, implicit first section, instrumental tags, per-line bars, per-kind defaults, 128-bar trim, half/double-time and absolute tempo, timing helpers, MIDI tempo changes) |
@@ -78,7 +79,8 @@
 | Service-worker v33 | historical pass (intelligible pronunciation; cache name and shell updated; no browser upgrade pass yet) |
 | Service-worker v39 | historical pass (adds `neural-voice.js`, the local CHiAKi manifest and both WAVs; cache name and shell updated; no browser upgrade pass yet) |
 | Service-worker v44 | historical pass (adds `song.js` and the v0.20.0 composer/neural-voice/effects/render changes; cache name and shell updated; no browser upgrade pass yet) |
-| Service-worker v45 | pass (v0.20.1 softer fallback and preview bank loading; cache name and shell updated; headless runs block service workers, so no browser upgrade pass yet) |
+| Service-worker v45 | historical pass (v0.20.1 softer fallback and preview bank loading) |
+| Service-worker v46 | pass (v0.20.2 second vocal-timbre pass and engine status; cache name and shell updated; headless runs block service workers, so no browser upgrade pass yet) |
 
 ## Human checks
 
@@ -116,7 +118,7 @@ These are not covered by automation. The project owner confirmed the earlier hum
 
 - Melody register can occasionally sit above the pad's top note; this is musical, not a bug.
 - Offline rendering blocks only asynchronously; very long tracks (128 bars) can take several seconds and use a lot of memory.
-- The service worker caches all JS eagerly; the cache name was bumped to `softwave-shell-v45` and navigation/asset fetches are network-first, so a deploy applies on the next load. An already-open tab can still run the old app until it reloads or the new worker takes control. The vendored MP3 encoder adds ~260 KB to the shell cache, plus the reference bank and the local CHiAKi voice bank (~7.1 MB of WAVs).
+- The service worker caches all JS eagerly; the cache name was bumped to `softwave-shell-v46` and navigation/asset fetches are network-first, so a deploy applies on the next load. An already-open tab can still run the old app until it reloads or the new worker takes control. The vendored MP3 encoder adds ~260 KB to the shell cache, plus the reference bank and the local CHiAKi voice bank (~7.1 MB of WAVs).
 - Flip It reference clips are static MP3s generated with Edge TTS; rebuilding them needs `edge-tts` and a network connection. They are comparison aids only and never enter the composition, playback or exports. Choir/blend references are Web Audio approximations of the female clip, not separate neural voices.
 - MP3 encoding runs in the main thread in 1152-sample blocks with periodic yields; a 128-bar track can take several seconds and shows progress while it works.
 - MP3 is fixed at 256 kbps stereo at 48 kHz and adds the usual ~25 ms encoder delay; there is no bitrate selector yet.

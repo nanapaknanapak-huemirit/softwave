@@ -139,12 +139,12 @@ const glottalWaves = new WeakMap();
 function glottalWave(ctx) {
   const cached = glottalWaves.get(ctx);
   if (cached) return cached;
-  const harmonics = 20;
+  const harmonics = 8;
   const real = new Float32Array(harmonics + 1);
   const imag = new Float32Array(harmonics + 1);
   for (let harmonic = 1; harmonic <= harmonics; harmonic += 1) {
-    const rolloff = Math.pow(harmonic, 2.35);
-    imag[harmonic] = (harmonic === 1 ? 1 : 0.8) / rolloff;
+    const rolloff = Math.pow(harmonic, 2.6);
+    imag[harmonic] = (harmonic === 1 ? 1 : 0.65) / rolloff;
   }
   const wave = ctx.createPeriodicWave(real, imag);
   glottalWaves.set(ctx, wave);
@@ -219,15 +219,13 @@ export class Kit {
     source.buffer = buffer;
     const nodes = [];
     let output = source;
-    if (isBlend) {
-      const tone = ctx.createBiquadFilter();
-      tone.type = "lowpass";
-      tone.frequency.setValueAtTime(5200, when);
-      tone.Q.setValueAtTime(0.7, when);
-      output.connect(tone);
-      output = tone;
-      nodes.push(tone);
-    }
+    const tone = ctx.createBiquadFilter();
+    tone.type = "lowpass";
+    tone.frequency.setValueAtTime(isBlend ? 3600 : 4200, when);
+    tone.Q.setValueAtTime(0.65, when);
+    output.connect(tone);
+    output = tone;
+    nodes.push(tone);
     if (typeof ctx.createStereoPanner === "function" && plan.pan != null) {
       const panner = ctx.createStereoPanner();
       panner.pan.setValueAtTime(clamp(Number(plan.pan) || 0, -1, 1), when);
@@ -578,7 +576,7 @@ export class Kit {
     const nodes = [sum, gain, makeup, articulation];
     const tone = ctx.createBiquadFilter();
     tone.type = "lowpass";
-    tone.frequency.setValueAtTime(isBlendLayer ? 5000 : 6200, start);
+    tone.frequency.setValueAtTime(isBlendLayer ? 3200 : 3600, start);
     tone.Q.setValueAtTime(0.5, start);
     gain.connect(tone);
     tone.connect(makeup);
@@ -668,7 +666,7 @@ export class Kit {
       const filter = ctx.createBiquadFilter();
       filter.type = "bandpass";
       filter.frequency.setValueAtTime(formant.frequency, start);
-      filter.Q.setValueAtTime(formant.q, start);
+      filter.Q.setValueAtTime(Math.min(formant.q, 2.4), start);
       const formantGain = ctx.createGain();
       formantGain.gain.setValueAtTime(formant.gain, start);
       sum.connect(filter);
@@ -973,7 +971,7 @@ export class Kit {
     const nodes = [sum, gain, makeup, articulation];
     const tone = ctx.createBiquadFilter();
     tone.type = "lowpass";
-    tone.frequency.setValueAtTime(isBlend ? 5000 : 6200, start);
+    tone.frequency.setValueAtTime(isBlend ? 3200 : 3600, start);
     tone.Q.setValueAtTime(0.5, start);
     gain.connect(tone);
     tone.connect(makeup);
@@ -1045,7 +1043,7 @@ export class Kit {
         filter.frequency.setValueAtTime(formant.frequency * (transition ? 0.94 : 1), start);
         if (transition) filter.frequency.linearRampToValueAtTime(formant.frequency, start + transition);
       }
-      filter.Q.setValueAtTime(formant.q, start);
+      filter.Q.setValueAtTime(Math.min(formant.q, 2.4), start);
       const formantGain = ctx.createGain();
       formantGain.gain.setValueAtTime(formant.gain, start);
       sum.connect(filter);
@@ -1218,7 +1216,7 @@ export class Kit {
       if (target) {
         filter.frequency.linearRampToValueAtTime(target.frequency, time + glideSpan);
       }
-      filter.Q.setValueAtTime(q, time);
+      filter.Q.setValueAtTime(Math.min(q, 2.4), time);
       const amp = ctx.createGain();
       amp.gain.setValueAtTime(amplitude, time);
       osc.connect(filter);
@@ -1251,7 +1249,7 @@ export class Kit {
     const filter = ctx.createBiquadFilter();
     filter.type = "bandpass";
     filter.frequency.setValueAtTime(center, time);
-    filter.Q.setValueAtTime(profile.q, time);
+    filter.Q.setValueAtTime(Math.min(profile.q, 2.4), time);
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0.0001, time);
     gain.gain.linearRampToValueAtTime(peak, time + attack);

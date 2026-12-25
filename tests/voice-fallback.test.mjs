@@ -38,6 +38,8 @@ function makeAudioContext() {
     oscillators: [],
     periodicWaves: [],
     filters: [],
+    filterQs: [],
+    filterFrequencies: [],
     createGain: gainNode,
     createBuffer(channels, length, sampleRate) {
       const data = new Float32Array(length);
@@ -95,10 +97,16 @@ function makeAudioContext() {
       const filter = {
         type: "",
         frequency: {
-          setValueAtTime() {},
+          setValueAtTime(value) {
+            ctx.filterFrequencies.push([filter.type, Number(value)]);
+          },
           linearRampToValueAtTime() {}
         },
-        Q: { setValueAtTime() {} },
+        Q: {
+          setValueAtTime(value) {
+            ctx.filterQs.push(Number(value));
+          }
+        },
         gain: { setValueAtTime() {} },
         connect() {},
         disconnect() {}
@@ -154,8 +162,12 @@ test("fallback voice uses a darkened pulse instead of sawtooth oscillators", () 
   const ratio = Math.abs(imag[8] / imag[2]);
   assert.ok(ratio < 0.07, `upper harmonic rolloff is steep enough (got ${ratio.toFixed(3)})`);
   assert.ok(
-    ctx.filters.some((filter) => filter.type === "lowpass"),
+    ctx.filterFrequencies.some(([type, value]) => type === "lowpass" && value <= 3600),
     "fallback voice is gently low-passed"
+  );
+  assert.ok(
+    ctx.filterQs.every((q) => q <= 2.4),
+    "fallback formant resonators stay smooth rather than buzzy"
   );
 
   const blendCtx = makeAudioContext();
@@ -260,6 +272,10 @@ test("voice audition loads the neural bank before rendering", async (t) => {
     "the neural audition buffer contains audible audio"
   );
   assert.equal(ctx.oscillators.length, 0, "audition does not fall back to oscillators");
+  assert.ok(
+    ctx.filterFrequencies.some(([type, value]) => type === "lowpass" && value <= 4200),
+    "neural audition is gently low-passed to remove harsh harmonics"
+  );
   preview.stop();
 });
 

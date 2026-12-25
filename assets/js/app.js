@@ -853,10 +853,11 @@ function updateVocalStatus() {
     message = "Vocals lane is empty — add singable words or reroll the seed.";
     state = "warn";
   } else if (voice === "blend") {
+    const engine = getNeuralBank() ? "CHiAKi bank" : "synth fallback";
     message =
       notes == null
-        ? "Text blend on — quiet vocal layer under the band."
-        : `Text blend on — ${notes} quiet vocal note${notes === 1 ? "" : "s"} under the band.`;
+        ? `Text blend on — quiet vocal layer under the band · ${engine}.`
+        : `Text blend on — ${notes} quiet vocal note${notes === 1 ? "" : "s"} under the band · ${engine}.`;
     state = "on";
   } else if (
     PART_ORDER.some((part) => settings.mix?.[part]?.solo) &&
@@ -873,7 +874,8 @@ function updateVocalStatus() {
   } else {
     const label = VOICE_LABELS[voice] || voice;
     const count = notes == null ? "" : ` · ${notes} vocal note${notes === 1 ? "" : "s"}`;
-    message = `Singing: ${label}${count} · in playback and exports`;
+    const engine = getNeuralBank() ? "CHiAKi bank" : "synth fallback";
+    message = `Singing: ${label}${count} · ${engine} · in playback and exports`;
     state = "on";
   }
   node.textContent = message;
