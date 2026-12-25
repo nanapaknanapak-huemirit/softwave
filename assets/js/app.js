@@ -918,7 +918,7 @@ function updateLyricsUI(meta = null) {
         ? "Original melody generated on-device from your lyrics and seed. Nothing is looked up or sampled."
         : settings.voice === "blend"
           ? "Text blend adds a quiet, chord-aware vocal layer from the local CHiAKi voice bank under the melody. If the bank is unavailable, the formant synth takes over. The melody guide stays audible and a diatonic Harmony lane doubles the vocal a third or sixth below — mute Harmony in the mixer to remove it."
-          : "Soft female, Male and Choir sing from a local CHiAKi voice bank; Diction applies sampled consonants, and the formant synth takes over if the bank cannot load. The melody guide is muted automatically so the vocal leads — unmute Melody in the mixer to hear both. A diatonic Harmony lane doubles it a third or sixth below.";
+          : "Soft female, Male and Choir sing from a local CHiAKi voice bank; Diction applies sampled consonants (raise it for the clearest words), and the formant synth takes over if the bank cannot load. The melody guide is muted automatically so the vocal leads — unmute Melody in the mixer to hear both. A diatonic Harmony lane doubles it a third or sixth below.";
   }
   if (!els.lyrics) return;
   const summary = lyricSummary(els.lyrics.value);

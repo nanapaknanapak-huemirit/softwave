@@ -141,7 +141,7 @@ test("normalizeSettings repairs voice controls", () => {
   assert.equal(settings.voiceDiction, 1);
   assert.equal(settings.choirSize, 5);
   assert.equal(normalizeSettings({ voiceDiction: -3 }).voiceDiction, 0);
-  assert.equal(normalizeSettings().voiceDiction, 0.6);
+  assert.equal(normalizeSettings().voiceDiction, 0.75);
   assert.equal(normalizeSettings({ voice: "robot" }).voice, "none");
 });
 
@@ -350,7 +350,7 @@ test("arrangementOptions maps auto scale to null", () => {
   assert.equal(options.bars, 24);
   assert.equal(options.variation, 4);
   assert.equal(options.voice, "none");
-  assert.equal(options.voiceDiction, 0.6);
+  assert.equal(options.voiceDiction, 0.75);
 
   const major = arrangementOptions({ prompt: "x", presetId: "chill", scale: "major" });
   assert.equal(major.scale, "major");

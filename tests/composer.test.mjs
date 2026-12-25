@@ -206,7 +206,7 @@ test("lyrics mode writes an original, deterministic guide melody", () => {
     assert.ok(note.syllable);
   }
   assert.equal(a.voice.voice, "female");
-  assert.equal(a.voice.diction, 0.6);
+  assert.equal(a.voice.diction, 0.75);
   assert.equal(a.parts.vocals.length, a.parts.melody.length);
   assert.equal(a.parts.harmony.length, a.parts.vocals.length);
   for (const note of a.parts.vocals) {

@@ -475,6 +475,79 @@ test("synthesizePhrase places consonant prerolls, codas and digital silence with
   assert.ok(folded.data.some((sample) => Math.abs(sample) > 0.01), "notes outside the bank fold by octaves");
 });
 
+test("synthesizePhrase ducks the previous vowel beneath onset consonants", () => {
+  const bank = syntheticBank();
+  bank.voices.female.units.hh.gain = 0.02;
+  const notes = [
+    { beat: 0, dur: 1, midi: 57, vowel: "aa", onset: [], coda: [], velocity: 0.8, lineIndex: 0 },
+    { beat: 1, dur: 0.6, midi: 57, vowel: "aa", onset: ["h"], coda: [], velocity: 0.8, lineIndex: 0 }
+  ];
+  const options = {
+    sampleRate: 44100,
+    secondsPerBeat: 0.5,
+    style: { consonantGain: 1, consonantLength: 1, vibratoDepth: 1, breath: 1, glide: 1, attack: 1, release: 1 },
+    plan: { level: 1 },
+    leadIn: 0.14
+  };
+  const full = synthesizePhrase(bank, "female", notes, {
+    ...options,
+    settings: { diction: 1, breath: 0, vibrato: 0 }
+  });
+  const plain = synthesizePhrase(bank, "female", notes, {
+    ...options,
+    settings: { diction: 0, breath: 0, vibrato: 0 }
+  });
+  const beatFrame = Math.round((0.14 + 0.5) * 44100);
+  const from = beatFrame - Math.round(0.022 * 44100);
+  const energy = (data) => data.slice(from, beatFrame).reduce((sum, value) => sum + Math.abs(value), 0);
+  const fullEnergy = energy(full.data);
+  const plainEnergy = energy(plain.data);
+  assert.ok(plainEnergy > 0.5, "the held vowel is sounding before the next syllable");
+  assert.ok(
+    fullEnergy < plainEnergy * 0.65,
+    "the previous vowel is ducked so the sampled consonant is not masked"
+  );
+});
+
+test("synthesizePhrase keeps onset consonants inside the gap before a fast syllable", () => {
+  const bank = syntheticBank();
+  Object.assign(bank.voices.female.units.hh, { offset: 16000, length: 4410 });
+  Object.assign(bank.voices.female.units.l, { offset: 0, length: 4410 });
+  const notes = [
+    { beat: 0, dur: 0.4, midi: 57, vowel: "aa", onset: [], coda: [], velocity: 0.8, lineIndex: 0 },
+    { beat: 0.2, dur: 0.4, midi: 57, vowel: "aa", onset: ["h", "l"], coda: [], velocity: 0.8, lineIndex: 0 }
+  ];
+  const options = {
+    sampleRate: 44100,
+    secondsPerBeat: 0.5,
+    style: { consonantGain: 1, consonantLength: 1, vibratoDepth: 1, breath: 1, glide: 1, attack: 1, release: 1 },
+    plan: { level: 1 },
+    leadIn: 0.14
+  };
+  const full = synthesizePhrase(bank, "female", notes, {
+    ...options,
+    settings: { diction: 1, breath: 0, vibrato: 0 }
+  });
+  const plain = synthesizePhrase(bank, "female", notes, {
+    ...options,
+    settings: { diction: 0, breath: 0, vibrato: 0 }
+  });
+  assert.equal(full.leadIn, 0.14, "the fast onset does not push the whole phrase lead-in out");
+  const beatFrame = Math.round((0.14 + 0.2 * 0.5) * 44100);
+  let earliest = -1;
+  for (let i = beatFrame - Math.round(0.12 * 44100); i < beatFrame; i += 1) {
+    if (Math.abs(full.data[i] - plain.data[i]) > 0.001) {
+      earliest = i;
+      break;
+    }
+  }
+  assert.ok(earliest >= 0, "the onset layer changes the pre-roll region");
+  assert.ok(
+    earliest >= beatFrame - Math.round(0.085 * 44100),
+    "consonants are capped to a short window instead of smearing over the prior vowel"
+  );
+});
+
 test("synthesizePhrase glides diphthongs in the tail and keeps pitch at 44.1 and 48 kHz", () => {
   const bank = syntheticBank();
   const options = {

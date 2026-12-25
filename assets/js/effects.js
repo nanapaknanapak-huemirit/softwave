@@ -24,8 +24,8 @@ const REVERB_SENDS = Object.freeze({
   chords: 0.6,
   arp: 0.5,
   melody: 0.5,
-  vocals: 0.22,
-  harmony: 0.2
+  vocals: 0.16,
+  harmony: 0.16
 });
 
 const DELAY_SENDS = Object.freeze({
@@ -35,8 +35,8 @@ const DELAY_SENDS = Object.freeze({
   chords: 0.28,
   arp: 0.45,
   melody: 0.45,
-  vocals: 0.06,
-  harmony: 0.05
+  vocals: 0.04,
+  harmony: 0.04
 });
 
 export function partReverbSend(name) {
@@ -87,10 +87,10 @@ export function softClipCurve(amount = 1.12, samples = 2048) {
 }
 
 const VOCAL_DUCK = Object.freeze({
-  pad: 0.76,
-  chords: 0.76,
-  arp: 0.8,
-  melody: 0.76
+  pad: 0.68,
+  chords: 0.68,
+  arp: 0.72,
+  melody: 0.62
 });
 
 export function vocalDuckFactor(part, active = false) {
@@ -214,9 +214,9 @@ export function buildMix(ctx, preset, destination = ctx.destination) {
   vocalTone.gain.value = -1.5;
   const vocalPresence = track(ctx.createBiquadFilter());
   vocalPresence.type = "peaking";
-  vocalPresence.frequency.value = 2600;
-  vocalPresence.Q.value = 0.9;
-  vocalPresence.gain.value = 2.5;
+  vocalPresence.frequency.value = 2800;
+  vocalPresence.Q.value = 0.8;
+  vocalPresence.gain.value = 3.5;
   const vocalDeEssBand = track(ctx.createBiquadFilter());
   vocalDeEssBand.type = "highpass";
   vocalDeEssBand.frequency.value = 5500;
@@ -224,11 +224,11 @@ export function buildMix(ctx, preset, destination = ctx.destination) {
   const vocalDeEssInvert = track(ctx.createGain());
   vocalDeEssInvert.gain.value = -1;
   const vocalDeEssComp = track(ctx.createDynamicsCompressor());
-  vocalDeEssComp.threshold.value = -24;
+  vocalDeEssComp.threshold.value = -18;
   vocalDeEssComp.knee.value = 6;
-  vocalDeEssComp.ratio.value = 5;
+  vocalDeEssComp.ratio.value = 4;
   vocalDeEssComp.attack.value = 0.003;
-  vocalDeEssComp.release.value = 0.09;
+  vocalDeEssComp.release.value = 0.12;
   const vocalSum = track(ctx.createGain());
   vocalSum.gain.value = 1;
   const vocalCompressor = track(ctx.createDynamicsCompressor());

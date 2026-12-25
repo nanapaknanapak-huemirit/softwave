@@ -57,7 +57,7 @@
 
     <div class="header-actions">
       <span class="header-badge"><span class="pulse-dot"></span>Song Garden</span>
-      <button class="button button-quiet" type="button" id="build-btn" title="Reload the latest build (clears cache)">v0.20.2 · b1</button>
+      <button class="button button-quiet" type="button" id="build-btn" title="Reload the latest build (clears cache)">v0.20.3 · b1</button>
       <button class="button button-quiet" type="button" id="help-btn">Shortcuts</button>
       <button class="button button-quiet" type="button" id="install-btn" hidden>Install</button>
     </div>
@@ -256,11 +256,11 @@
                 <input id="voice-breath" type="range" min="0" max="100" step="1" value="30">
               </label>
               <label class="field field-range" for="voice-diction">
-                <span class="field-label">Diction <output id="voice-diction-output" for="voice-diction">60%</output></span>
-                <input id="voice-diction" type="range" min="0" max="100" step="1" value="60">
+                <span class="field-label">Diction <output id="voice-diction-output" for="voice-diction">75%</output></span>
+                <input id="voice-diction" type="range" min="0" max="100" step="1" value="75">
               </label>
             </div>
-            <p class="voice-hint" id="voice-hint">Text blend adds a quiet, chord-aware layer under the music. Soft female, Male and Choir sing from a local CHiAKi voice bank; Diction shapes sampled consonants. If the bank cannot load, Softwave falls back to its formant synth.</p>
+            <p class="voice-hint" id="voice-hint">Text blend adds a quiet, chord-aware layer under the music. Soft female, Male and Choir sing from a local CHiAKi voice bank; Diction shapes sampled consonants (raise it for the clearest words). If the bank cannot load, Softwave falls back to its formant synth.</p>
             <div class="speak-row">
               <button class="button button-quiet button-small" type="button" id="sing-words-toggle" aria-pressed="false" disabled title="Use your typed words as the sung vocal (included in exports)">
                 🎤 Sing my words
@@ -535,7 +535,7 @@
     </div>
     <div class="footer-meta">
       <span>No accounts · No uploads · No keys</span>
-      <span id="build-version">v0.20.2 · build 1</span>
+      <span id="build-version">v0.20.3 · build 1</span>
       <button class="link-button" type="button" id="footer-reload">Reload latest</button>
       <button class="link-button" type="button" id="footer-help">Keyboard shortcuts</button>
     </div>

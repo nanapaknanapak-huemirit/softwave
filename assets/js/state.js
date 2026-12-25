@@ -29,7 +29,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   composeVoice: "female",
   voiceVibrato: 0.35,
   voiceBreath: 0.3,
-  voiceDiction: 0.6,
+  voiceDiction: 0.75,
   choirSize: 4,
   guideAutoMuted: false,
   melodyEdits: [],

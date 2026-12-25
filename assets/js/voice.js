@@ -87,7 +87,7 @@ export const DEFAULT_VOICE = Object.freeze({
   voice: "none",
   vibrato: 0.35,
   breath: 0.3,
-  diction: 0.6,
+  diction: 0.75,
   choirSize: 4
 });
 

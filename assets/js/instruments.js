@@ -221,8 +221,8 @@ export class Kit {
     let output = source;
     const tone = ctx.createBiquadFilter();
     tone.type = "lowpass";
-    tone.frequency.setValueAtTime(isBlend ? 3600 : 4200, when);
-    tone.Q.setValueAtTime(0.65, when);
+    tone.frequency.setValueAtTime(isBlend ? 8000 : 9500, when);
+    tone.Q.setValueAtTime(0.5, when);
     output.connect(tone);
     output = tone;
     nodes.push(tone);
@@ -536,7 +536,7 @@ export class Kit {
     const end = noteTime(last) + Math.max(0.08, Number(last.dur) * spb);
     const duration = Math.max(0.12, end - start);
     const level = plan.level ?? 1;
-    const diction = clamp(settings.diction ?? 0.6, 0, 1);
+    const diction = clamp(settings.diction ?? 0.75, 0, 1);
     const isBlendLayer = isBlend;
     const style = this.styleFor(first);
     const neural = neuralVoiceFor(plan);
@@ -576,7 +576,7 @@ export class Kit {
     const nodes = [sum, gain, makeup, articulation];
     const tone = ctx.createBiquadFilter();
     tone.type = "lowpass";
-    tone.frequency.setValueAtTime(isBlendLayer ? 3200 : 3600, start);
+    tone.frequency.setValueAtTime(isBlendLayer ? 5000 : 5600, start);
     tone.Q.setValueAtTime(0.5, start);
     gain.connect(tone);
     tone.connect(makeup);
@@ -954,7 +954,7 @@ export class Kit {
         : null;
     const drift = clamp(Number(event.driftCents) || 0, -5, 5);
     const level = plan.level ?? 1;
-    const diction = clamp(settings.diction ?? 0.6, 0, 1);
+    const diction = clamp(settings.diction ?? 0.75, 0, 1);
     const onsetKeys = Array.isArray(event.onset) ? event.onset : [];
     const codaKeys = Array.isArray(event.coda) ? event.coda : [];
     const transition = diction > 0 && onsetKeys.length ? Math.min(0.045, hold * 0.25) : 0;
@@ -971,7 +971,7 @@ export class Kit {
     const nodes = [sum, gain, makeup, articulation];
     const tone = ctx.createBiquadFilter();
     tone.type = "lowpass";
-    tone.frequency.setValueAtTime(isBlend ? 3200 : 3600, start);
+    tone.frequency.setValueAtTime(isBlend ? 5000 : 5600, start);
     tone.Q.setValueAtTime(0.5, start);
     gain.connect(tone);
     tone.connect(makeup);

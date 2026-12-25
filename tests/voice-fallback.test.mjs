@@ -162,8 +162,10 @@ test("fallback voice uses a darkened pulse instead of sawtooth oscillators", () 
   const ratio = Math.abs(imag[8] / imag[2]);
   assert.ok(ratio < 0.07, `upper harmonic rolloff is steep enough (got ${ratio.toFixed(3)})`);
   assert.ok(
-    ctx.filterFrequencies.some(([type, value]) => type === "lowpass" && value <= 3600),
-    "fallback voice is gently low-passed"
+    ctx.filterFrequencies.some(
+      ([type, value]) => type === "lowpass" && value >= 5000 && value <= 6500
+    ),
+    "fallback keeps consonant brightness while still softening the buzz"
   );
   assert.ok(
     ctx.filterQs.every((q) => q <= 2.4),
@@ -273,8 +275,10 @@ test("voice audition loads the neural bank before rendering", async (t) => {
   );
   assert.equal(ctx.oscillators.length, 0, "audition does not fall back to oscillators");
   assert.ok(
-    ctx.filterFrequencies.some(([type, value]) => type === "lowpass" && value <= 4200),
-    "neural audition is gently low-passed to remove harsh harmonics"
+    ctx.filterFrequencies.some(
+      ([type, value]) => type === "lowpass" && value >= 8000 && value <= 10000
+    ),
+    "neural audition stays open enough for consonant articulation"
   );
   preview.stop();
 });

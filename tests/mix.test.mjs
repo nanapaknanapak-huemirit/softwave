@@ -95,7 +95,7 @@ test("applyMix ducks the band only when a lead vocal is present", () => {
   );
 
   applyMix(mix, parts, { immediate: true, vocalFocus: true });
-  assert.ok(Math.abs(parts.pad.gain.value - 0.8 * 0.76) < 1e-9);
+  assert.ok(Math.abs(parts.pad.gain.value - 0.8 * 0.68) < 1e-9);
   assert.equal(parts.bass.gain.value, 0.8);
   assert.equal(parts.vocals.gain.value, 0.8);
 

@@ -20,8 +20,12 @@ const MIN_CONSONANT_SECONDS = 0.022;
 const MAX_CONSONANT_SECONDS = 0.32;
 const MAX_PREROLL_SECONDS = 0.36;
 const NOTE_GAIN = 1.35;
-const CONSONANT_GAIN = 0.95;
-const CODA_GAIN = 0.75;
+const CONSONANT_GAIN = 1.45;
+const CODA_GAIN = 1.05;
+const CONSONANT_DUCK = 0.38;
+const CONSONANT_DUCK_FADE = 0.004;
+const MIN_ONSET_WINDOW_SECONDS = 0.075;
+const ONSET_WINDOW_RATIO = 0.38;
 
 export const DOUBLE_VOICE = Object.freeze({
   detuneCents: 6,
@@ -63,6 +67,18 @@ function wrap(value, max) {
   let v = value % max;
   if (v < 0) v += max;
   return v;
+}
+
+function duckRange(buffer, startFrame, endFrame, gain, sampleRate) {
+  const from = Math.max(0, Math.min(buffer.length, Math.floor(startFrame)));
+  const to = Math.max(from, Math.min(buffer.length, Math.ceil(endFrame)));
+  const span = to - from;
+  if (span < 2 || gain >= 1) return;
+  const fade = Math.max(1, Math.min(Math.floor(span / 2), Math.round(CONSONANT_DUCK_FADE * sampleRate)));
+  for (let i = 0; i < span; i += 1) {
+    const edge = Math.max(0, Math.min(1, i / fade, (span - 1 - i) / fade));
+    buffer[from + i] *= 1 - edge * (1 - gain);
+  }
 }
 
 function voiceFor(bank, voiceName) {
@@ -420,14 +436,26 @@ export function synthesizePhrase(bank, voiceName, notes, options = {}) {
   }
   const sourceRate = sourceRateFor(bank, voice);
 
-  const prepared = notes.map((note) => {
+  const prepared = notes.map((note, index) => {
     const onset = collectConsonants(bank, voiceName, note.onset, sourceRate, style);
     const coda = collectConsonants(bank, voiceName, note.coda, sourceRate, style);
+    const previous = index > 0 ? notes[index - 1] : null;
+    const interval =
+      previous && previous.lineIndex === note.lineIndex
+        ? Math.max(0, ((Number(note.beat) || 0) - (Number(previous.beat) || 0)) * spb)
+        : Infinity;
+    const onsetCap =
+      interval === Infinity
+        ? MAX_PREROLL_SECONDS
+        : Math.min(
+            MAX_PREROLL_SECONDS,
+            Math.max(MIN_ONSET_WINDOW_SECONDS, interval * ONSET_WINDOW_RATIO)
+          );
     let onsetSeconds = onset.reduce((sum, entry) => sum + entry.span, 0);
-    if (onsetSeconds > MAX_PREROLL_SECONDS) {
-      const scale = MAX_PREROLL_SECONDS / onsetSeconds;
+    if (onsetSeconds > onsetCap) {
+      const scale = onsetCap / onsetSeconds;
       for (const entry of onset) entry.span *= scale;
-      onsetSeconds = MAX_PREROLL_SECONDS;
+      onsetSeconds = onsetCap;
     }
     return {
       note,
@@ -457,7 +485,7 @@ export function synthesizePhrase(bank, voiceName, notes, options = {}) {
   const octaveShift = Number(plan.octaveShift) || 0;
   const detuneCents = Number(plan.detune) || 0;
   const level = clamp(plan.level ?? 1, 0, 2) || 0;
-  const diction = clamp(settings.diction ?? 0.6, 0, 1);
+  const diction = clamp(settings.diction ?? 0.75, 0, 1);
   const breath = clamp((settings.breath ?? 0.3) * (style.breath ?? 1) * (plan.breath ?? 1), 0, 1);
   const vibrato = clamp(
     (settings.vibrato ?? 0.35) * (style.vibratoDepth ?? 1) * (plan.vibrato ?? 1),
@@ -491,7 +519,8 @@ export function synthesizePhrase(bank, voiceName, notes, options = {}) {
 
     const start = positionOf(beat, note.humanizeMs);
     const baseSeconds = dur * spb;
-    const tailSeconds = legatoNext ? Math.min(0.06, baseSeconds * 0.25) : 0;
+    const nextHasOnset = Boolean(nextEntry && nextEntry.onset.length);
+    const tailSeconds = legatoNext ? Math.min(nextHasOnset ? 0.025 : 0.05, baseSeconds * 0.2) : 0;
     const length = Math.max(1, Math.round((baseSeconds + tailSeconds) * sampleRate));
     const noteSeconds = length / sampleRate;
     const vibratoDelay = Math.min(
@@ -589,8 +618,12 @@ export function synthesizePhrase(bank, voiceName, notes, options = {}) {
     }
 
     // Onset consonants pre-roll before the beat with the last consonant next to
-    // the vowel. They are placed backwards so their natural order is preserved.
+    // the vowel. The previous vowel is ducked under that window so the sampled
+    // consonants read as speech instead of blurring into the sustained vowel.
     if (diction > 0 && onset.length) {
+      let onsetFrames = 0;
+      for (const entry of onset) onsetFrames += Math.max(1, Math.round(entry.span * sampleRate));
+      duckRange(buffer, start - onsetFrames, start, CONSONANT_DUCK, sampleRate);
       let cursor = start;
       for (let ci = onset.length - 1; ci >= 0; ci -= 1) {
         const entry = onset[ci];
