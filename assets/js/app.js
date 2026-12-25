@@ -1240,10 +1240,11 @@ function seekToBeat(beat) {
   updateTransport();
 }
 
-function playFlipLine(card) {
+async function playFlipLine(card) {
   if (!arrangement || !card?.placed) return;
   stopSpeech();
-  if (!preview.playLine(arrangement, card.index)) {
+  const started = await preview.playLine(arrangement, card.index);
+  if (!started) {
     showToast(els.toast, "This line has no audio to preview.", "info");
     return;
   }
@@ -1255,10 +1256,11 @@ function playFlipLine(card) {
   syncFlipHighlight(Number(card.startBeat) + 1e-4);
 }
 
-function hearFlipSynth() {
+async function hearFlipSynth() {
   if (!arrangement) return;
   stopSpeech();
-  if (!preview.audition(arrangement, settings.voice)) {
+  const started = await preview.audition(arrangement, settings.voice);
+  if (!started) {
     showToast(els.toast, "The voice audition could not start.", "error");
     return;
   }
@@ -1441,13 +1443,24 @@ function syncMixer() {
   }
 }
 
+let neuralFallbackWarned = false;
+
 async function ensureNeuralBank() {
   if (getNeuralBank()) return true;
   try {
     await loadNeuralBank();
     return true;
   } catch (error) {
-    console.warn("Neural voice bank unavailable; using the formant fallback.", error);
+    console.warn("Neural voice bank unavailable; using the softer synth fallback.", error);
+    if (!neuralFallbackWarned) {
+      neuralFallbackWarned = true;
+      showToast(
+        els.toast,
+        "Voice bank unavailable; using the softer synth fallback. Serve the app over HTTP for the natural voices.",
+        "info",
+        6000
+      );
+    }
     return false;
   }
 }

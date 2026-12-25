@@ -1,5 +1,6 @@
 import { Kit } from "./instruments.js";
 import { previewEvents } from "./flip.js";
+import { getNeuralBank, loadNeuralBank } from "./neural-voice.js";
 
 const REFERENCE_FILES = {
   female: "female-ref.mp3",
@@ -85,11 +86,23 @@ export class LinePreview {
     if (this.transport.playing) this.transport.pause();
   }
 
-  playLine(arrangement, lineIndex) {
+  async prepareBank() {
+    if (getNeuralBank()) return true;
+    try {
+      await loadNeuralBank();
+      return true;
+    } catch (error) {
+      console.warn("Neural voice bank unavailable for preview; using the synth fallback.", error);
+      return false;
+    }
+  }
+
+  async playLine(arrangement, lineIndex) {
     this.stop();
     if (!arrangement) return false;
     const preview = previewEvents(arrangement, lineIndex);
     if (!preview) return false;
+    await this.prepareBank();
     this.pauseTransport();
     const ctx = this.ensureContext();
     const now = ctx.currentTime + 0.06;
@@ -134,9 +147,10 @@ export class LinePreview {
     return true;
   }
 
-  audition(arrangement, voice = arrangement?.voice?.voice || "female") {
+  async audition(arrangement, voice = arrangement?.voice?.voice || "female") {
     this.stop();
     if (!arrangement) return false;
+    await this.prepareBank();
     this.pauseTransport();
     const ctx = this.ensureContext();
     const now = ctx.currentTime + 0.05;
@@ -168,7 +182,7 @@ export class LinePreview {
           dur: 0.42,
           midi: note.midi,
           velocity: 0.85,
-          vowel: "a",
+          vowel: "aa",
           syllable: "la"
         },
         now + note.beat,

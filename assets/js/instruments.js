@@ -139,12 +139,12 @@ const glottalWaves = new WeakMap();
 function glottalWave(ctx) {
   const cached = glottalWaves.get(ctx);
   if (cached) return cached;
-  const harmonics = 32;
+  const harmonics = 20;
   const real = new Float32Array(harmonics + 1);
   const imag = new Float32Array(harmonics + 1);
   for (let harmonic = 1; harmonic <= harmonics; harmonic += 1) {
-    const rolloff = Math.pow(harmonic, 1.18);
-    imag[harmonic] = (harmonic === 1 ? 1 : 0.88) / rolloff;
+    const rolloff = Math.pow(harmonic, 2.35);
+    imag[harmonic] = (harmonic === 1 ? 1 : 0.8) / rolloff;
   }
   const wave = ctx.createPeriodicWave(real, imag);
   glottalWaves.set(ctx, wave);
@@ -576,17 +576,13 @@ export class Kit {
     articulation.connect(makeup);
     const sources = [];
     const nodes = [sum, gain, makeup, articulation];
-    if (isBlendLayer) {
-      const tone = ctx.createBiquadFilter();
-      tone.type = "lowpass";
-      tone.frequency.setValueAtTime(5500, start);
-      tone.Q.setValueAtTime(0.6, start);
-      gain.connect(tone);
-      tone.connect(makeup);
-      nodes.push(tone);
-    } else {
-      gain.connect(makeup);
-    }
+    const tone = ctx.createBiquadFilter();
+    tone.type = "lowpass";
+    tone.frequency.setValueAtTime(isBlendLayer ? 5000 : 6200, start);
+    tone.Q.setValueAtTime(0.5, start);
+    gain.connect(tone);
+    tone.connect(makeup);
+    nodes.push(tone);
 
     if (typeof ctx.createStereoPanner === "function" && plan.pan) {
       const panner = ctx.createStereoPanner();
@@ -649,30 +645,6 @@ export class Kit {
     osc.start(start);
     sources.push(osc);
     nodes.push(sourceGain);
-
-    if (isBlendLayer) {
-      const shimmer = ctx.createOscillator();
-      shimmer.type = "sawtooth";
-      schedulePitch(shimmer.frequency, plan.octaveShift || 0);
-      shimmer.detune.setValueAtTime(
-        (plan.detune || 0) - 7 + clamp(Number(first.driftCents) || 0, -5, 5),
-        start
-      );
-      for (let noteIndex = 1; noteIndex < notes.length; noteIndex += 1) {
-        const note = notes[noteIndex];
-        shimmer.detune.setValueAtTime(
-          (plan.detune || 0) - 7 + clamp(Number(note.driftCents) || 0, -5, 5),
-          noteTime(note)
-        );
-      }
-      const shimmerGain = ctx.createGain();
-      shimmerGain.gain.setValueAtTime(0.22, start);
-      shimmer.connect(shimmerGain);
-      shimmerGain.connect(sum);
-      shimmer.start(start);
-      sources.push(shimmer);
-      nodes.push(shimmerGain);
-    }
 
     const body = ctx.createOscillator();
     body.type = "sine";
@@ -999,17 +971,13 @@ export class Kit {
     articulation.connect(makeup);
     const sources = [];
     const nodes = [sum, gain, makeup, articulation];
-    if (isBlend) {
-      const tone = ctx.createBiquadFilter();
-      tone.type = "lowpass";
-      tone.frequency.setValueAtTime(5500, start);
-      tone.Q.setValueAtTime(0.6, start);
-      gain.connect(tone);
-      tone.connect(makeup);
-      nodes.push(tone);
-    } else {
-      gain.connect(makeup);
-    }
+    const tone = ctx.createBiquadFilter();
+    tone.type = "lowpass";
+    tone.frequency.setValueAtTime(isBlend ? 5000 : 6200, start);
+    tone.Q.setValueAtTime(0.5, start);
+    gain.connect(tone);
+    tone.connect(makeup);
+    nodes.push(tone);
 
     if (typeof ctx.createStereoPanner === "function" && plan.pan) {
       const panner = ctx.createStereoPanner();
@@ -1045,29 +1013,6 @@ export class Kit {
     osc.start(start);
     sources.push(osc);
     nodes.push(sourceGain);
-
-    if (isBlend) {
-      const shimmer = ctx.createOscillator();
-      shimmer.type = "sawtooth";
-      if (legato) {
-        shimmer.frequency.setValueAtTime(previousFrequency, start);
-        shimmer.frequency.exponentialRampToValueAtTime(frequency, start + slide);
-      } else {
-        shimmer.frequency.setValueAtTime(frequency * Math.pow(2, -18 / 1200), start);
-        shimmer.frequency.exponentialRampToValueAtTime(
-          frequency,
-          start + Math.min(0.06, 0.04 * style.attack)
-        );
-      }
-      shimmer.detune.setValueAtTime((plan.detune || 0) - 7 + drift, start);
-      const shimmerGain = ctx.createGain();
-      shimmerGain.gain.setValueAtTime(0.22, start);
-      shimmer.connect(shimmerGain);
-      shimmerGain.connect(sum);
-      shimmer.start(start);
-      sources.push(shimmer);
-      nodes.push(shimmerGain);
-    }
 
     const body = ctx.createOscillator();
     body.type = "sine";
@@ -1254,7 +1199,7 @@ export class Kit {
         : null;
     const glideSpan = Math.max(0.02, Math.min(duration * 0.9, 0.065));
     const osc = ctx.createOscillator();
-    osc.type = "sawtooth";
+    osc.setPeriodicWave(glottalWave(ctx));
     osc.frequency.setValueAtTime(frequency, time);
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0.0001, time);
