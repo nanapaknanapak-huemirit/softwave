@@ -898,7 +898,8 @@ function updateVocalStatus() {
 
 function toggleSingWords() {
   captureForm();
-  if (isSingingWords(settings)) {
+  const turningOn = !isSingingWords(settings);
+  if (!turningOn) {
     guideOverride = false;
     settings = normalizeSettings({ ...settings, voice: "none" });
     settings = applyGuideAutoMute(settings);
@@ -918,7 +919,7 @@ function toggleSingWords() {
   }
   syncControls();
   saveSettings(settings);
-  generate({ autoplay: transport.playing });
+  generate({ autoplay: transport.playing || turningOn });
 }
 
 function updateLyricsUI(meta = null) {
@@ -1077,7 +1078,7 @@ function currentLyricStyles() {
   return ids.map((id) => PRESETS[id]?.name || id);
 }
 
-function applyLyricsToWords(text) {
+async function applyLyricsToWords(text, { autoplay = transport.playing } = {}) {
   els.lyrics.value = text;
   updateLyricsUI();
   syncSpeechUI();
@@ -1091,7 +1092,7 @@ function applyLyricsToWords(text) {
   if (!guideOverride) settings = applyGuideAutoMute(settings);
   updateVoiceUI();
   updateLyricsUI();
-  generate({ autoplay: transport.playing });
+  await generate({ autoplay });
 }
 
 async function writeAiLyrics(target) {
@@ -1103,6 +1104,11 @@ async function writeAiLyrics(target) {
   aiBusy = true;
   aiNote = "";
   updateAiUI();
+  try {
+    await transport.resumeIfSuspended();
+  } catch {
+    /* Audio may unlock on the next explicit Play or tap. */
+  }
   let result = null;
   try {
     result = await generateLyrics({
@@ -1128,7 +1134,7 @@ async function writeAiLyrics(target) {
     updateComposeHint();
     els.composeBtn?.focus();
   } else {
-    applyLyricsToWords(result.text);
+    await applyLyricsToWords(result.text, { autoplay: true });
     focusLyricsEditor();
   }
   if (result.source === "ai") {
