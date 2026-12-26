@@ -3,7 +3,7 @@
   "version": "0.20.3",
   "private": true,
   "type": "module",
-  "description": "A local, private, browser-based music generator with weighted genre blends, Suno-style section tags and per-section tempo, a local CHiAKi neural voice bank with formant fallback, diatonic harmony, locked-to-lyrics melody fitting, Text blend, Smart Chord harmony and an interactive Flip It lyric playground.",
+  "description": "A local, private, browser-based music generator with weighted genre blends, Suno-style section tags and per-section tempo, an optional OpenAI-compatible AI lyric writer with a deterministic local fallback, a local CHiAKi neural voice bank with formant fallback, diatonic harmony, locked-to-lyrics melody fitting, Text blend, Smart Chord harmony and an interactive Flip It lyric playground.",
   "license": "MIT",
   "scripts": {
     "serve": "node scripts/serve.mjs",

@@ -170,6 +170,45 @@ test("guideAutoMuted persists locally but stays out of share links", () => {
   assert.equal(decoded.guideAutoMuted, undefined);
 });
 
+test("AI settings normalize, persist locally and stay out of share links", () => {
+  const defaults = normalizeSettings();
+  assert.equal(defaults.ai.baseUrl, "https://api.openai.com/v1");
+  assert.equal(defaults.ai.model, "gpt-4o-mini");
+  assert.equal(defaults.ai.apiKey, "");
+
+  const settings = normalizeSettings({
+    prompt: "rainy night",
+    ai: {
+      baseUrl: "http://localhost:11434/v1/chat/completions/",
+      model: "  llama3.1  ",
+      apiKey: "sk-super-secret"
+    }
+  });
+  assert.equal(settings.ai.baseUrl, "http://localhost:11434/v1");
+  assert.equal(settings.ai.model, "llama3.1");
+  assert.equal(settings.ai.apiKey, "sk-super-secret");
+
+  const store = memoryStore();
+  assert.equal(saveSettings(settings, store), true);
+  const loaded = loadSettings(store);
+  assert.deepEqual(loaded.ai, settings.ai);
+
+  const hash = encodeHash(settings);
+  assert.equal(hash.includes("sk-super-secret"), false);
+  assert.equal(hash.includes("localhost"), false);
+  assert.equal(hash.includes("llama"), false);
+  const decoded = decodeHash(`#${hash}`);
+  assert.equal(decoded.ai, undefined);
+  assert.equal(decodeHash(`#prompt=rain&ai=evil&apiKey=leak`).ai, undefined);
+
+  const repaired = normalizeSettings({
+    ai: { baseUrl: "javascript:alert(1)", model: "m".repeat(200), apiKey: "k".repeat(500) }
+  });
+  assert.equal(repaired.ai.baseUrl, "https://api.openai.com/v1");
+  assert.equal(repaired.ai.model.length, 80);
+  assert.equal(repaired.ai.apiKey.length, 200);
+});
+
 test("applyGuideAutoMute ducks the melody only while a voice sings lyrics", () => {
   const base = normalizeSettings({ presetId: "lofi", lyrics: "one two three" });
   const sung = applyGuideAutoMute({ ...base, mode: "lyrics", voice: "choir" });

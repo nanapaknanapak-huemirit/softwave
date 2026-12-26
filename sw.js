@@ -1,4 +1,4 @@
-const CACHE = "softwave-shell-v47";
+const CACHE = "softwave-shell-v48";
 const SHELL = [
   "./",
   "index.html",
@@ -11,6 +11,7 @@ const SHELL = [
   "assets/icons/icon-512.png",
   "assets/icons/icon-maskable-512.png",
   "assets/icons/og.png",
+  "assets/js/ai.js",
   "assets/js/app.js",
   "assets/js/composer.js",
   "assets/js/effects.js",
@@ -18,6 +19,7 @@ const SHELL = [
   "assets/js/export.js",
   "assets/js/flip.js",
   "assets/js/instruments.js",
+  "assets/js/lyricist.js",
   "assets/js/lyrics.js",
   "assets/js/melody.js",
   "assets/js/mp3.js",

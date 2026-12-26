@@ -1032,3 +1032,53 @@ body {
     animation: none;
   }
 }
+
+/* AI lyric writer */
+.ai-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.ai-row .field-hint,
+.ai-status {
+  font-size: 0.74rem;
+}
+
+.ai-settings {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 12px 14px;
+  background: var(--paper-2);
+}
+
+.ai-settings summary {
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.ai-settings summary:hover {
+  color: var(--ink);
+}
+
+.ai-settings[open] summary {
+  margin-bottom: 4px;
+  color: var(--accent);
+}
+
+.ai-settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.ai-settings-actions .field-hint {
+  font-size: 0.74rem;
+}

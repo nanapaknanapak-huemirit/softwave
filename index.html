@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Softwave Song Garden — write a little song and sing it</title>
-  <meta name="description" content="Softwave Song Garden turns a few words into an original song with a weighted genre blend, Suno-style [section] tags and per-section tempo, a local CHiAKi singing voice with formant fallback and diatonic harmony, composed, played and exported as WAV, MP3 or MIDI entirely in your browser.">
+  <meta name="description" content="Softwave Song Garden turns a few words into an original song with a weighted genre blend, Suno-style [section] tags and per-section tempo, a local CHiAKi singing voice with formant fallback and diatonic harmony, composed, played and exported as WAV, MP3 or MIDI entirely in your browser. Lyrics can be written by hand or drafted with an optional AI model you configure.">
   <meta name="theme-color" content="#fff7fb">
   <meta name="color-scheme" content="light dark">
   <meta property="og:title" content="Softwave Song Garden — a little song from a few words">
@@ -25,7 +25,7 @@
       "name": "Softwave Song Garden",
       "applicationCategory": "MultimediaApplication",
       "operatingSystem": "Any modern browser",
-      "description": "A local, private, browser-based song maker: describe a vibe and blend genres, write [section]-tagged lyrics, shape the melody, sing with a local CHiAKi voice and export WAV, MP3 or MIDI.",
+      "description": "A local, private, browser-based song maker: describe a vibe and blend genres, write [section]-tagged lyrics or draft them with an optional AI model, shape the melody, sing with a local CHiAKi voice and export WAV, MP3 or MIDI.",
       "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
     }
   </script>
@@ -68,7 +68,7 @@
       <div class="hero-copy">
         <p class="eyebrow"><span class="pulse-dot"></span>Local · private · playful</p>
         <h1>Grow a little song.<br><em>Sing it your way.</em></h1>
-        <p class="hero-lede">Pick a vibe, write your own words, shape the melody note by note and let a local CHiAKi voice sing it back. Softwave composes chords, bass and drums in your browser — no account, no upload, no API key.</p>
+        <p class="hero-lede">Pick a vibe, write your own words, shape the melody note by note and let a local CHiAKi voice sing it back. Softwave composes chords, bass and drums in your browser — no account, no upload. Lyrics are yours to write, or draft them with an optional AI model using your own key.</p>
         <div class="hero-stats">
           <div><span id="preset-count">35</span><p>vibes</p></div>
           <div><span>5</span><p>easy steps</p></div>
@@ -175,7 +175,11 @@
               <button class="button button-solid button-large" type="button" id="compose-btn">
                 Compose full song
               </button>
+              <button class="button button-quiet button-large" type="button" id="ai-compose-btn">
+                Write lyrics with AI
+              </button>
             </div>
+            <p class="field-hint ai-status" id="ai-compose-status" aria-live="polite">Offline lyric writer · add an AI key under Song text to draft with a cloud model.</p>
             <p class="field-hint" id="compose-hint" aria-live="polite">Write a few lines and press Compose — Softwave builds a full 64-bar song and sings it in your chosen voice.</p>
           </div>
 
@@ -272,6 +276,13 @@
             </div>
           </div>
 
+          <div class="ai-row">
+            <button class="button button-quiet button-small" type="button" id="ai-lyrics-btn">
+              Write with AI
+            </button>
+            <span class="field-hint" id="ai-lyrics-status" aria-live="polite">Offline lyric writer · write a full song from your vibe</span>
+          </div>
+
           <label class="field field-song-text" for="lyrics-input" id="lyrics-field">
             <span class="field-label">Song text <span class="field-hint">[tags] set structure · add a style or tempo</span></span>
             <textarea id="lyrics-input" rows="12" maxlength="4000" spellcheck="false" aria-describedby="lyrics-hint" placeholder="[Intro]&#10;&#10;[Verse | lo-fi]&#10;Write the first line here&#10;Then another line&#10;&#10;[Chorus: pop, synthwave]&#10;This becomes the next section&#10;&#10;[Bridge | cinematic, half-time @90]&#10;A slower turn"></textarea>
@@ -279,6 +290,39 @@
           <p class="lyrics-hint" id="lyrics-hint" aria-live="polite">0 lines · 0 syllables · 0 sections</p>
           <div class="structure-strip" id="structure-strip" aria-live="polite" hidden></div>
           <p class="lyrics-note" id="lyrics-note" hidden>Vocals use a local CHiAKi voice bank rendered from DiffSinger with sampled vowels and consonants; Diction applies the consonant layer. Singing stays on-device with no network calls and falls back to the formant synth if the bank is unavailable. Flip It reference clips are separate static previews and are never part of the song.</p>
+
+          <details class="advanced ai-settings" data-ai-settings>
+            <summary>AI lyric writer · optional cloud model</summary>
+            <div class="advanced-body">
+              <p class="field-hint">Optional. With an API key, or a local OpenAI-compatible server, “Write with AI” sends your vibe, styles and tempo to the endpoint below for lyrics. Without one, lyrics are written locally. Your key stays in this browser, is never added to share links, and is sent only to the endpoint you set.</p>
+              <label class="field" for="ai-base-url">
+                <span class="field-label">Base URL <span class="field-hint">OpenAI-compatible /v1 endpoint</span></span>
+                <input id="ai-base-url" type="url" maxlength="300" placeholder="https://api.openai.com/v1" autocomplete="off" spellcheck="false">
+              </label>
+              <div class="control-grid">
+                <label class="field" for="ai-model">
+                  <span class="field-label">Model</span>
+                  <input id="ai-model" type="text" maxlength="80" placeholder="gpt-4o-mini" autocomplete="off" spellcheck="false" list="ai-model-options">
+                </label>
+                <label class="field" for="ai-key">
+                  <span class="field-label">API key <span class="field-hint">optional for local servers</span></span>
+                  <input id="ai-key" type="password" maxlength="200" placeholder="sk-..." autocomplete="off" spellcheck="false">
+                </label>
+              </div>
+              <datalist id="ai-model-options">
+                <option value="gpt-4o-mini"></option>
+                <option value="gpt-4o"></option>
+                <option value="gpt-4.1-mini"></option>
+                <option value="gpt-4.1"></option>
+                <option value="llama3.1"></option>
+                <option value="qwen2.5"></option>
+              </datalist>
+              <div class="ai-settings-actions">
+                <button class="button button-quiet button-small" type="button" id="ai-clear">Clear key</button>
+                <span class="field-hint" id="ai-settings-status" aria-live="polite"></span>
+              </div>
+            </div>
+          </details>
 
           <div class="step-nav">
             <button class="button button-quiet" type="button" data-go-step="vibe">← Vibe</button>
@@ -392,7 +436,7 @@
               <li><strong>WAV</strong> · 16-bit stereo, 48 kHz, with a short tail</li>
               <li><strong>MP3</strong> · 256 kbps stereo, with vocals and harmony when a voice is on</li>
               <li><strong>MIDI</strong> · 6 tracks, or 8 with vocals and harmony; drums on channel 10</li>
-              <li><strong>Private</strong> · everything stays in this browser</li>
+              <li><strong>Private</strong> · audio, mixes and exports stay in this browser</li>
             </ul>
           </section>
 
@@ -428,7 +472,7 @@
 
           <div class="step-nav">
             <button class="button button-quiet" type="button" data-go-step="flip">← Flip It</button>
-            <span class="step-nav-note">Everything stays on this device.</span>
+            <span class="step-nav-note">Audio and exports stay on this device.</span>
           </div>
         </section>
       </div>
@@ -506,7 +550,7 @@
       <div class="section-head">
         <p class="eyebrow">Under the hood</p>
         <h2 id="how-title">Algorithmic songs, local voices</h2>
-        <p>Softwave is not a hosted music model. It writes music with a seeded random generator, music theory and a small Web Audio synth kit. That keeps it instant, free and reproducible. Singing uses a compact local CHiAKi voice bank (with formant fallback); the separate Flip It reference clips are never part of the song.</p>
+        <p>Softwave is not a hosted music model. It writes music with a seeded random generator, music theory and a small Web Audio synth kit. That keeps it instant, free and reproducible. Lyrics are written by you, or drafted on request by an optional OpenAI-compatible model you configure with your own key — without one, a local lyric writer steps in. Singing uses a compact local CHiAKi voice bank (with formant fallback); the separate Flip It reference clips are never part of the song.</p>
       </div>
       <div class="how-grid">
         <article>
@@ -531,10 +575,10 @@
   <footer class="site-footer">
     <div>
       <span class="brand-word brand-word-small">Soft<em>wave</em></span>
-      <p>A local music sketchbook. Made for the browser, not the cloud.</p>
+      <p>A local music sketchbook. Made for the browser — the music never leaves.</p>
     </div>
     <div class="footer-meta">
-      <span>No accounts · No uploads · No keys</span>
+      <span>No accounts · No uploads · AI lyrics optional</span>
       <span id="build-version">v0.20.3 · build 1</span>
       <button class="link-button" type="button" id="footer-reload">Reload latest</button>
       <button class="link-button" type="button" id="footer-help">Keyboard shortcuts</button>

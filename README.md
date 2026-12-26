@@ -6,7 +6,19 @@ The **Song Garden** front-end turns that engine into a playful five-step flow: d
 
 **Live site:** https://nanapaknanapak-huemirit.github.io/softwave/
 
-Softwave is **not** a hosted music model. Its composer is a seeded algorithmic generator plus a small Web Audio synth kit; its singing voice is a compact pre-rendered local sample bank, not a runtime AI model or voice clone. Everything stays on-device and reproducible.
+Softwave is **not** a hosted music model. Its composer is a seeded algorithmic generator plus a small Web Audio synth kit; its singing voice is a compact pre-rendered local sample bank, not a runtime AI model or voice clone. Everything stays on-device and reproducible. An optional **Write with AI** action can draft lyrics through an OpenAI-compatible endpoint you configure; without a key or local server, a deterministic local lyric writer takes over.
+
+## AI lyrics (optional)
+
+**Write lyrics with AI** (Step 1, below the compose block) and **Write with AI** (Step 2, above the song text) both draft a complete `[section]`-tagged song from the current vibe prompt, style names and tempo.
+
+- **Settings** live in the collapsible **AI lyric writer · optional cloud model** panel under the Step 2 lyrics box: Base URL (default `https://api.openai.com/v1`), Model (default `gpt-4o-mini`) and API key. Any OpenAI-compatible `/chat/completions` server works (OpenAI, OpenRouter, Groq, a local Ollama or LM Studio server, a proxy). Local and custom endpoints can run without a key; the default OpenAI host needs one.
+- **What is sent**: a `POST` to `<Base URL>/chat/completions` containing the selected model, a system instruction, your vibe prompt, the current style names and the tempo. Nothing else — no lyrics history, mix, seed or audio — is sent, and only to the endpoint you typed.
+- **Where the key lives**: in this browser's `localStorage` under `softwave:v1`. It is not written to share links, exports, toasts, logs or the service-worker cache, and it is sent only in the `Authorization` header to that endpoint.
+- **After writing**: Step 1 puts the lyrics into the compose box and waits for **Compose full song**, so you can review or edit first. Step 2 puts them into the song-text box and refreshes the melody, exactly like typing them.
+- **Sanitizing**: replies are cleaned of markdown fences, titles, chatter, unsupported tags and stage directions, then capped at 4000 characters; empty or invalid replies fall back to the local writer.
+- **Local fallback** (`lyricist.js`): seeded from the prompt, styles, tempo and seed, it writes an original Intro · Verse · Pre-Chorus · Chorus · Verse · Chorus · Bridge · Chorus · Outro song from theme word banks chosen by the prompt, with repeated choruses the melody cache can share. It needs no network and runs whenever no AI endpoint is configured, when a request fails, or when the browser has no network requester; a toast reports the reason.
+- **The music stays local**: chords, bass, arpeggio, drums, vocals, harmony, playback and exports never leave the page.
 
 ## Song Garden
 
@@ -83,7 +95,7 @@ a slower turn
 - **MP3** — 256 kbps stereo at 48 kHz, encoded offline from the same mix, including the vocal guide when a voice is enabled. Browsers cannot encode MP3 natively, so Softwave lazy-loads a vendored lamejs build only when you ask for an MP3; composition and playback never touch it.
 - **MIDI** — Type-1, six tracks (eight with vocals and harmony), drums on channel 10, the vocal guide on channel 4/program 53 and harmony on channel 6/program 53. With **Smart Chord** off the Chords track is omitted, keeping the older five-track shape.
 
-All three render from the same deterministic graph you hear, so the exported mix matches the live mixer. Everything stays on-device; the MP3 encoder is the only third-party runtime code and is documented in `THIRD_PARTY.md`.
+All three render from the same deterministic graph you hear, so the exported mix matches the live mixer. Audio and exports stay on-device; the MP3 encoder is the only bundled third-party runtime code and is documented in `THIRD_PARTY.md`. The optional AI lyric writer runs before composition and never touches the audio graph.
 
 ## Lyrics, guide melody, local singing voices and harmony
 
@@ -110,7 +122,7 @@ Lyrics mode composes an original guide melody and can optionally sing it with a 
 
 This is a compact concatenative sample-bank singer, not runtime text-to-speech or voice cloning. `phonemes.js` splits each syllable into an onset, vowel and coda using a built-in lexicon of common words plus spelling rules (silent `e`/`-ed`, vowel digraphs, `qu`, soft `c`/`g`, `-tion`, and `-ed`/`-ing`/`-ly` suffixes). It maps to a 16-vowel inventory with diphthong glides rather than six letter buckets, and unstressed function words take weak forms (`the`→/ðə/, `to`→/tə/, `of`→/əv/) while common non-initial-stress words are accented on the right syllable (`be-LIEVE`). `voice.js` remains the fallback: it maps every vowel to female and male formant tables, provides the quiet Text blend and choir profiles, and answers fallback consonant cues. `neural-voice.js` loads the local CHiAKi bank (two mono 44.1 kHz WAVs: 16 vowels × 7 recorded pitches plus 24 consonant samples per voice), picks the nearest recorded pitch, and resamples by only ±2 semitones; it also applies legato portamento between close notes, lightly humanized vibrato, breath shaping, stress accents, phrase arcs, consonant preroll and coda timing, deterministic chorus doubling, and a phrase peak guard. The footer build tag and **Reload latest** button make it clear which build is running. The result is a more natural sung timbre, but timing, coarticulation, stress, irregular spellings and consonant blending remain heuristic approximations, and it is not general text-to-speech. For clarity, **Hear words (spoken)** in Words and **Say words** on a Flip It card read the text with the browser's device voice; that is spoken, uses the OS voice, always requests English, and is never part of the composition or the WAV/MP3/MIDI exports. The vocals and harmony lanes are hidden in instrumental mode. There is no live device-voice overlay; the Play-step **Sing my words** shortcut uses the exported vocal. The Flip It **Reference sample** button plays a separate pre-rendered Edge TTS comparison clip; it is never part of the composition, playback or export.
 
-Originality is structural: no melody corpus, no lookup and no runtime network call. The composition path does not sample a melody corpus; the singing voice uses a licensed, compact local sample bank rendered from CHiAKi, and the Flip It reference clips are separate static UI assets. This guarantees algorithmic generation, not legal clearance against coincidental similarity; the user remains responsible for final clearance.
+Originality is structural: no melody corpus, no lookup and no runtime network call in the composition path. The composition path does not sample a melody corpus; the singing voice uses a licensed, compact local sample bank rendered from CHiAKi, and the Flip It reference clips are separate static UI assets. The optional AI lyric writer sends only the prompt, styles and tempo to the endpoint you configure and falls back to the local lyric writer. This guarantees algorithmic generation, not legal clearance against coincidental similarity; the user remains responsible for final clearance.
 
 ## Song text
 
@@ -160,7 +172,7 @@ The app is plain ES modules and static files. Serving it is recommended so the s
 12. **`engine.js`** schedules events with a 25 ms lookahead transport over the piecewise tempo map; **`render.js`** preloads the local bank once and replays the same graph in an `OfflineAudioContext` for export.
 13. **`export.js`** writes a 16-bit stereo WAV or a Type-1 MIDI file; **`mp3.js`** encodes the same offline mix to a 256 kbps stereo MP3 at 48 kHz with a lazily loaded, vendored lamejs encoder.
 
-The same seed, prompt, preset, lyrics and variation always produce the same notes. The share link stores those values in the URL fragment; nothing is sent to a server.
+The same seed, prompt, preset, lyrics and variation always produce the same notes. The share link stores those values in the URL fragment; nothing is sent to a server. The optional AI lyric writer sends only the request described above, and only when you press its button; unconfigured or failed requests fall back to the local writer.
 
 ## Controls
 
@@ -180,6 +192,7 @@ The same seed, prompt, preset, lyrics and variation always produce the same note
 | Genre blend | Type several moods in the vibe field; remove detected chips to reweight. Quick vibes cards set a single genre. Legacy `medley=` links still play. |
 | Vocal guide | Voice preset (including Text blend), vibrato, breath, choir size and Diction; text blend follows lyrics automatically; **Sing my words** turns the words into the exported local-bank vocal (formant fallback), while **Hear words (spoken)** reads the text with the device voice (not exported) |
 | Smart Chord | Toggle beside the composition mode; full chords and harmony guard on by default |
+| Write with AI | **Write lyrics with AI** in Step 1 (fills the compose box) or **Write with AI** in Step 2 (fills the song text and refreshes the melody); settings under Song text |
 | Shortcuts | header button or footer link |
 
 Keyboard shortcuts pause while you are typing in the prompt, lyrics, seed or a slider.
@@ -199,7 +212,7 @@ softwave/
 │   ├── audio/voices/          build-time Flip It Edge TTS reference clips + manifest
 │   ├── favicon.svg
 │   ├── icons/                 generated PNG icons + OG image
-│   ├── js/                    app, state, ui, composer, flip, preview, lyrics, melody, phonemes, neural-voice, voice, engine, export, mp3
+│   ├── js/                    app, state, ui, composer, flip, preview, lyrics, melody, phonemes, neural-voice, voice, ai, lyricist, engine, export, mp3
 │   └── vendor/lamejs/         vendored LGPL-3.0 MP3 encoder (lazy-loaded)
 ├── scripts/                   serve, check, build, samples, icon generation
 ├── tests/                     Node test runner suites
@@ -213,11 +226,11 @@ softwave/
 
 ## Privacy
 
-- No accounts, uploads, analytics, API keys or third-party scripts. The only bundled third-party code is a local MP3 encoder, loaded on demand for export; the neural voice bank and the Flip It comparison clips are static local audio assets.
+- No accounts, uploads, analytics or third-party scripts. The only bundled third-party code is a local MP3 encoder, loaded on demand for export; the neural voice bank and the Flip It comparison clips are static local audio assets.
 - Tracks, lyric melodies and harmony are generated deterministically in the page. The singing path plays a local sample bank and falls back to the formant synth; Flip It reference clips are not part of the composition path.
-- Settings, mix, the last prompt and the whole song text live in `localStorage` under `softwave:v1`.
+- Settings, AI endpoint/model/key, mix, the last prompt and the whole song text live in `localStorage` under `softwave:v1`. AI settings are excluded from share links and exports.
 - The service worker caches the app shell, including the vendored MP3 encoder, neural voice bank and Flip It reference clips, locally.
-- The static check rejects runtime network APIs in `assets/js`, except for `neural-voice.js`’s scoped local `fetch()` of the bundled manifest and WAVs (remote URL literals, XHR, WebSocket and beacon APIs are still rejected). Build-time `npm run bank` and `npm run samples` use local tools; the app never contacts a model or the network at runtime.
+- The only outbound runtime request is the opt-in AI lyric call from `ai.js` to the endpoint you configure. The static check rejects other runtime network APIs in `assets/js`: `neural-voice.js` may only fetch its bundled local manifest and WAVs, and `ai.js` may only use `fetch` (no XHR, WebSocket, beacon or remote module imports). Without pressing **Write with AI** with a configured endpoint, the app never contacts a model or the network at runtime. Build-time `npm run bank` and `npm run samples` use local tools.
 
 ## Verification
 
@@ -227,7 +240,7 @@ npm run check
 npm run build
 ```
 
-`npm run check` validates JS syntax, local references, duplicate ids, module imports, manifest icons, the service-worker shell, required docs and package scripts, and rejects runtime network APIs except the scoped local bank fetch. It validates the neural bank manifest, WAV headers, sample rates, unit ranges and shell entries, plus the Flip It reference bank and `.wav`/`.mp3` server MIME types. The WAV/MP3/MIDI encoders, composer, lyrics parser, melody lock/fitting, Flip It cards/preview events, phoneme/articulation helpers, neural bank mapping/synthesis/loading, voice/formant helpers and preset palette are covered by unit tests.
+`npm run check` validates JS syntax, local references, duplicate ids, module imports, manifest icons, the service-worker shell, required docs and package scripts, and rejects runtime network APIs except the scoped local bank fetch and the opt-in AI lyric client. It validates the neural bank manifest, WAV headers, sample rates, unit ranges and shell entries, plus the Flip It reference bank and `.wav`/`.mp3` server MIME types. The WAV/MP3/MIDI encoders, composer, lyrics parser, AI lyric request/sanitizer/fallback, local lyric writer, melody lock/fitting, Flip It cards/preview events, phoneme/articulation helpers, neural bank mapping/synthesis/loading, voice/formant helpers and preset palette are covered by unit tests.
 
 ## License
 

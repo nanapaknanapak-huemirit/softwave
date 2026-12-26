@@ -1,4 +1,5 @@
 import { PART_LABELS, PART_ORDER, buildArrangement, inactiveMixParts, mixerParts } from "./composer.js";
+import { aiStatus, generateLyrics } from "./ai.js";
 import { Transport } from "./engine.js";
 import { midiBlob, wavBlob } from "./export.js";
 import { buildLineCards, lineAtBeat, syllableAtBeat } from "./flip.js";
@@ -87,6 +88,15 @@ const els = {
   composeVoice: $("#compose-voice"),
   composeBtn: $("#compose-btn"),
   composeHint: $("#compose-hint"),
+  aiComposeBtn: $("#ai-compose-btn"),
+  aiComposeStatus: $("#ai-compose-status"),
+  aiLyricsBtn: $("#ai-lyrics-btn"),
+  aiLyricsStatus: $("#ai-lyrics-status"),
+  aiBaseUrl: $("#ai-base-url"),
+  aiModel: $("#ai-model"),
+  aiKey: $("#ai-key"),
+  aiClear: $("#ai-clear"),
+  aiSettingsStatus: $("#ai-settings-status"),
   genreSelect: $("#genre-select"),
   genreHint: $("#genre-hint"),
   presets: $("#preset-list"),
@@ -163,6 +173,8 @@ let arrangement = null;
 let dirty = true;
 let lastPaint = 0;
 let exportBusy = false;
+let aiBusy = false;
+let aiNote = "";
 let installPrompt = null;
 let tempoTimer = 0;
 let seedTimer = 0;
@@ -753,6 +765,8 @@ function syncControls() {
   syncSmartChordUI();
   updateSeedHint();
   updateComposeHint();
+  syncAiInputs();
+  updateAiUI();
 }
 
 function updateVoiceUI() {
@@ -962,6 +976,56 @@ function updateComposeHint() {
   els.composeHint.textContent = `${summary.sections} sections · ${summary.lines} lines · ${FULL_SONG_BARS} bars · about ${formatTime(seconds)} at ${settings.tempo} BPM`;
 }
 
+function syncAiInputs() {
+  if (els.aiBaseUrl) els.aiBaseUrl.value = settings.ai.baseUrl;
+  if (els.aiModel) els.aiModel.value = settings.ai.model;
+  if (els.aiKey) els.aiKey.value = settings.ai.apiKey;
+}
+
+function captureAiForm() {
+  settings = normalizeSettings({
+    ...settings,
+    ai: {
+      baseUrl: els.aiBaseUrl ? els.aiBaseUrl.value : settings.ai.baseUrl,
+      model: els.aiModel ? els.aiModel.value : settings.ai.model,
+      apiKey: els.aiKey ? els.aiKey.value : settings.ai.apiKey
+    }
+  });
+  saveSettings(settings);
+  updateAiUI();
+}
+
+function aiConfigMessage() {
+  const status = aiStatus(settings.ai);
+  if (status.configured) {
+    return `AI lyrics ready: ${status.model} via ${status.host}. The key stays in this browser and is never shared.`;
+  }
+  if (status.needsKey) {
+    return "Offline lyric writer — add an API key or point the base URL at a local OpenAI-compatible server.";
+  }
+  return "Offline lyric writer.";
+}
+
+function updateAiUI() {
+  const composeLabel = aiBusy ? "Writing lyrics…" : "Write lyrics with AI";
+  const lyricsLabel = aiBusy ? "Writing…" : "Write with AI";
+  if (els.aiComposeBtn) {
+    els.aiComposeBtn.disabled = aiBusy;
+    els.aiComposeBtn.setAttribute("aria-busy", String(aiBusy));
+    els.aiComposeBtn.textContent = composeLabel;
+  }
+  if (els.aiLyricsBtn) {
+    els.aiLyricsBtn.disabled = aiBusy;
+    els.aiLyricsBtn.setAttribute("aria-busy", String(aiBusy));
+    els.aiLyricsBtn.textContent = lyricsLabel;
+  }
+  if (els.aiClear) els.aiClear.disabled = aiBusy;
+  const message = aiBusy ? "Writing lyrics…" : aiNote || aiConfigMessage();
+  if (els.aiComposeStatus) els.aiComposeStatus.textContent = message;
+  if (els.aiLyricsStatus) els.aiLyricsStatus.textContent = message;
+  if (els.aiSettingsStatus) els.aiSettingsStatus.textContent = aiConfigMessage();
+}
+
 function composeSong() {
   const raw = els.songText ? els.songText.value : "";
   if (!raw.trim()) {
@@ -999,6 +1063,100 @@ function composeSong() {
     `Composed a full ${FULL_SONG_BARS}-bar song with ${VOICE_LABELS[voice] || voice}.`,
     "success"
   );
+}
+
+function currentLyricStyles() {
+  const ids = settings.medley.length
+    ? settings.medley
+    : settings.blend.length
+      ? settings.blend
+          .slice()
+          .sort((a, b) => b.weight - a.weight)
+          .map((entry) => entry.id)
+      : [settings.presetId];
+  return ids.map((id) => PRESETS[id]?.name || id);
+}
+
+function applyLyricsToWords(text) {
+  els.lyrics.value = text;
+  updateLyricsUI();
+  syncSpeechUI();
+  captureForm();
+  if (settings.mode !== "lyrics") {
+    settings = normalizeSettings({ ...settings, mode: "lyrics" });
+    updateModeControls();
+  }
+  if (!settings.melodyLock) clearMelodyEdits();
+  settings = withAudibleVoice(settings);
+  if (!guideOverride) settings = applyGuideAutoMute(settings);
+  updateVoiceUI();
+  updateLyricsUI();
+  generate({ autoplay: transport.playing });
+}
+
+async function writeAiLyrics(target) {
+  if (aiBusy) return;
+  captureForm();
+  captureAiForm();
+  const prompt = settings.prompt.trim();
+  const styles = currentLyricStyles();
+  aiBusy = true;
+  aiNote = "";
+  updateAiUI();
+  let result = null;
+  try {
+    result = await generateLyrics({
+      config: settings.ai,
+      prompt,
+      genres: styles,
+      tempo: settings.tempo,
+      seed: settings.seed,
+      presetName: PRESETS[settings.presetId]?.name || settings.presetId
+    });
+  } catch (error) {
+    console.error("AI lyric writer failed:", error);
+  }
+  aiBusy = false;
+  if (!result || !result.text) {
+    aiNote = "Could not write lyrics just now. Try again.";
+    updateAiUI();
+    showToast(els.toast, "Could not write lyrics just now. Try again.", "error");
+    return;
+  }
+  if (target === "compose") {
+    els.songText.value = result.text;
+    updateComposeHint();
+    els.composeBtn?.focus();
+  } else {
+    applyLyricsToWords(result.text);
+    focusLyricsEditor();
+  }
+  if (result.source === "ai") {
+    aiNote = `AI lyrics ready from ${result.model}.`;
+  } else if (result.error) {
+    aiNote = `Wrote lyrics locally after an AI error: ${result.error}`;
+  } else {
+    aiNote = "Wrote lyrics locally.";
+  }
+  updateAiUI();
+  if (result.source === "ai") {
+    showToast(
+      els.toast,
+      target === "compose"
+        ? "AI wrote the lyrics — review them, then press Compose full song."
+        : "AI wrote the lyrics and refreshed the melody.",
+      "success"
+    );
+  } else if (result.error) {
+    showToast(els.toast, `${result.error} Wrote lyrics locally instead.`, "info", 7000);
+  } else {
+    showToast(
+      els.toast,
+      "Wrote lyrics locally. Add an AI key under Song text to draft with a cloud model.",
+      "info",
+      6000
+    );
+  }
 }
 
 function clearFlipHighlight() {
@@ -1819,6 +1977,28 @@ function bindEvents() {
   els.composeVoice?.addEventListener("change", () => {
     settings = normalizeSettings({ ...settings, composeVoice: els.composeVoice.value });
     saveSettings(settings);
+  });
+  els.aiComposeBtn?.addEventListener("click", () => {
+    writeAiLyrics("compose");
+  });
+  els.aiLyricsBtn?.addEventListener("click", () => {
+    writeAiLyrics("lyrics");
+  });
+  for (const input of [els.aiBaseUrl, els.aiModel, els.aiKey]) {
+    input?.addEventListener("change", () => {
+      aiNote = "";
+      captureAiForm();
+      syncAiInputs();
+      updateAiUI();
+    });
+  }
+  els.aiClear?.addEventListener("click", () => {
+    if (els.aiKey) els.aiKey.value = "";
+    aiNote = "API key cleared.";
+    captureAiForm();
+    syncAiInputs();
+    updateAiUI();
+    showToast(els.toast, "API key cleared from this browser.", "info");
   });
   renderPresets(els.presets, medleyActive() ? settings.medley : (settings.blend.length ? settings.blend.map((entry) => entry.id) : settings.presetId), selectPreset);
   renderGenreSelect(els.genreSelect, (id) => selectPreset(id, { single: true }));

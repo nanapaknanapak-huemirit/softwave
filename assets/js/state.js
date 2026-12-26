@@ -4,6 +4,7 @@ import { SCALES } from "./theory.js";
 import { clamp } from "./util.js";
 import { VOICE_IDS, normalizeVoiceSettings } from "./voice.js";
 import { melodyLockParam as encodeMelodyLock, normalizeMelodyLock, parseMelodyLockParam } from "./melody.js";
+import { AI_DEFAULTS, normalizeAiSettings } from "./ai.js";
 
 export const STORAGE_KEY = "softwave:v1";
 export const MAX_MEDLEY_GENRES = 15;
@@ -34,7 +35,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   guideAutoMuted: false,
   melodyEdits: [],
   melodyLock: null,
-  mix: null
+  mix: null,
+  ai: AI_DEFAULTS
 });
 
 const MAX_MELODY_EDITS = 512;
@@ -268,6 +270,7 @@ export function normalizeSettings(raw = {}) {
     voiceDiction: voiceSettings.diction,
     choirSize: voiceSettings.choirSize,
     guideAutoMuted: Boolean(source.guideAutoMuted),
+    ai: normalizeAiSettings(source.ai),
     melodyEdits: normalizeMelodyEdits(source.melodyEdits),
     melodyLock: normalizeMelodyLock(source.melodyLock, {
       key,

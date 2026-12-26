@@ -76,8 +76,10 @@ const required = [
   "assets/audio/voices/manifest.json",
   "assets/audio/voices/female-ref.mp3",
   "assets/audio/voices/male-ref.mp3",
+  "assets/js/ai.js",
   "assets/js/app.js",
   "assets/js/flip.js",
+  "assets/js/lyricist.js",
   "assets/js/lyrics.js",
   "assets/js/melody.js",
   "assets/js/phonemes.js",
@@ -152,12 +154,18 @@ for (const file of jsFiles) {
   }
   const relative = file.replace(root + "/", "");
   if (/\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon/.test(source)) {
-    if (relative !== "assets/js/neural-voice.js") {
-      fail(`Runtime network API found in ${relative}; the studio must stay on-device.`);
-    } else if (/\b(?:XMLHttpRequest|WebSocket|sendBeacon)\b/.test(source)) {
-      fail(`Unsupported runtime network API found in ${relative}; only local fetch is allowed.`);
-    } else if (/["'`](?:https?:)?\/\//.test(source)) {
-      fail(`Remote URL literal found in ${relative}; the voice bank must load locally.`);
+    if (relative === "assets/js/neural-voice.js") {
+      if (/\b(?:XMLHttpRequest|WebSocket|sendBeacon)\b/.test(source)) {
+        fail(`Unsupported runtime network API found in ${relative}; only local fetch is allowed.`);
+      } else if (/["'`](?:https?:)?\/\//.test(source)) {
+        fail(`Remote URL literal found in ${relative}; the voice bank must load locally.`);
+      }
+    } else if (relative === "assets/js/ai.js") {
+      if (/\b(?:XMLHttpRequest|WebSocket|sendBeacon)\b/.test(source)) {
+        fail(`Unsupported runtime network API found in ${relative}; only opt-in fetch is allowed.`);
+      }
+    } else {
+      fail(`Runtime network API found in ${relative}; only the local voice bank and the opt-in AI lyric client may use the network.`);
     }
   }
   if (/(?:from|import)\s*\(\s*["'`]https?:/.test(source)) {
